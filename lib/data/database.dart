@@ -306,6 +306,12 @@ class PendingOps extends Table {
   /// a pull skip a row whose newer local edit is still queued.
   TextColumn get entityId => text().nullable()();
   TextColumn get groupId => text().nullable()();
+
+  /// The Supabase user that was signed in when the op was queued. Drain only
+  /// sends ops whose [userId] is the signed-in user, so a second account on the
+  /// same device can never push the first one's queue. Null = queued with no
+  /// known user; such an op is never sent.
+  TextColumn get userId => text().nullable()();
 }
 
 @DataClassName('SyncStateRow')
@@ -939,6 +945,17 @@ class AppDatabase extends _$AppDatabase {
         ..orderBy([(o) => OrderingTerm.asc(o.id)]))
       .get();
 
+  /// [sendableOps] queued by [userId]. Everyone else's stay parked, untouched.
+  Future<List<PendingOpRow>> sendableOpsFor(String userId) =>
+      (select(pendingOps)
+            ..where((o) => o.lastError.isNull() & o.userId.equals(userId))
+            ..orderBy([(o) => OrderingTerm.asc(o.id)]))
+          .get();
+
+  /// Resolves the signed-in user id at enqueue time. Bound by
+  /// `GroupSyncService` so no write path has to thread the id by hand.
+  String? Function()? opUserId;
+
   Future<Set<String>> pendingEntityIds() async {
     final rows = await sendableOps();
     return {
@@ -973,12 +990,14 @@ class AppDatabase extends _$AppDatabase {
     Map<String, dynamic> payload, {
     String? entityId,
     String? groupId,
+    String? userId,
   }) =>
       into(pendingOps).insert(PendingOpsCompanion.insert(
         kind: kind,
         payloadJson: jsonEncode(payload),
         entityId: Value(entityId),
         groupId: Value(groupId),
+        userId: Value(userId ?? opUserId?.call()),
       ));
 
   // ── Local-first writes ──
@@ -1033,6 +1052,7 @@ class AppDatabase extends _$AppDatabase {
         },
         entityId: gid,
         groupId: gid,
+        userId: ownerUserId,
       );
     });
     return gid;
@@ -1102,6 +1122,7 @@ class AppDatabase extends _$AppDatabase {
     required String myMemberId,
     String? localCategoryId,
     Map<String, double>? weights,
+    String? appCurrencyCode,
   }) async {
     if (!expense.id.present || !expense.amountMinor.present) {
       throw ArgumentError('expense needs id and amountMinor');
@@ -1127,7 +1148,8 @@ class AppDatabase extends _$AppDatabase {
       await applyGroupExpense(c, shares,
           weights: weights,
           myMemberId: myMemberId,
-          localCategoryId: localCategoryId);
+          localCategoryId: localCategoryId,
+          appCurrencyCode: appCurrencyCode);
       final row =
           await (select(groupExpenses)..where((e) => e.id.equals(id))).getSingle();
       await _enqueue(
@@ -1252,12 +1274,19 @@ class AppDatabase extends _$AppDatabase {
   /// [myMemberId] defaults to the group's stored `myMemberId`.
   /// [localCategoryId] wins; otherwise an existing mirror keeps its category
   /// (the category is local-only); otherwise it is resolved from `categoryName`.
+  ///
+  /// [appCurrencyCode] is the app's display currency. The ledger is single
+  /// currency, so a group in any other currency gets **no** mirror (and loses
+  /// an existing one): its amounts must not be summed into a ledger in a
+  /// different currency. Null skips the check (tests, callers with no app
+  /// context). Production callers get it from `GroupSyncService.appCurrency`.
   Future<void> applyGroupExpense(
     GroupExpensesCompanion expense,
     Map<String, int> shares, {
     Map<String, double>? weights,
     String? myMemberId,
     String? localCategoryId,
+    String? appCurrencyCode,
   }) {
     return transaction(() async {
       final id = expense.id.value;
@@ -1281,7 +1310,8 @@ class AppDatabase extends _$AppDatabase {
       }
       final row =
           await (select(groupExpenses)..where((x) => x.id.equals(id))).getSingle();
-      await _syncMirror(row, shares, myMemberId, localCategoryId);
+      await _syncMirror(
+          row, shares, myMemberId, localCategoryId, appCurrencyCode);
     });
   }
 
@@ -1302,16 +1332,21 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> _syncMirror(GroupExpenseRow row, Map<String, int> shares,
-      String? myMemberId, String? localCategoryId) async {
+      String? myMemberId, String? localCategoryId, String? appCurrencyCode) async {
     final existing = await (select(records)
           ..where((r) => r.groupExpenseId.equals(row.id))
           ..orderBy([(r) => OrderingTerm.asc(r.createdAt)]))
         .get();
+    final group = await (select(groups)..where((g) => g.id.equals(row.groupId)))
+        .getSingleOrNull();
     var me = myMemberId;
-    me ??= (await (select(groups)..where((g) => g.id.equals(row.groupId)))
-            .getSingleOrNull())
-        ?.myMemberId;
-    final mine = (row.deletedAt == null && me != null) ? (shares[me] ?? 0) : 0;
+    me ??= group?.myMemberId;
+    final sameCurrency = appCurrencyCode == null ||
+        group == null ||
+        group.currency == appCurrencyCode;
+    final mine = (row.deletedAt == null && me != null && sameCurrency)
+        ? (shares[me] ?? 0)
+        : 0;
     if (mine <= 0) {
       if (existing.isNotEmpty) {
         await (delete(records)..where((r) => r.groupExpenseId.equals(row.id)))
@@ -1371,6 +1406,13 @@ class AppDatabase extends _$AppDatabase {
   Future<void> setMyMemberId(String groupId, String? memberId) =>
       (update(groups)..where((g) => g.id.equals(groupId)))
           .write(GroupsCompanion(myMemberId: Value(memberId)));
+
+  Future<GroupExpenseRow?> groupExpenseById(String id) =>
+      (select(groupExpenses)..where((e) => e.id.equals(id))).getSingleOrNull();
+
+  Future<List<ExpenseShareRow>> sharesForExpense(String expenseId) =>
+      (select(expenseShares)..where((s) => s.expenseId.equals(expenseId)))
+          .get();
 
   Future<List<GroupRow>> allGroups() =>
       (select(groups)..where((g) => g.deletedAt.isNull())).get();

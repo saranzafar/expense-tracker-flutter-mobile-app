@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../../../core/money_input.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/currency.dart';
@@ -479,7 +479,7 @@ class _AddLoanPaymentSheetState extends ConsumerState<_AddLoanPaymentSheet> {
     if (!_formKey.currentState!.validate()) return;
     await ref.read(databaseProvider).addLoanPayment(
           loanId: widget.loan.id,
-          amountMinor: int.parse(_amount.text) * 100,
+          amountMinor: parseMoneyMinor(_amount.text, ref.read(currencyProvider))!,
           note: _note.text.trim().isEmpty ? null : _note.text.trim(),
           paidAt: _paidAt,
         );
@@ -530,14 +530,9 @@ class _AddLoanPaymentSheetState extends ConsumerState<_AddLoanPaymentSheet> {
                     prefixText: '${currency.symbol}  ',
                     hintText: '0',
                   ),
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: false),
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  validator: (v) {
-                    final n = int.tryParse(v ?? '');
-                    if (n == null || n <= 0) return 'Enter a valid amount';
-                    return null;
-                  },
+                  keyboardType: moneyKeyboard(currency),
+                  inputFormatters: moneyInputFormatters(currency),
+                  validator: moneyValidator(currency),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 Text('Note (optional)',

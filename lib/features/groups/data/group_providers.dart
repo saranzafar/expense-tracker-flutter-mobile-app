@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/balances.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
+import '../../../data/settings_repo.dart';
 import '../../account/data/account_providers.dart';
 import 'group_remote.dart';
 import 'group_sync.dart';
@@ -15,6 +16,7 @@ final groupSyncServiceProvider = Provider<GroupSyncService>((ref) {
     db: ref.watch(databaseProvider),
     remote: client == null ? null : SupabaseGroupRemote(client),
     currentUserId: () => client?.auth.currentUser?.id,
+    appCurrency: () => ref.read(currencyProvider).code,
   );
   ref.onDispose(service.dispose);
   return service;
@@ -58,6 +60,12 @@ final groupExpensesProvider = StreamProvider.autoDispose
       (ref, q) => ref
           .watch(databaseProvider)
           .watchGroupExpenses(q.groupId, limit: q.limit),
+    );
+
+/// One expense row (including a tombstoned one), for the edit form.
+final groupExpenseByIdProvider = FutureProvider.autoDispose
+    .family<GroupExpenseRow?, String>(
+      (ref, id) => ref.watch(databaseProvider).groupExpenseById(id),
     );
 
 final groupSharesForExpenseProvider = StreamProvider.autoDispose
