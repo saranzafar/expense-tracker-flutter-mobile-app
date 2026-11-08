@@ -83,6 +83,17 @@ class FakeProfiles implements ProfileStore {
   }
 }
 
+class FakeDeleter implements AccountDeleter {
+  Object? error;
+  int calls = 0;
+
+  @override
+  Future<void> deleteMyAccount() async {
+    calls++;
+    if (error != null) throw error!;
+  }
+}
+
 class _NoGoogle extends GoogleIdentity {
   _NoGoogle() : super();
   @override
@@ -188,5 +199,41 @@ void main() {
   test('signOut ends the Supabase session only', () async {
     await repo.signOut();
     expect(auth.signedOut, isTrue);
+  });
+
+  group('deleteAccount', () {
+    AccountRepo withDeleter(FakeDeleter d) => AccountRepo(
+        auth: auth, profiles: profiles, google: _NoGoogle(), deleter: d);
+
+    test('deletes server-side, then ends the session locally', () async {
+      final d = FakeDeleter();
+      await withDeleter(d).deleteAccount();
+      expect(d.calls, 1);
+      expect(auth.signedOut, isTrue);
+    });
+
+    test('a failed delete keeps the session and surfaces a message',
+        () async {
+      final d = FakeDeleter()
+        ..error = const FunctionException(status: 500, details: 'boom');
+      await expectLater(
+          withDeleter(d).deleteAccount(), throwsA(isA<AccountException>()));
+      expect(auth.signedOut, isFalse);
+    });
+
+    test('an expired session asks the user to sign in again', () async {
+      final d = FakeDeleter()
+        ..error = const FunctionException(status: 401, details: 'jwt');
+      await expectLater(
+        withDeleter(d).deleteAccount(),
+        throwsA(isA<AccountException>()
+            .having((e) => e.message, 'message', contains('Sign in again'))),
+      );
+    });
+
+    test('without a deleter it refuses', () async {
+      await expectLater(
+          repo.deleteAccount(), throwsA(isA<AccountException>()));
+    });
   });
 }
