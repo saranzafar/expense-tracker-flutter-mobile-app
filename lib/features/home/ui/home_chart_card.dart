@@ -14,6 +14,9 @@ import '../../../core/icons.dart';
 import '../../../core/widgets/tap_target.dart';
 
 
+/// Plot area height of the Home chart card.
+const double _kChartHeight = 160;
+
 class HomeChartCard extends ConsumerStatefulWidget {
   const HomeChartCard({super.key});
 
@@ -210,7 +213,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
           // ── Chart ────────────────────────────────────────────────────
           const SizedBox(height: AppSpacing.xl),
           SizedBox(
-            height: 160,
+            height: _kChartHeight,
             child: chartAsync.when(
               skipLoadingOnReload: true,
               loading: () => Center(

@@ -126,7 +126,7 @@ class LoanDetailPage extends ConsumerWidget {
           ),
           SliverPadding(
             padding:
-                const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, (AppSpacing.xxxl * 3)),
+                const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, (AppSpacing.navClearance - AppSpacing.xxl)),
             sliver: SliverToBoxAdapter(
               child: payments.isNotEmpty && remaining > 0
                   ? _RemainingStep(

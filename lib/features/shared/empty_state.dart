@@ -119,7 +119,7 @@ class EmptyState extends StatelessWidget {
   }
 
   /// Full-height variant that still scrolls, so `RefreshIndicator` keeps
-  /// working — replaces the hand-rolled `ListView + SizedBox(height: 0.65h)`
+  /// working — replaces the hand-rolled `ListView` + fixed-fraction spacer
   /// pattern that several pages had grown independently.
   Widget scrollable(BuildContext context) => ListView(
         physics: const AlwaysScrollableScrollPhysics(),
