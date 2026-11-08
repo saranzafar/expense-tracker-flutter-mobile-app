@@ -16,6 +16,7 @@ import '../../shared/app_sheet.dart';
 import '../../shared/loading.dart';
 import '../../shared/empty_state.dart';
 import '../../../core/icons.dart';
+import '../../../core/widgets/tap_target.dart';
 import '../../../core/routes.dart';
 import '../../shared/totals_strip.dart';
 import 'project_detail_page.dart';
@@ -200,7 +201,7 @@ class _ProjectsPageState extends ConsumerState<ProjectsPage>
             icon: Stack(
               clipBehavior: Clip.none,
               children: [
-                const Icon(Icons.tune_rounded),
+                const Icon(AppIcons.filter),
                 if (_hasActiveFilters)
                   Positioned(
                     right: -2,
@@ -218,10 +219,10 @@ class _ProjectsPageState extends ConsumerState<ProjectsPage>
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.add_rounded),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => const ProjectFormPage(),
-            )),
+            tooltip: 'Add project',
+            icon: const Icon(AppIcons.add),
+            onPressed: () =>
+                AppRoute.push<void>(context, const ProjectFormPage()),
           ),
         ],
       ),
@@ -244,7 +245,7 @@ class _ProjectsPageState extends ConsumerState<ProjectsPage>
             loading: () => const DelayedVisible(
                 key: ValueKey('proj-loading'),
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  padding: EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.md, AppSpacing.xl, 0),
                   child: SkeletonRows(rows: 4),
                 )),
             error: (e, _) =>
@@ -284,19 +285,19 @@ class _ProjectsPageState extends ConsumerState<ProjectsPage>
                 // the glass bar, but at rest the first one clears it.
                 padding: EdgeInsets.only(
                     top: MediaQuery.paddingOf(context).top + kToolbarHeight,
-                    bottom: 120),
+                    bottom: AppSpacing.navClearance),
                 itemCount: items.length + 1,
                 itemBuilder: (_, i) {
                   if (i == 0) {
                     return SummaryBoard(
                       left: BoardStat(
-                        icon: Icons.account_balance_wallet_rounded,
+                        icon: AppIcons.wallet,
                         color: context.ink,
                         label: 'Budget',
                         value: formatMoney(budget, currency),
                       ),
                       middle: BoardStat(
-                        icon: Icons.arrow_downward_rounded,
+                        icon: AppIcons.income,
                         color: context.palette.accent,
                         label: 'Received',
                         value: formatMoney(receivedTotal, currency),
@@ -306,7 +307,7 @@ class _ProjectsPageState extends ConsumerState<ProjectsPage>
                       rightColor: remaining <= 0
                           ? context.palette.accent
                           : context.ink,
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.md, AppSpacing.xl, AppSpacing.xs),
                     );
                   }
                   final project = items[i - 1];
@@ -318,7 +319,7 @@ class _ProjectsPageState extends ConsumerState<ProjectsPage>
                       .map((c) => c.name)
                       .firstOrNull;
                   return Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+                    padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.tight, AppSpacing.xl, AppSpacing.tight),
                     child: FadeIn(
                       key: ValueKey(project.id),
                       child: _CardShell(
@@ -326,11 +327,9 @@ class _ProjectsPageState extends ConsumerState<ProjectsPage>
                         catName: catName,
                         currency: currency,
                         paidMinor: received[project.id] ?? 0,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                ProjectDetailPage(initialProject: project),
-                          ),
+                        onTap: () => AppRoute.push<void>(
+                          context,
+                          ProjectDetailPage(initialProject: project),
                         ),
                       ),
                     ),
@@ -380,13 +379,13 @@ class _CardShell extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadii.card),
       child: Container(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(AppSpacing.roomy),
         decoration: BoxDecoration(
           color: context.cardSurface,
           border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadii.card),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -403,7 +402,7 @@ class _CardShell extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis),
                       if (project.description?.isNotEmpty == true) ...[
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpacing.xxs),
                         Text(project.description!,
                             style: AppTextStyles.caption
                                 .copyWith(color: context.inkMuted),
@@ -416,22 +415,20 @@ class _CardShell extends StatelessWidget {
                 if (catName != null)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
+                        horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                     decoration: BoxDecoration(
                       color: context.palette.accentSoft,
-                      borderRadius: BorderRadius.circular(100),
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
                     ),
                     child: Text(catName!,
-                        style: AppTextStyles.caption.copyWith(
-                            color: context.ink,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 11)),
+                        style: AppTextStyles.micro.copyWith(color: context.ink,
+                            fontWeight: FontWeight.w600)),
                   ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.cozy),
             ClipRRect(
-              borderRadius: BorderRadius.circular(100),
+              borderRadius: BorderRadius.circular(AppRadii.pill),
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 6,
@@ -440,7 +437,7 @@ class _CardShell extends StatelessWidget {
                     AlwaysStoppedAnimation<Color>(context.palette.accent),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.snug),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -456,25 +453,21 @@ class _CardShell extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             // Right-aligned so it reads as a continuation of "of <total>".
             Align(
               alignment: Alignment.centerRight,
               child: Text(
                 remainingLabel,
-                style: AppTextStyles.caption.copyWith(
-                  color: remaining <= 0 ? context.palette.accent : context.inkMuted,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: AppTextStyles.micro.copyWith(color: remaining <= 0 ? context.palette.accent : context.inkMuted,
+                  fontWeight: FontWeight.w600),
               ),
             ),
             if (project.endDate != null) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.tight),
               Text(
                 '${formatShortDate(project.startDate)} → ${formatShortDate(project.endDate!)}',
-                style: AppTextStyles.caption
-                    .copyWith(color: context.inkSubtle, fontSize: 11),
+                style: AppTextStyles.micro.copyWith(color: context.inkSubtle),
               ),
             ],
           ],
@@ -595,19 +588,19 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxxl),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Drag handle
               Center(
                 child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 12),
+                  margin: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
                     color: context.hairline,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(AppRadii.handle),
                   ),
                 ),
               ),
@@ -622,29 +615,30 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                   AnimatedOpacity(
                     opacity: _hasActiveFilters ? 1.0 : 0.0,
                     duration: AppMotion.fast,
-                    child: GestureDetector(
+                    child: TapTarget(
                       onTap: _hasActiveFilters ? _reset : null,
+                      label: 'Reset filters',
                       child: Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(AppSpacing.sm),
                         decoration: BoxDecoration(
                           color: context.hairline,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.refresh_rounded,
-                            size: 18, color: context.ink),
+                        child: Icon(AppIcons.refresh,
+                            size: AppIconSize.dense, color: context.ink),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xxl),
 
               // ── Status ────────────────────────────────────────────────────
               _sectionLabel('Status'),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.snug),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 children: [
                   for (final (label, value) in const [
                     ('All', ProjectStatusFilter.all),
@@ -661,7 +655,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                     ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
 
               // ── Category ──────────────────────────────────────────────────
               CategoryFilterSection(
@@ -674,12 +668,12 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
               ),
 
               // ── Date range ────────────────────────────────────────────────
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
               _sectionLabel('Start Date Range'),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.snug),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 children: [
                   PillChip(
                     label: 'All',
@@ -746,7 +740,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                 alignment: Alignment.topCenter,
                 child: _isCustom
                     ? Padding(
-                        padding: const EdgeInsets.only(top: 12),
+                        padding: const EdgeInsets.only(top: AppSpacing.md),
                         child: Row(
                           children: [
                             Expanded(
@@ -756,7 +750,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                                 onTap: () => _pickDate(isStart: true),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: AppSpacing.md),
                             Expanded(
                               child: _DateTile(
                                 label: 'To',
@@ -770,7 +764,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                     : const SizedBox(width: double.infinity),
               ),
 
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
             ],
           ),
         ),
@@ -794,23 +788,22 @@ class _DateTile extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.cozy, vertical: AppSpacing.md),
         decoration: BoxDecoration(
           border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadii.chip),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label,
-                style: AppTextStyles.caption
-                    .copyWith(color: context.inkMuted, fontSize: 11)),
-            const SizedBox(height: 4),
+                style: AppTextStyles.micro.copyWith(color: context.inkMuted)),
+            const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
-                Icon(Icons.calendar_today_rounded,
-                    size: 14, color: context.inkSubtle),
-                const SizedBox(width: 6),
+                Icon(AppIcons.calendar,
+                    size: AppIconSize.xs, color: context.inkSubtle),
+                const SizedBox(width: AppSpacing.tight),
                 Text(
                   date != null ? formatShortDate(date!) : 'Select',
                   style: AppTextStyles.body.copyWith(
