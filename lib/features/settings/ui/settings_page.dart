@@ -14,6 +14,7 @@ import '../../about/ui/about_page.dart';
 import '../../backup/ui/backup_page.dart';
 import 'categories_page.dart';
 import '../../shared/app_dialogs.dart';
+import '../../shared/app_sheet.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -194,9 +195,9 @@ String _themeLabel(ThemeMode m) {
 
 Future<void> _openThemeSheet(
     BuildContext context, WidgetRef ref, ThemeMode current) async {
-  await showModalBottomSheet(
-    context: context,
-    showDragHandle: true,
+  await AppSheet.show(
+    context,
+    scrollable: false,
     builder: (ctx) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
@@ -254,10 +255,9 @@ Future<void> _openThemeSheet(
 
 Future<void> _openCurrencySheet(
     BuildContext context, WidgetRef ref, CurrencyOption current) async {
-  await showModalBottomSheet(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
+  await AppSheet.show(
+    context,
+    scrollable: true,
     builder: (ctx) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),

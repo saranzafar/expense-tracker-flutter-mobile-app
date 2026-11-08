@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import 'record_form_page.dart';
+import '../../shared/app_sheet.dart';
 
 Future<void> openAddRecordSheet(BuildContext context) async {
-  final picked = await showModalBottomSheet<RecordType>(
-    context: context,
-    showDragHandle: true,
+  final picked = await AppSheet.show<RecordType>(
+    context,
+    scrollable: false,
     builder: (ctx) => SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),

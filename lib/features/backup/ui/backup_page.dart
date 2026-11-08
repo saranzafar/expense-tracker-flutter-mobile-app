@@ -11,6 +11,7 @@ import '../data/backup_prefs.dart';
 import '../data/backup_repo.dart';
 import '../data/drive_client.dart';
 import '../data/google_auth.dart';
+import '../../shared/app_sheet.dart';
 
 class BackupPage extends ConsumerStatefulWidget {
   const BackupPage({super.key});
@@ -183,10 +184,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   }
 
   Future<bool?> _showRestoreSheet(RemoteBackupInfo info) {
-    return showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
+    return AppSheet.show<bool>(
+      context,
+      scrollable: true,
       builder: (ctx) => _RestoreSheet(info: info),
     );
   }
