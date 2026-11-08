@@ -1,23 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/currency.dart';
 import '../../../core/formatters.dart';
 import '../../../core/haptics.dart';
+import '../../../core/money_input.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../data/providers.dart';
 import '../../shared/app_sheet.dart';
 import '../data/group_providers.dart';
-
-/// "800" or "800.50": the text field's starting value for [minor].
-String moneyFieldText(int minor) {
-  final whole = minor ~/ 100;
-  final frac = minor % 100;
-  if (frac == 0) return '$whole';
-  return '$whole.${frac.toString().padLeft(2, '0')}';
-}
 
 Future<bool?> showSettleUpSheet(
   BuildContext context, {
@@ -66,7 +58,8 @@ class SettleUpSheet extends ConsumerStatefulWidget {
 
 class _SettleUpSheetState extends ConsumerState<SettleUpSheet> {
   late final _amount =
-      TextEditingController(text: moneyFieldText(widget.amountMinor));
+      TextEditingController(
+          text: minorToInputText(widget.amountMinor, widget.currency));
   DateTime _date = DateTime.now();
   String? _error;
   bool _busy = false;
@@ -148,10 +141,8 @@ class _SettleUpSheetState extends ConsumerState<SettleUpSheet> {
           TextField(
             controller: _amount,
             autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-            ],
+            keyboardType: moneyKeyboard(widget.currency),
+            inputFormatters: moneyInputFormatters(widget.currency),
             style: AppTextStyles.amountInput.copyWith(color: p.label),
             decoration: InputDecoration(
               labelText: 'Amount (${widget.currency.code})',
