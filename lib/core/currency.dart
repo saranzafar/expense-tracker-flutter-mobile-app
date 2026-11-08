@@ -104,6 +104,27 @@ String formatMoney(int minor, CurrencyOption c) {
   return f.format(value);
 }
 
+/// Parses user-typed money into minor units without touching `double`.
+///
+/// Minor units are always 1/100 of a unit in this app (see [formatMoney]),
+/// whatever [CurrencyOption.decimals] says. `decimals` only limits how many
+/// fraction digits the user may type, so PKR "500" is 50000 and "500.5" is
+/// rejected. Accepts '.' or ',' as the single decimal separator and ignores
+/// whitespace (grouping spaces). Returns null for anything else, including
+/// negatives, thousands separators, empty input and absurdly large values.
+int? parseMoneyMinor(String input, CurrencyOption currency) {
+  final s = input.replaceAll(RegExp(r'[\s  ]'), '');
+  final m = RegExp(r'^(\d*)(?:[.,](\d*))?$').firstMatch(s);
+  if (m == null) return null;
+  final whole = m.group(1)!;
+  final frac = m.group(2) ?? '';
+  if (whole.isEmpty && frac.isEmpty) return null;
+  if (frac.length > currency.decimals) return null;
+  if (whole.length > 15) return null;
+  final paddedFrac = frac.padRight(2, '0');
+  return (whole.isEmpty ? 0 : int.parse(whole)) * 100 + int.parse(paddedFrac);
+}
+
 String formatMoneySigned(int minor, CurrencyOption c,
     {required bool negative}) {
   final s = formatMoney(minor.abs(), c);
