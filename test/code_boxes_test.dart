@@ -1,0 +1,99 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:xpense_traker/features/account/ui/code_boxes.dart';
+
+/// The same wiring the sign-in sheet uses: Verify is enabled only at 6 digits.
+class _Harness extends StatefulWidget {
+  const _Harness();
+  @override
+  State<_Harness> createState() => _HarnessState();
+}
+
+class _HarnessState extends State<_Harness> {
+  String code = '';
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                CodeBoxes(onChanged: (v) => setState(() => code = v)),
+                FilledButton(
+                  onPressed: code.length == kCodeLength ? () {} : null,
+                  child: const Text('Verify'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+void main() {
+  bool verifyEnabled(WidgetTester t) =>
+      t.widget<FilledButton>(find.byType(FilledButton)).onPressed != null;
+
+  double activeX(WidgetTester t) =>
+      t.getTopLeft(find.byKey(const ValueKey('code-box-active'))).dx;
+
+  testWidgets('verify is disabled until six digits are entered', (t) async {
+    await t.pumpWidget(const _Harness());
+    expect(verifyEnabled(t), isFalse);
+    await t.enterText(find.byType(TextField), '12345');
+    await t.pump();
+    expect(verifyEnabled(t), isFalse);
+    await t.enterText(find.byType(TextField), '123456');
+    await t.pump();
+    expect(verifyEnabled(t), isTrue);
+  });
+
+  testWidgets('a pasted code fills all six boxes, ignoring separators',
+      (t) async {
+    await t.pumpWidget(const _Harness());
+    await t.enterText(find.byType(TextField), '123 456');
+    await t.pump();
+    for (final d in '123456'.split('')) {
+      expect(find.text(d), findsOneWidget);
+    }
+    expect(verifyEnabled(t), isTrue);
+  });
+
+  testWidgets('an over-long paste is cut to six digits', (t) async {
+    await t.pumpWidget(const _Harness());
+    await t.enterText(find.byType(TextField), '12345678');
+    await t.pump();
+    expect(find.text('7'), findsNothing);
+    expect(find.text('6'), findsOneWidget);
+  });
+
+  testWidgets('letters are dropped', (t) async {
+    await t.pumpWidget(const _Harness());
+    await t.enterText(find.byType(TextField), '1a2b3');
+    await t.pump();
+    expect(find.text('a'), findsNothing);
+    expect(find.text('3'), findsOneWidget);
+  });
+
+  testWidgets('backspace steps the active box left and disables verify',
+      (t) async {
+    await t.pumpWidget(const _Harness());
+    await t.enterText(find.byType(TextField), '123456');
+    await t.pump();
+    final full = activeX(t);
+
+    await t.enterText(find.byType(TextField), '12345');
+    await t.pump();
+    expect(verifyEnabled(t), isFalse);
+    expect(find.text('6'), findsNothing);
+    final afterOne = activeX(t);
+    expect(afterOne, lessThanOrEqualTo(full));
+
+    await t.enterText(find.byType(TextField), '12');
+    await t.pump();
+    final afterThree = activeX(t);
+    expect(afterThree, lessThan(afterOne));
+    // The active box is the one right after the last digit.
+    expect(afterThree, greaterThan(t.getTopLeft(find.text('2')).dx));
+  });
+}

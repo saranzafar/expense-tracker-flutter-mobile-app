@@ -32,11 +32,14 @@ class BackupRepo {
   final Ref _ref;
   Future<BackupResult>? _inFlight;
 
+  DriveClient _client() =>
+      DriveClient(_ref.read(googleAuthProvider.notifier).driveHeaders);
+
   Future<RemoteBackupInfo?> findLatest() async {
     final account = _ref.read(googleAuthProvider);
     if (account == null) return null;
     try {
-      return await DriveClient(account).findBackup();
+      return await _client().findBackup();
     } catch (_) {
       return null;
     }
@@ -71,9 +74,11 @@ class BackupRepo {
         appVersion: pkg.version,
         settings: _snapshotSettings(),
       );
-      await DriveClient(account).uploadOrUpdate(bytes, metadata);
+      await _client().uploadOrUpdate(bytes, metadata);
       await _ref.read(backupPrefsProvider.notifier).markBackupNow();
       return const BackupResult(BackupOutcome.success);
+    } on DriveAuthRequired {
+      return const BackupResult(BackupOutcome.notSignedIn);
     } on SocketException catch (e) {
       return BackupResult(BackupOutcome.networkError, e.message);
     } catch (e) {
@@ -95,7 +100,7 @@ class BackupRepo {
       return const RestoreResult(RestoreOutcome.notSignedIn);
     }
     try {
-      final client = DriveClient(account);
+      final client = _client();
       final info = await client.findBackup();
       if (info == null) {
         return const RestoreResult(RestoreOutcome.notFound);
@@ -141,6 +146,8 @@ class BackupRepo {
       _ref.invalidate(databaseProvider);
       await _ref.read(backupPrefsProvider.notifier).setRemoteNewer(false);
       return const RestoreResult(RestoreOutcome.success);
+    } on DriveAuthRequired {
+      return const RestoreResult(RestoreOutcome.notSignedIn);
     } on SocketException catch (e) {
       return RestoreResult(RestoreOutcome.networkError, e.message);
     } catch (e) {

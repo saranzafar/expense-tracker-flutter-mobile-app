@@ -11,6 +11,8 @@ import '../../../data/onboarding_repo.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
 import '../../about/ui/about_page.dart';
+import '../../account/data/account_providers.dart';
+import '../../account/ui/account_tile.dart';
 import '../../backup/ui/backup_page.dart';
 import 'categories_page.dart';
 import '../../shared/app_dialogs.dart';
@@ -69,6 +71,9 @@ class SettingsPage extends ConsumerWidget {
             ]),
             const SizedBox(height: 16),
             _Section(title: 'Sync', children: [
+              // Guarded here too so the section doesn't draw a divider above
+              // an empty slot when Supabase isn't configured.
+              if (ref.watch(supabaseEnabledProvider)) const AccountTile(),
               _Tile(
                 icon: Icons.cloud_rounded,
                 title: 'Backup',
