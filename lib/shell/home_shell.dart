@@ -15,6 +15,7 @@ import '../features/account/data/account_providers.dart';
 import '../features/backup/data/backup_repo.dart';
 import '../features/groups/data/group_providers.dart';
 import '../features/backup/data/google_auth.dart';
+import '../features/groups/ui/groups_page.dart';
 import '../features/home/ui/home_page.dart';
 import '../features/loans/ui/loans_page.dart';
 import '../features/projects/ui/projects_page.dart';
@@ -22,6 +23,30 @@ import '../features/records/ui/records_list_page.dart';
 import '../features/search/data/search_providers.dart';
 import '../features/settings/ui/settings_page.dart';
 import '../core/icons.dart';
+
+/// The destinations the shell can show. Which of them are visible, and in what
+/// order, is [shellTabsProvider]: Groups needs Supabase, and without it the
+/// original five tabs (Settings included) are kept exactly.
+enum ShellTab { home, records, groups, loans, projects, settings }
+
+final shellTabsProvider = Provider<List<ShellTab>>((ref) {
+  final groups = ref.watch(supabaseEnabledProvider);
+  return groups
+      ? const [
+          ShellTab.home,
+          ShellTab.records,
+          ShellTab.groups,
+          ShellTab.loans,
+          ShellTab.projects,
+        ]
+      : const [
+          ShellTab.home,
+          ShellTab.records,
+          ShellTab.loans,
+          ShellTab.projects,
+          ShellTab.settings,
+        ];
+});
 
 /// State for the bottom-nav: current tab + history stack of previously
 /// visited tabs (most recent at the end; does NOT include `current`).
@@ -40,6 +65,13 @@ class ShellNavController extends Notifier<ShellNavState> {
     final newHistory = [...state.history]..remove(index);
     newHistory.add(state.current);
     state = ShellNavState(current: index, history: newHistory);
+  }
+
+  /// Switches to [tab]. A no-op when it is not in the bar (Settings once it
+  /// has moved behind the avatar, Groups when Supabase is off).
+  void goToTab(ShellTab tab) {
+    final i = ref.read(shellTabsProvider).indexOf(tab);
+    if (i >= 0) goTo(i);
   }
 
   /// Returns true if a previous tab was restored (back consumed).
@@ -146,25 +178,31 @@ class _HomeShellState extends ConsumerState<HomeShell>
     }
   }
 
-  static const _pages = <Widget>[
-    HomePage(),
-    RecordsListPage(),
-    LoansPage(),
-    ProjectsPage(),
-    SettingsPage(),
-  ];
+  static const _pageFor = <ShellTab, Widget>{
+    ShellTab.home: HomePage(),
+    ShellTab.records: RecordsListPage(),
+    ShellTab.groups: GroupsPage(),
+    ShellTab.loans: LoansPage(),
+    ShellTab.projects: ProjectsPage(),
+    ShellTab.settings: SettingsPage(),
+  };
 
-  static const _items = <_NavItem>[
-    _NavItem('Home', AppIcons.homeOff, AppIcons.home),
-    _NavItem('Records', AppIcons.recordsOff, AppIcons.records),
-    _NavItem('Loans', AppIcons.loansOff, AppIcons.loans),
-    _NavItem('Projects', AppIcons.projectsOff, AppIcons.projects),
-    _NavItem('Settings', AppIcons.settingsOff, AppIcons.settings),
-  ];
+  static const _itemFor = <ShellTab, _NavItem>{
+    ShellTab.home: _NavItem('Home', AppIcons.homeOff, AppIcons.home),
+    ShellTab.records:
+        _NavItem('Records', AppIcons.recordsOff, AppIcons.records),
+    ShellTab.groups: _NavItem('Groups', AppIcons.groupsOff, AppIcons.groups),
+    ShellTab.loans: _NavItem('Loans', AppIcons.loansOff, AppIcons.loans),
+    ShellTab.projects:
+        _NavItem('Projects', AppIcons.projectsOff, AppIcons.projects),
+    ShellTab.settings:
+        _NavItem('Settings', AppIcons.settingsOff, AppIcons.settings),
+  };
 
   @override
   Widget build(BuildContext context) {
     final index = ref.watch(shellNavProvider).current;
+    final tabs = ref.watch(shellTabsProvider);
 
     ref.listen<AsyncValue<List<ConnectivityResult>>>(
       connectivityProvider,
@@ -264,10 +302,10 @@ class _HomeShellState extends ConsumerState<HomeShell>
             if (_isSyncingFromProvider) return;
             ref.read(shellNavProvider.notifier).goTo(i);
           },
-          children: _pages,
+          children: [for (final t in tabs) _pageFor[t]!],
         ),
         bottomNavigationBar: _FloatingNavBar(
-          items: _items,
+          items: [for (final t in tabs) _itemFor[t]!],
           index: index,
           pageController: _pageController,
           onTap: (i) => ref.read(shellNavProvider.notifier).goTo(i),

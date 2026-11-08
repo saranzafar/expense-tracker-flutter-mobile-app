@@ -292,7 +292,8 @@ class PendingOps extends Table {
   IntColumn get id => integer().autoIncrement()();
 
   /// `createGroup`, `addPlaceholder`, `claimPlaceholder`, `leaveGroup`,
-  /// `upsertExpense`, `deleteExpense`, `upsertSettlement`, `deleteSettlement`.
+  /// `upsertExpense`, `deleteExpense`, `upsertSettlement`, `deleteSettlement`,
+  /// `setSimplify`.
   TextColumn get kind => text()();
 
   /// The RPC arguments, as the PostgREST named-param map.
@@ -801,13 +802,23 @@ class AppDatabase extends _$AppDatabase {
   // maintains the share record (the mirror invariant) and enqueues the RPC in
   // `pending_ops`. Callers then kick `GroupSyncService.drain()`.
 
+  /// Groups I am still in. A group I have left stays cached (history, mirror
+  /// records) but drops out of the list.
   Stream<List<GroupRow>> watchGroups() => (select(groups)
-        ..where((g) => g.deletedAt.isNull())
+        ..where((g) =>
+            g.deletedAt.isNull() &
+            notExistsQuery(select(groupMembers)
+              ..where((m) =>
+                  m.id.equalsExp(g.myMemberId) & m.leftAt.isNotNull())))
         ..orderBy([(g) => OrderingTerm.asc(g.name)]))
       .watch();
 
   Stream<GroupRow?> watchGroup(String id) =>
       (select(groups)..where((g) => g.id.equals(id))).watchSingleOrNull();
+
+  /// One-shot read (the join flow needs the members right after the pull).
+  Future<List<GroupMemberRow>> groupMembersOnce(String groupId) =>
+      (select(groupMembers)..where((m) => m.groupId.equals(groupId))).get();
 
   Stream<List<GroupMemberRow>> watchGroupMembers(String groupId) =>
       (select(groupMembers)
@@ -1243,6 +1254,19 @@ class AppDatabase extends _$AppDatabase {
           SettlementsCompanion(deletedAt: Value(now), updatedAt: Value(now)));
       await _enqueue('deleteSettlement', {'p_id': id},
           entityId: id, groupId: row.groupId);
+    });
+  }
+
+  /// Owner-only on the server. Flips the cached flag now (so the plan list
+  /// re-renders at once) and queues `set_simplify_debts`.
+  Future<void> setSimplifyDebts(String groupId, bool value) async {
+    await transaction(() async {
+      await (update(groups)..where((g) => g.id.equals(groupId))).write(
+          GroupsCompanion(
+              simplifyDebts: Value(value), updatedAt: Value(DateTime.now())));
+      await _enqueue(
+          'setSimplify', {'p_group_id': groupId, 'p_value': value},
+          entityId: groupId, groupId: groupId);
     });
   }
 

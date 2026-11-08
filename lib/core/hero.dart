@@ -29,6 +29,9 @@ abstract final class HeroTags {
   static String? record(String? scope, String id) =>
       scope == null ? null : '$scope/record/$id';
 
+  static String? group(String? scope, String id) =>
+      scope == null ? null : '$scope/group/$id';
+
   static String? project(String? scope, String id) =>
       scope == null ? null : '$scope/project/$id';
 }

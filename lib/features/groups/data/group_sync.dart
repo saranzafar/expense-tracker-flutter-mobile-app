@@ -70,6 +70,7 @@ const _rpcFor = {
   'deleteExpense': 'delete_expense',
   'upsertSettlement': 'record_settlement',
   'deleteSettlement': 'delete_settlement',
+  'setSimplify': 'set_simplify_debts',
 };
 
 /// Moves group data between the local drift cache and the server.
@@ -226,7 +227,11 @@ class GroupSyncService {
   Future<void> _reconcile(PendingOpRow op) async {
     final gid = op.groupId;
     if (gid == null) return;
-    if (op.kind != 'leaveGroup' && op.kind != 'claimPlaceholder') return;
+    if (op.kind != 'leaveGroup' &&
+        op.kind != 'claimPlaceholder' &&
+        op.kind != 'setSimplify') {
+      return;
+    }
     try {
       // Already inside the serial queue (called from drain): no _serial here.
       await _pull(gid, full: true);

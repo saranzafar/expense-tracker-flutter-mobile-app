@@ -21,6 +21,8 @@ class EmptyState extends StatelessWidget {
     this.message,
     this.actionLabel,
     this.onAction,
+    this.secondaryLabel,
+    this.onSecondary,
     this.boxed = false,
     this.compact = false,
   }) : assert(icon != null || illustration != null,
@@ -35,6 +37,10 @@ class EmptyState extends StatelessWidget {
 
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// Optional second, quieter action (e.g. Join beside Create).
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
 
   /// Card treatment, for an empty section sitting inside a populated page.
   final bool boxed;
@@ -94,6 +100,19 @@ class EmptyState extends StatelessWidget {
               onAction!();
             },
             child: Text(actionLabel!),
+          ),
+        ],
+        if (secondaryLabel != null && onSecondary != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, AppSpacing.tapTarget),
+            ),
+            onPressed: () {
+              AppHaptics.light();
+              onSecondary!();
+            },
+            child: Text(secondaryLabel!),
           ),
         ],
       ],
