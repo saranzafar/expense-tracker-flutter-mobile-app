@@ -6,8 +6,10 @@ Working guide for this repository. Read this before changing code.
 
 **Xpense Tracker** — an offline-first personal finance app for Android. Records
 (expense / income / loan given / loan taken), loans, projects with payment
-timelines, and an optional Google Drive backup. Everything works with no
-account and no network; Google Sign-In exists *only* for backup.
+timelines, an optional Google Drive backup, and optional shared Groups.
+Everything personal works with no account and no network. Signing in (Google
+or a 6-digit email code, via Supabase) only unlocks Groups; Drive backup has
+its own opt-in. Neither ever turns the other on.
 
 - Dart package name: `xpense_traker` (typo is intentional at this point — it is
   baked into the Android `applicationId` `com.example.xpense_traker`, which is
@@ -150,9 +152,17 @@ aggregates. Fine at personal-ledger scale; revisit if that ever changes.
 
 `features/backup/data/` — three layers:
 
-- `google_auth.dart` — `signInSilently()` is only ever called when the user has
+- `google_auth.dart` — `GoogleIdentity`, one `google_sign_in` **v7** layer for
+  both Drive backup and Supabase. v7 splits identity (`authenticate()` → ID
+  token) from authorization (`authorizationClient` → Drive scope headers), so
+  `DriveClient` takes a header provider, not an account. Silent sign-in
+  (`attemptLightweightAuthentication`) is only ever called when the user has
   opted in (`backupPrefs.enabled`). Keep it that way; the app must stay usable
   with no Google account.
+- **v7 on Android requires `serverClientId`** (`GOOGLE_SERVER_CLIENT_ID`
+  dart-define). A build without it cannot connect Drive backup at all — v6 did
+  not need it. Every release build must pass `--dart-define-from-file`; see
+  [SETUP.md § 5](SETUP.md).
 - `drive_client.dart` — single file `xpense-backup.sqlite` in the Drive
   **appDataFolder** (invisible in the user's Drive UI). Metadata (schema
   version, timestamp, record count, app version, **and app settings**) rides in
