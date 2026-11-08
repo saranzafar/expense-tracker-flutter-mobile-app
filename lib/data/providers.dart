@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../core/chart_data.dart';
 import '../core/date_range.dart';
 import 'database.dart';
+import 'settings_repo.dart';
 
 final connectivityProvider = StreamProvider<List<ConnectivityResult>>((ref) =>
     Connectivity().onConnectivityChanged);
@@ -28,7 +29,9 @@ final dataChangeProvider = StreamProvider<void>(
     (ref) => ref.watch(databaseProvider).watchAnyChange());
 
 final dashboardStatsProvider = StreamProvider<DashboardStats>((ref) {
-  return ref.watch(databaseProvider).watchStats();
+  // Only groups in the app currency feed the balance (no FX conversion).
+  final code = ref.watch(currencyProvider.select((c) => c.code));
+  return ref.watch(databaseProvider).watchStats(currencyCode: code);
 });
 
 final recentRecordsProvider = StreamProvider<List<RecordRow>>((ref) {

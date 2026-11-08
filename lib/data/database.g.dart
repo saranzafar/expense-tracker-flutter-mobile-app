@@ -87,6 +87,12 @@ class $RecordsTable extends Records with TableInfo<$RecordsTable, RecordRow> {
   late final GeneratedColumn<String> projectPaymentId = GeneratedColumn<String>(
       'project_payment_id', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _groupExpenseIdMeta =
+      const VerificationMeta('groupExpenseId');
+  @override
+  late final GeneratedColumn<String> groupExpenseId = GeneratedColumn<String>(
+      'group_expense_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -100,7 +106,8 @@ class $RecordsTable extends Records with TableInfo<$RecordsTable, RecordRow> {
         returned,
         returnedAt,
         categoryId,
-        projectPaymentId
+        projectPaymentId,
+        groupExpenseId
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -176,6 +183,12 @@ class $RecordsTable extends Records with TableInfo<$RecordsTable, RecordRow> {
           projectPaymentId.isAcceptableOrUnknown(
               data['project_payment_id']!, _projectPaymentIdMeta));
     }
+    if (data.containsKey('group_expense_id')) {
+      context.handle(
+          _groupExpenseIdMeta,
+          groupExpenseId.isAcceptableOrUnknown(
+              data['group_expense_id']!, _groupExpenseIdMeta));
+    }
     return context;
   }
 
@@ -209,6 +222,8 @@ class $RecordsTable extends Records with TableInfo<$RecordsTable, RecordRow> {
           .read(DriftSqlType.string, data['${effectivePrefix}category_id']),
       projectPaymentId: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}project_payment_id']),
+      groupExpenseId: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}group_expense_id']),
     );
   }
 
@@ -237,6 +252,11 @@ class RecordRow extends DataClass implements Insertable<RecordRow> {
   /// When set, this income record is the money side of a project payment
   /// (see [ProjectPayments]). Used to keep the two in sync on edit/delete.
   final String? projectPaymentId;
+
+  /// When set, this expense record is **my share** of a group expense (see
+  /// [GroupExpenses]). Amount and date are owned by the group; only the local
+  /// category may be edited. See `applyGroupExpense`.
+  final String? groupExpenseId;
   const RecordRow(
       {required this.id,
       required this.amountMinor,
@@ -249,7 +269,8 @@ class RecordRow extends DataClass implements Insertable<RecordRow> {
       required this.returned,
       this.returnedAt,
       this.categoryId,
-      this.projectPaymentId});
+      this.projectPaymentId,
+      this.groupExpenseId});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -278,6 +299,9 @@ class RecordRow extends DataClass implements Insertable<RecordRow> {
     }
     if (!nullToAbsent || projectPaymentId != null) {
       map['project_payment_id'] = Variable<String>(projectPaymentId);
+    }
+    if (!nullToAbsent || groupExpenseId != null) {
+      map['group_expense_id'] = Variable<String>(groupExpenseId);
     }
     return map;
   }
@@ -308,6 +332,9 @@ class RecordRow extends DataClass implements Insertable<RecordRow> {
       projectPaymentId: projectPaymentId == null && nullToAbsent
           ? const Value.absent()
           : Value(projectPaymentId),
+      groupExpenseId: groupExpenseId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(groupExpenseId),
     );
   }
 
@@ -329,6 +356,7 @@ class RecordRow extends DataClass implements Insertable<RecordRow> {
       returnedAt: serializer.fromJson<DateTime?>(json['returnedAt']),
       categoryId: serializer.fromJson<String?>(json['categoryId']),
       projectPaymentId: serializer.fromJson<String?>(json['projectPaymentId']),
+      groupExpenseId: serializer.fromJson<String?>(json['groupExpenseId']),
     );
   }
   @override
@@ -348,6 +376,7 @@ class RecordRow extends DataClass implements Insertable<RecordRow> {
       'returnedAt': serializer.toJson<DateTime?>(returnedAt),
       'categoryId': serializer.toJson<String?>(categoryId),
       'projectPaymentId': serializer.toJson<String?>(projectPaymentId),
+      'groupExpenseId': serializer.toJson<String?>(groupExpenseId),
     };
   }
 
@@ -363,7 +392,8 @@ class RecordRow extends DataClass implements Insertable<RecordRow> {
           bool? returned,
           Value<DateTime?> returnedAt = const Value.absent(),
           Value<String?> categoryId = const Value.absent(),
-          Value<String?> projectPaymentId = const Value.absent()}) =>
+          Value<String?> projectPaymentId = const Value.absent(),
+          Value<String?> groupExpenseId = const Value.absent()}) =>
       RecordRow(
         id: id ?? this.id,
         amountMinor: amountMinor ?? this.amountMinor,
@@ -382,6 +412,8 @@ class RecordRow extends DataClass implements Insertable<RecordRow> {
         projectPaymentId: projectPaymentId.present
             ? projectPaymentId.value
             : this.projectPaymentId,
+        groupExpenseId:
+            groupExpenseId.present ? groupExpenseId.value : this.groupExpenseId,
       );
   RecordRow copyWithCompanion(RecordsCompanion data) {
     return RecordRow(
@@ -408,6 +440,9 @@ class RecordRow extends DataClass implements Insertable<RecordRow> {
       projectPaymentId: data.projectPaymentId.present
           ? data.projectPaymentId.value
           : this.projectPaymentId,
+      groupExpenseId: data.groupExpenseId.present
+          ? data.groupExpenseId.value
+          : this.groupExpenseId,
     );
   }
 
@@ -425,7 +460,8 @@ class RecordRow extends DataClass implements Insertable<RecordRow> {
           ..write('returned: $returned, ')
           ..write('returnedAt: $returnedAt, ')
           ..write('categoryId: $categoryId, ')
-          ..write('projectPaymentId: $projectPaymentId')
+          ..write('projectPaymentId: $projectPaymentId, ')
+          ..write('groupExpenseId: $groupExpenseId')
           ..write(')'))
         .toString();
   }
@@ -443,7 +479,8 @@ class RecordRow extends DataClass implements Insertable<RecordRow> {
       returned,
       returnedAt,
       categoryId,
-      projectPaymentId);
+      projectPaymentId,
+      groupExpenseId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -459,7 +496,8 @@ class RecordRow extends DataClass implements Insertable<RecordRow> {
           other.returned == this.returned &&
           other.returnedAt == this.returnedAt &&
           other.categoryId == this.categoryId &&
-          other.projectPaymentId == this.projectPaymentId);
+          other.projectPaymentId == this.projectPaymentId &&
+          other.groupExpenseId == this.groupExpenseId);
 }
 
 class RecordsCompanion extends UpdateCompanion<RecordRow> {
@@ -475,6 +513,7 @@ class RecordsCompanion extends UpdateCompanion<RecordRow> {
   final Value<DateTime?> returnedAt;
   final Value<String?> categoryId;
   final Value<String?> projectPaymentId;
+  final Value<String?> groupExpenseId;
   final Value<int> rowid;
   const RecordsCompanion({
     this.id = const Value.absent(),
@@ -489,6 +528,7 @@ class RecordsCompanion extends UpdateCompanion<RecordRow> {
     this.returnedAt = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.projectPaymentId = const Value.absent(),
+    this.groupExpenseId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecordsCompanion.insert({
@@ -504,6 +544,7 @@ class RecordsCompanion extends UpdateCompanion<RecordRow> {
     this.returnedAt = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.projectPaymentId = const Value.absent(),
+    this.groupExpenseId = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : amountMinor = Value(amountMinor),
         type = Value(type),
@@ -521,6 +562,7 @@ class RecordsCompanion extends UpdateCompanion<RecordRow> {
     Expression<DateTime>? returnedAt,
     Expression<String>? categoryId,
     Expression<String>? projectPaymentId,
+    Expression<String>? groupExpenseId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -536,6 +578,7 @@ class RecordsCompanion extends UpdateCompanion<RecordRow> {
       if (returnedAt != null) 'returned_at': returnedAt,
       if (categoryId != null) 'category_id': categoryId,
       if (projectPaymentId != null) 'project_payment_id': projectPaymentId,
+      if (groupExpenseId != null) 'group_expense_id': groupExpenseId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -553,6 +596,7 @@ class RecordsCompanion extends UpdateCompanion<RecordRow> {
       Value<DateTime?>? returnedAt,
       Value<String?>? categoryId,
       Value<String?>? projectPaymentId,
+      Value<String?>? groupExpenseId,
       Value<int>? rowid}) {
     return RecordsCompanion(
       id: id ?? this.id,
@@ -567,6 +611,7 @@ class RecordsCompanion extends UpdateCompanion<RecordRow> {
       returnedAt: returnedAt ?? this.returnedAt,
       categoryId: categoryId ?? this.categoryId,
       projectPaymentId: projectPaymentId ?? this.projectPaymentId,
+      groupExpenseId: groupExpenseId ?? this.groupExpenseId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -611,6 +656,9 @@ class RecordsCompanion extends UpdateCompanion<RecordRow> {
     if (projectPaymentId.present) {
       map['project_payment_id'] = Variable<String>(projectPaymentId.value);
     }
+    if (groupExpenseId.present) {
+      map['group_expense_id'] = Variable<String>(groupExpenseId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -632,6 +680,7 @@ class RecordsCompanion extends UpdateCompanion<RecordRow> {
           ..write('returnedAt: $returnedAt, ')
           ..write('categoryId: $categoryId, ')
           ..write('projectPaymentId: $projectPaymentId, ')
+          ..write('groupExpenseId: $groupExpenseId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2041,6 +2090,2844 @@ class LoanPaymentsCompanion extends UpdateCompanion<LoanPayment> {
   }
 }
 
+class $GroupsTable extends Groups with TableInfo<$GroupsTable, GroupRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GroupsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _currencyMeta =
+      const VerificationMeta('currency');
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+      'currency', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _joinCodeMeta =
+      const VerificationMeta('joinCode');
+  @override
+  late final GeneratedColumn<String> joinCode = GeneratedColumn<String>(
+      'join_code', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _simplifyDebtsMeta =
+      const VerificationMeta('simplifyDebts');
+  @override
+  late final GeneratedColumn<bool> simplifyDebts = GeneratedColumn<bool>(
+      'simplify_debts', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("simplify_debts" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _createdByMeta =
+      const VerificationMeta('createdBy');
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+      'created_by', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      clientDefault: () => DateTime.now());
+  static const VerificationMeta _deletedAtMeta =
+      const VerificationMeta('deletedAt');
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+      'deleted_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _myMemberIdMeta =
+      const VerificationMeta('myMemberId');
+  @override
+  late final GeneratedColumn<String> myMemberId = GeneratedColumn<String>(
+      'my_member_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        name,
+        currency,
+        joinCode,
+        simplifyDebts,
+        createdBy,
+        updatedAt,
+        deletedAt,
+        myMemberId
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'groups';
+  @override
+  VerificationContext validateIntegrity(Insertable<GroupRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(_currencyMeta,
+          currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta));
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('join_code')) {
+      context.handle(_joinCodeMeta,
+          joinCode.isAcceptableOrUnknown(data['join_code']!, _joinCodeMeta));
+    }
+    if (data.containsKey('simplify_debts')) {
+      context.handle(
+          _simplifyDebtsMeta,
+          simplifyDebts.isAcceptableOrUnknown(
+              data['simplify_debts']!, _simplifyDebtsMeta));
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(_createdByMeta,
+          createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(_deletedAtMeta,
+          deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
+    }
+    if (data.containsKey('my_member_id')) {
+      context.handle(
+          _myMemberIdMeta,
+          myMemberId.isAcceptableOrUnknown(
+              data['my_member_id']!, _myMemberIdMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GroupRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GroupRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      currency: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}currency'])!,
+      joinCode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}join_code']),
+      simplifyDebts: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}simplify_debts'])!,
+      createdBy: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_by']),
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      deletedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      myMemberId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}my_member_id']),
+    );
+  }
+
+  @override
+  $GroupsTable createAlias(String alias) {
+    return $GroupsTable(attachedDatabase, alias);
+  }
+}
+
+class GroupRow extends DataClass implements Insertable<GroupRow> {
+  final String id;
+  final String name;
+  final String currency;
+
+  /// Null until the server has confirmed the group (the code is server-made).
+  final String? joinCode;
+  final bool simplifyDebts;
+  final String? createdBy;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+
+  /// LOCAL ONLY. My `GroupMembers.id` in this group. Stored rather than derived
+  /// from the signed-in user so the balance stays correct while signed out or
+  /// signed in as a different account. Never overwritten by a pull.
+  final String? myMemberId;
+  const GroupRow(
+      {required this.id,
+      required this.name,
+      required this.currency,
+      this.joinCode,
+      required this.simplifyDebts,
+      this.createdBy,
+      required this.updatedAt,
+      this.deletedAt,
+      this.myMemberId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['currency'] = Variable<String>(currency);
+    if (!nullToAbsent || joinCode != null) {
+      map['join_code'] = Variable<String>(joinCode);
+    }
+    map['simplify_debts'] = Variable<bool>(simplifyDebts);
+    if (!nullToAbsent || createdBy != null) {
+      map['created_by'] = Variable<String>(createdBy);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || myMemberId != null) {
+      map['my_member_id'] = Variable<String>(myMemberId);
+    }
+    return map;
+  }
+
+  GroupsCompanion toCompanion(bool nullToAbsent) {
+    return GroupsCompanion(
+      id: Value(id),
+      name: Value(name),
+      currency: Value(currency),
+      joinCode: joinCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(joinCode),
+      simplifyDebts: Value(simplifyDebts),
+      createdBy: createdBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdBy),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      myMemberId: myMemberId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(myMemberId),
+    );
+  }
+
+  factory GroupRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GroupRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      currency: serializer.fromJson<String>(json['currency']),
+      joinCode: serializer.fromJson<String?>(json['joinCode']),
+      simplifyDebts: serializer.fromJson<bool>(json['simplifyDebts']),
+      createdBy: serializer.fromJson<String?>(json['createdBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      myMemberId: serializer.fromJson<String?>(json['myMemberId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'currency': serializer.toJson<String>(currency),
+      'joinCode': serializer.toJson<String?>(joinCode),
+      'simplifyDebts': serializer.toJson<bool>(simplifyDebts),
+      'createdBy': serializer.toJson<String?>(createdBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'myMemberId': serializer.toJson<String?>(myMemberId),
+    };
+  }
+
+  GroupRow copyWith(
+          {String? id,
+          String? name,
+          String? currency,
+          Value<String?> joinCode = const Value.absent(),
+          bool? simplifyDebts,
+          Value<String?> createdBy = const Value.absent(),
+          DateTime? updatedAt,
+          Value<DateTime?> deletedAt = const Value.absent(),
+          Value<String?> myMemberId = const Value.absent()}) =>
+      GroupRow(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        currency: currency ?? this.currency,
+        joinCode: joinCode.present ? joinCode.value : this.joinCode,
+        simplifyDebts: simplifyDebts ?? this.simplifyDebts,
+        createdBy: createdBy.present ? createdBy.value : this.createdBy,
+        updatedAt: updatedAt ?? this.updatedAt,
+        deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        myMemberId: myMemberId.present ? myMemberId.value : this.myMemberId,
+      );
+  GroupRow copyWithCompanion(GroupsCompanion data) {
+    return GroupRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      joinCode: data.joinCode.present ? data.joinCode.value : this.joinCode,
+      simplifyDebts: data.simplifyDebts.present
+          ? data.simplifyDebts.value
+          : this.simplifyDebts,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      myMemberId:
+          data.myMemberId.present ? data.myMemberId.value : this.myMemberId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GroupRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('currency: $currency, ')
+          ..write('joinCode: $joinCode, ')
+          ..write('simplifyDebts: $simplifyDebts, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('myMemberId: $myMemberId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, currency, joinCode, simplifyDebts,
+      createdBy, updatedAt, deletedAt, myMemberId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GroupRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.currency == this.currency &&
+          other.joinCode == this.joinCode &&
+          other.simplifyDebts == this.simplifyDebts &&
+          other.createdBy == this.createdBy &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.myMemberId == this.myMemberId);
+}
+
+class GroupsCompanion extends UpdateCompanion<GroupRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> currency;
+  final Value<String?> joinCode;
+  final Value<bool> simplifyDebts;
+  final Value<String?> createdBy;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<String?> myMemberId;
+  final Value<int> rowid;
+  const GroupsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.joinCode = const Value.absent(),
+    this.simplifyDebts = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.myMemberId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GroupsCompanion.insert({
+    required String id,
+    required String name,
+    required String currency,
+    this.joinCode = const Value.absent(),
+    this.simplifyDebts = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.myMemberId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        name = Value(name),
+        currency = Value(currency);
+  static Insertable<GroupRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? currency,
+    Expression<String>? joinCode,
+    Expression<bool>? simplifyDebts,
+    Expression<String>? createdBy,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? myMemberId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (currency != null) 'currency': currency,
+      if (joinCode != null) 'join_code': joinCode,
+      if (simplifyDebts != null) 'simplify_debts': simplifyDebts,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (myMemberId != null) 'my_member_id': myMemberId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GroupsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? name,
+      Value<String>? currency,
+      Value<String?>? joinCode,
+      Value<bool>? simplifyDebts,
+      Value<String?>? createdBy,
+      Value<DateTime>? updatedAt,
+      Value<DateTime?>? deletedAt,
+      Value<String?>? myMemberId,
+      Value<int>? rowid}) {
+    return GroupsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      currency: currency ?? this.currency,
+      joinCode: joinCode ?? this.joinCode,
+      simplifyDebts: simplifyDebts ?? this.simplifyDebts,
+      createdBy: createdBy ?? this.createdBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      myMemberId: myMemberId ?? this.myMemberId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (joinCode.present) {
+      map['join_code'] = Variable<String>(joinCode.value);
+    }
+    if (simplifyDebts.present) {
+      map['simplify_debts'] = Variable<bool>(simplifyDebts.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (myMemberId.present) {
+      map['my_member_id'] = Variable<String>(myMemberId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GroupsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('currency: $currency, ')
+          ..write('joinCode: $joinCode, ')
+          ..write('simplifyDebts: $simplifyDebts, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('myMemberId: $myMemberId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $GroupMembersTable extends GroupMembers
+    with TableInfo<$GroupMembersTable, GroupMemberRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GroupMembersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _groupIdMeta =
+      const VerificationMeta('groupId');
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+      'group_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+      'user_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _displayNameMeta =
+      const VerificationMeta('displayName');
+  @override
+  late final GeneratedColumn<String> displayName = GeneratedColumn<String>(
+      'display_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _roleMeta = const VerificationMeta('role');
+  @override
+  late final GeneratedColumn<String> role = GeneratedColumn<String>(
+      'role', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('member'));
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      clientDefault: () => DateTime.now());
+  static const VerificationMeta _leftAtMeta = const VerificationMeta('leftAt');
+  @override
+  late final GeneratedColumn<DateTime> leftAt = GeneratedColumn<DateTime>(
+      'left_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, groupId, userId, displayName, role, updatedAt, leftAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'group_members';
+  @override
+  VerificationContext validateIntegrity(Insertable<GroupMemberRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(_groupIdMeta,
+          groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta));
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(_userIdMeta,
+          userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta));
+    }
+    if (data.containsKey('display_name')) {
+      context.handle(
+          _displayNameMeta,
+          displayName.isAcceptableOrUnknown(
+              data['display_name']!, _displayNameMeta));
+    } else if (isInserting) {
+      context.missing(_displayNameMeta);
+    }
+    if (data.containsKey('role')) {
+      context.handle(
+          _roleMeta, role.isAcceptableOrUnknown(data['role']!, _roleMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    if (data.containsKey('left_at')) {
+      context.handle(_leftAtMeta,
+          leftAt.isAcceptableOrUnknown(data['left_at']!, _leftAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GroupMemberRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GroupMemberRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      groupId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}group_id'])!,
+      userId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}user_id']),
+      displayName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}display_name'])!,
+      role: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}role'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      leftAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}left_at']),
+    );
+  }
+
+  @override
+  $GroupMembersTable createAlias(String alias) {
+    return $GroupMembersTable(attachedDatabase, alias);
+  }
+}
+
+class GroupMemberRow extends DataClass implements Insertable<GroupMemberRow> {
+  final String id;
+  final String groupId;
+
+  /// Null = placeholder (a person without the app).
+  final String? userId;
+  final String displayName;
+  final String role;
+  final DateTime updatedAt;
+  final DateTime? leftAt;
+  const GroupMemberRow(
+      {required this.id,
+      required this.groupId,
+      this.userId,
+      required this.displayName,
+      required this.role,
+      required this.updatedAt,
+      this.leftAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['group_id'] = Variable<String>(groupId);
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<String>(userId);
+    }
+    map['display_name'] = Variable<String>(displayName);
+    map['role'] = Variable<String>(role);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || leftAt != null) {
+      map['left_at'] = Variable<DateTime>(leftAt);
+    }
+    return map;
+  }
+
+  GroupMembersCompanion toCompanion(bool nullToAbsent) {
+    return GroupMembersCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      userId:
+          userId == null && nullToAbsent ? const Value.absent() : Value(userId),
+      displayName: Value(displayName),
+      role: Value(role),
+      updatedAt: Value(updatedAt),
+      leftAt:
+          leftAt == null && nullToAbsent ? const Value.absent() : Value(leftAt),
+    );
+  }
+
+  factory GroupMemberRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GroupMemberRow(
+      id: serializer.fromJson<String>(json['id']),
+      groupId: serializer.fromJson<String>(json['groupId']),
+      userId: serializer.fromJson<String?>(json['userId']),
+      displayName: serializer.fromJson<String>(json['displayName']),
+      role: serializer.fromJson<String>(json['role']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      leftAt: serializer.fromJson<DateTime?>(json['leftAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'groupId': serializer.toJson<String>(groupId),
+      'userId': serializer.toJson<String?>(userId),
+      'displayName': serializer.toJson<String>(displayName),
+      'role': serializer.toJson<String>(role),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'leftAt': serializer.toJson<DateTime?>(leftAt),
+    };
+  }
+
+  GroupMemberRow copyWith(
+          {String? id,
+          String? groupId,
+          Value<String?> userId = const Value.absent(),
+          String? displayName,
+          String? role,
+          DateTime? updatedAt,
+          Value<DateTime?> leftAt = const Value.absent()}) =>
+      GroupMemberRow(
+        id: id ?? this.id,
+        groupId: groupId ?? this.groupId,
+        userId: userId.present ? userId.value : this.userId,
+        displayName: displayName ?? this.displayName,
+        role: role ?? this.role,
+        updatedAt: updatedAt ?? this.updatedAt,
+        leftAt: leftAt.present ? leftAt.value : this.leftAt,
+      );
+  GroupMemberRow copyWithCompanion(GroupMembersCompanion data) {
+    return GroupMemberRow(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      displayName:
+          data.displayName.present ? data.displayName.value : this.displayName,
+      role: data.role.present ? data.role.value : this.role,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      leftAt: data.leftAt.present ? data.leftAt.value : this.leftAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GroupMemberRow(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('userId: $userId, ')
+          ..write('displayName: $displayName, ')
+          ..write('role: $role, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('leftAt: $leftAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, groupId, userId, displayName, role, updatedAt, leftAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GroupMemberRow &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.userId == this.userId &&
+          other.displayName == this.displayName &&
+          other.role == this.role &&
+          other.updatedAt == this.updatedAt &&
+          other.leftAt == this.leftAt);
+}
+
+class GroupMembersCompanion extends UpdateCompanion<GroupMemberRow> {
+  final Value<String> id;
+  final Value<String> groupId;
+  final Value<String?> userId;
+  final Value<String> displayName;
+  final Value<String> role;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> leftAt;
+  final Value<int> rowid;
+  const GroupMembersCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.displayName = const Value.absent(),
+    this.role = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.leftAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GroupMembersCompanion.insert({
+    required String id,
+    required String groupId,
+    this.userId = const Value.absent(),
+    required String displayName,
+    this.role = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.leftAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        groupId = Value(groupId),
+        displayName = Value(displayName);
+  static Insertable<GroupMemberRow> custom({
+    Expression<String>? id,
+    Expression<String>? groupId,
+    Expression<String>? userId,
+    Expression<String>? displayName,
+    Expression<String>? role,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? leftAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (userId != null) 'user_id': userId,
+      if (displayName != null) 'display_name': displayName,
+      if (role != null) 'role': role,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (leftAt != null) 'left_at': leftAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GroupMembersCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? groupId,
+      Value<String?>? userId,
+      Value<String>? displayName,
+      Value<String>? role,
+      Value<DateTime>? updatedAt,
+      Value<DateTime?>? leftAt,
+      Value<int>? rowid}) {
+    return GroupMembersCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      userId: userId ?? this.userId,
+      displayName: displayName ?? this.displayName,
+      role: role ?? this.role,
+      updatedAt: updatedAt ?? this.updatedAt,
+      leftAt: leftAt ?? this.leftAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (displayName.present) {
+      map['display_name'] = Variable<String>(displayName.value);
+    }
+    if (role.present) {
+      map['role'] = Variable<String>(role.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (leftAt.present) {
+      map['left_at'] = Variable<DateTime>(leftAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GroupMembersCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('userId: $userId, ')
+          ..write('displayName: $displayName, ')
+          ..write('role: $role, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('leftAt: $leftAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $GroupExpensesTable extends GroupExpenses
+    with TableInfo<$GroupExpensesTable, GroupExpenseRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GroupExpensesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _groupIdMeta =
+      const VerificationMeta('groupId');
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+      'group_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _paidByMemberIdMeta =
+      const VerificationMeta('paidByMemberId');
+  @override
+  late final GeneratedColumn<String> paidByMemberId = GeneratedColumn<String>(
+      'paid_by_member_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _amountMinorMeta =
+      const VerificationMeta('amountMinor');
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+      'amount_minor', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _descriptionMeta =
+      const VerificationMeta('description');
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+      'description', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _categoryNameMeta =
+      const VerificationMeta('categoryName');
+  @override
+  late final GeneratedColumn<String> categoryName = GeneratedColumn<String>(
+      'category_name', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _occurredAtMeta =
+      const VerificationMeta('occurredAt');
+  @override
+  late final GeneratedColumn<DateTime> occurredAt = GeneratedColumn<DateTime>(
+      'occurred_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _splitModeMeta =
+      const VerificationMeta('splitMode');
+  @override
+  late final GeneratedColumn<String> splitMode = GeneratedColumn<String>(
+      'split_mode', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _createdByMemberIdMeta =
+      const VerificationMeta('createdByMemberId');
+  @override
+  late final GeneratedColumn<String> createdByMemberId =
+      GeneratedColumn<String>('created_by_member_id', aliasedName, false,
+          type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _updatedByMemberIdMeta =
+      const VerificationMeta('updatedByMemberId');
+  @override
+  late final GeneratedColumn<String> updatedByMemberId =
+      GeneratedColumn<String>('updated_by_member_id', aliasedName, false,
+          type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      clientDefault: () => DateTime.now());
+  static const VerificationMeta _deletedAtMeta =
+      const VerificationMeta('deletedAt');
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+      'deleted_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        groupId,
+        paidByMemberId,
+        amountMinor,
+        description,
+        categoryName,
+        occurredAt,
+        splitMode,
+        createdByMemberId,
+        updatedByMemberId,
+        updatedAt,
+        deletedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'group_expenses';
+  @override
+  VerificationContext validateIntegrity(Insertable<GroupExpenseRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(_groupIdMeta,
+          groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta));
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('paid_by_member_id')) {
+      context.handle(
+          _paidByMemberIdMeta,
+          paidByMemberId.isAcceptableOrUnknown(
+              data['paid_by_member_id']!, _paidByMemberIdMeta));
+    } else if (isInserting) {
+      context.missing(_paidByMemberIdMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+          _amountMinorMeta,
+          amountMinor.isAcceptableOrUnknown(
+              data['amount_minor']!, _amountMinorMeta));
+    } else if (isInserting) {
+      context.missing(_amountMinorMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+          _descriptionMeta,
+          description.isAcceptableOrUnknown(
+              data['description']!, _descriptionMeta));
+    }
+    if (data.containsKey('category_name')) {
+      context.handle(
+          _categoryNameMeta,
+          categoryName.isAcceptableOrUnknown(
+              data['category_name']!, _categoryNameMeta));
+    }
+    if (data.containsKey('occurred_at')) {
+      context.handle(
+          _occurredAtMeta,
+          occurredAt.isAcceptableOrUnknown(
+              data['occurred_at']!, _occurredAtMeta));
+    } else if (isInserting) {
+      context.missing(_occurredAtMeta);
+    }
+    if (data.containsKey('split_mode')) {
+      context.handle(_splitModeMeta,
+          splitMode.isAcceptableOrUnknown(data['split_mode']!, _splitModeMeta));
+    } else if (isInserting) {
+      context.missing(_splitModeMeta);
+    }
+    if (data.containsKey('created_by_member_id')) {
+      context.handle(
+          _createdByMemberIdMeta,
+          createdByMemberId.isAcceptableOrUnknown(
+              data['created_by_member_id']!, _createdByMemberIdMeta));
+    } else if (isInserting) {
+      context.missing(_createdByMemberIdMeta);
+    }
+    if (data.containsKey('updated_by_member_id')) {
+      context.handle(
+          _updatedByMemberIdMeta,
+          updatedByMemberId.isAcceptableOrUnknown(
+              data['updated_by_member_id']!, _updatedByMemberIdMeta));
+    } else if (isInserting) {
+      context.missing(_updatedByMemberIdMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(_deletedAtMeta,
+          deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GroupExpenseRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GroupExpenseRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      groupId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}group_id'])!,
+      paidByMemberId: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}paid_by_member_id'])!,
+      amountMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}amount_minor'])!,
+      description: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}description']),
+      categoryName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category_name']),
+      occurredAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}occurred_at'])!,
+      splitMode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}split_mode'])!,
+      createdByMemberId: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}created_by_member_id'])!,
+      updatedByMemberId: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}updated_by_member_id'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      deletedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+    );
+  }
+
+  @override
+  $GroupExpensesTable createAlias(String alias) {
+    return $GroupExpensesTable(attachedDatabase, alias);
+  }
+}
+
+class GroupExpenseRow extends DataClass implements Insertable<GroupExpenseRow> {
+  final String id;
+  final String groupId;
+  final String paidByMemberId;
+  final int amountMinor;
+  final String? description;
+
+  /// A name, not an id: categories are per-device.
+  final String? categoryName;
+  final DateTime occurredAt;
+  final String splitMode;
+  final String createdByMemberId;
+  final String updatedByMemberId;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const GroupExpenseRow(
+      {required this.id,
+      required this.groupId,
+      required this.paidByMemberId,
+      required this.amountMinor,
+      this.description,
+      this.categoryName,
+      required this.occurredAt,
+      required this.splitMode,
+      required this.createdByMemberId,
+      required this.updatedByMemberId,
+      required this.updatedAt,
+      this.deletedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['group_id'] = Variable<String>(groupId);
+    map['paid_by_member_id'] = Variable<String>(paidByMemberId);
+    map['amount_minor'] = Variable<int>(amountMinor);
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    if (!nullToAbsent || categoryName != null) {
+      map['category_name'] = Variable<String>(categoryName);
+    }
+    map['occurred_at'] = Variable<DateTime>(occurredAt);
+    map['split_mode'] = Variable<String>(splitMode);
+    map['created_by_member_id'] = Variable<String>(createdByMemberId);
+    map['updated_by_member_id'] = Variable<String>(updatedByMemberId);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  GroupExpensesCompanion toCompanion(bool nullToAbsent) {
+    return GroupExpensesCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      paidByMemberId: Value(paidByMemberId),
+      amountMinor: Value(amountMinor),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      categoryName: categoryName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryName),
+      occurredAt: Value(occurredAt),
+      splitMode: Value(splitMode),
+      createdByMemberId: Value(createdByMemberId),
+      updatedByMemberId: Value(updatedByMemberId),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory GroupExpenseRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GroupExpenseRow(
+      id: serializer.fromJson<String>(json['id']),
+      groupId: serializer.fromJson<String>(json['groupId']),
+      paidByMemberId: serializer.fromJson<String>(json['paidByMemberId']),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      description: serializer.fromJson<String?>(json['description']),
+      categoryName: serializer.fromJson<String?>(json['categoryName']),
+      occurredAt: serializer.fromJson<DateTime>(json['occurredAt']),
+      splitMode: serializer.fromJson<String>(json['splitMode']),
+      createdByMemberId: serializer.fromJson<String>(json['createdByMemberId']),
+      updatedByMemberId: serializer.fromJson<String>(json['updatedByMemberId']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'groupId': serializer.toJson<String>(groupId),
+      'paidByMemberId': serializer.toJson<String>(paidByMemberId),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'description': serializer.toJson<String?>(description),
+      'categoryName': serializer.toJson<String?>(categoryName),
+      'occurredAt': serializer.toJson<DateTime>(occurredAt),
+      'splitMode': serializer.toJson<String>(splitMode),
+      'createdByMemberId': serializer.toJson<String>(createdByMemberId),
+      'updatedByMemberId': serializer.toJson<String>(updatedByMemberId),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  GroupExpenseRow copyWith(
+          {String? id,
+          String? groupId,
+          String? paidByMemberId,
+          int? amountMinor,
+          Value<String?> description = const Value.absent(),
+          Value<String?> categoryName = const Value.absent(),
+          DateTime? occurredAt,
+          String? splitMode,
+          String? createdByMemberId,
+          String? updatedByMemberId,
+          DateTime? updatedAt,
+          Value<DateTime?> deletedAt = const Value.absent()}) =>
+      GroupExpenseRow(
+        id: id ?? this.id,
+        groupId: groupId ?? this.groupId,
+        paidByMemberId: paidByMemberId ?? this.paidByMemberId,
+        amountMinor: amountMinor ?? this.amountMinor,
+        description: description.present ? description.value : this.description,
+        categoryName:
+            categoryName.present ? categoryName.value : this.categoryName,
+        occurredAt: occurredAt ?? this.occurredAt,
+        splitMode: splitMode ?? this.splitMode,
+        createdByMemberId: createdByMemberId ?? this.createdByMemberId,
+        updatedByMemberId: updatedByMemberId ?? this.updatedByMemberId,
+        updatedAt: updatedAt ?? this.updatedAt,
+        deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+      );
+  GroupExpenseRow copyWithCompanion(GroupExpensesCompanion data) {
+    return GroupExpenseRow(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      paidByMemberId: data.paidByMemberId.present
+          ? data.paidByMemberId.value
+          : this.paidByMemberId,
+      amountMinor:
+          data.amountMinor.present ? data.amountMinor.value : this.amountMinor,
+      description:
+          data.description.present ? data.description.value : this.description,
+      categoryName: data.categoryName.present
+          ? data.categoryName.value
+          : this.categoryName,
+      occurredAt:
+          data.occurredAt.present ? data.occurredAt.value : this.occurredAt,
+      splitMode: data.splitMode.present ? data.splitMode.value : this.splitMode,
+      createdByMemberId: data.createdByMemberId.present
+          ? data.createdByMemberId.value
+          : this.createdByMemberId,
+      updatedByMemberId: data.updatedByMemberId.present
+          ? data.updatedByMemberId.value
+          : this.updatedByMemberId,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GroupExpenseRow(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('paidByMemberId: $paidByMemberId, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('description: $description, ')
+          ..write('categoryName: $categoryName, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('splitMode: $splitMode, ')
+          ..write('createdByMemberId: $createdByMemberId, ')
+          ..write('updatedByMemberId: $updatedByMemberId, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      groupId,
+      paidByMemberId,
+      amountMinor,
+      description,
+      categoryName,
+      occurredAt,
+      splitMode,
+      createdByMemberId,
+      updatedByMemberId,
+      updatedAt,
+      deletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GroupExpenseRow &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.paidByMemberId == this.paidByMemberId &&
+          other.amountMinor == this.amountMinor &&
+          other.description == this.description &&
+          other.categoryName == this.categoryName &&
+          other.occurredAt == this.occurredAt &&
+          other.splitMode == this.splitMode &&
+          other.createdByMemberId == this.createdByMemberId &&
+          other.updatedByMemberId == this.updatedByMemberId &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class GroupExpensesCompanion extends UpdateCompanion<GroupExpenseRow> {
+  final Value<String> id;
+  final Value<String> groupId;
+  final Value<String> paidByMemberId;
+  final Value<int> amountMinor;
+  final Value<String?> description;
+  final Value<String?> categoryName;
+  final Value<DateTime> occurredAt;
+  final Value<String> splitMode;
+  final Value<String> createdByMemberId;
+  final Value<String> updatedByMemberId;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const GroupExpensesCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.paidByMemberId = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.description = const Value.absent(),
+    this.categoryName = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.splitMode = const Value.absent(),
+    this.createdByMemberId = const Value.absent(),
+    this.updatedByMemberId = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GroupExpensesCompanion.insert({
+    required String id,
+    required String groupId,
+    required String paidByMemberId,
+    required int amountMinor,
+    this.description = const Value.absent(),
+    this.categoryName = const Value.absent(),
+    required DateTime occurredAt,
+    required String splitMode,
+    required String createdByMemberId,
+    required String updatedByMemberId,
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        groupId = Value(groupId),
+        paidByMemberId = Value(paidByMemberId),
+        amountMinor = Value(amountMinor),
+        occurredAt = Value(occurredAt),
+        splitMode = Value(splitMode),
+        createdByMemberId = Value(createdByMemberId),
+        updatedByMemberId = Value(updatedByMemberId);
+  static Insertable<GroupExpenseRow> custom({
+    Expression<String>? id,
+    Expression<String>? groupId,
+    Expression<String>? paidByMemberId,
+    Expression<int>? amountMinor,
+    Expression<String>? description,
+    Expression<String>? categoryName,
+    Expression<DateTime>? occurredAt,
+    Expression<String>? splitMode,
+    Expression<String>? createdByMemberId,
+    Expression<String>? updatedByMemberId,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (paidByMemberId != null) 'paid_by_member_id': paidByMemberId,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (description != null) 'description': description,
+      if (categoryName != null) 'category_name': categoryName,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (splitMode != null) 'split_mode': splitMode,
+      if (createdByMemberId != null) 'created_by_member_id': createdByMemberId,
+      if (updatedByMemberId != null) 'updated_by_member_id': updatedByMemberId,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GroupExpensesCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? groupId,
+      Value<String>? paidByMemberId,
+      Value<int>? amountMinor,
+      Value<String?>? description,
+      Value<String?>? categoryName,
+      Value<DateTime>? occurredAt,
+      Value<String>? splitMode,
+      Value<String>? createdByMemberId,
+      Value<String>? updatedByMemberId,
+      Value<DateTime>? updatedAt,
+      Value<DateTime?>? deletedAt,
+      Value<int>? rowid}) {
+    return GroupExpensesCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      paidByMemberId: paidByMemberId ?? this.paidByMemberId,
+      amountMinor: amountMinor ?? this.amountMinor,
+      description: description ?? this.description,
+      categoryName: categoryName ?? this.categoryName,
+      occurredAt: occurredAt ?? this.occurredAt,
+      splitMode: splitMode ?? this.splitMode,
+      createdByMemberId: createdByMemberId ?? this.createdByMemberId,
+      updatedByMemberId: updatedByMemberId ?? this.updatedByMemberId,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (paidByMemberId.present) {
+      map['paid_by_member_id'] = Variable<String>(paidByMemberId.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (categoryName.present) {
+      map['category_name'] = Variable<String>(categoryName.value);
+    }
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<DateTime>(occurredAt.value);
+    }
+    if (splitMode.present) {
+      map['split_mode'] = Variable<String>(splitMode.value);
+    }
+    if (createdByMemberId.present) {
+      map['created_by_member_id'] = Variable<String>(createdByMemberId.value);
+    }
+    if (updatedByMemberId.present) {
+      map['updated_by_member_id'] = Variable<String>(updatedByMemberId.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GroupExpensesCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('paidByMemberId: $paidByMemberId, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('description: $description, ')
+          ..write('categoryName: $categoryName, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('splitMode: $splitMode, ')
+          ..write('createdByMemberId: $createdByMemberId, ')
+          ..write('updatedByMemberId: $updatedByMemberId, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ExpenseSharesTable extends ExpenseShares
+    with TableInfo<$ExpenseSharesTable, ExpenseShareRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExpenseSharesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _expenseIdMeta =
+      const VerificationMeta('expenseId');
+  @override
+  late final GeneratedColumn<String> expenseId = GeneratedColumn<String>(
+      'expense_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _memberIdMeta =
+      const VerificationMeta('memberId');
+  @override
+  late final GeneratedColumn<String> memberId = GeneratedColumn<String>(
+      'member_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _owedMinorMeta =
+      const VerificationMeta('owedMinor');
+  @override
+  late final GeneratedColumn<int> owedMinor = GeneratedColumn<int>(
+      'owed_minor', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _weightMeta = const VerificationMeta('weight');
+  @override
+  late final GeneratedColumn<double> weight = GeneratedColumn<double>(
+      'weight', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [expenseId, memberId, owedMinor, weight];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'expense_shares';
+  @override
+  VerificationContext validateIntegrity(Insertable<ExpenseShareRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('expense_id')) {
+      context.handle(_expenseIdMeta,
+          expenseId.isAcceptableOrUnknown(data['expense_id']!, _expenseIdMeta));
+    } else if (isInserting) {
+      context.missing(_expenseIdMeta);
+    }
+    if (data.containsKey('member_id')) {
+      context.handle(_memberIdMeta,
+          memberId.isAcceptableOrUnknown(data['member_id']!, _memberIdMeta));
+    } else if (isInserting) {
+      context.missing(_memberIdMeta);
+    }
+    if (data.containsKey('owed_minor')) {
+      context.handle(_owedMinorMeta,
+          owedMinor.isAcceptableOrUnknown(data['owed_minor']!, _owedMinorMeta));
+    } else if (isInserting) {
+      context.missing(_owedMinorMeta);
+    }
+    if (data.containsKey('weight')) {
+      context.handle(_weightMeta,
+          weight.isAcceptableOrUnknown(data['weight']!, _weightMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {expenseId, memberId};
+  @override
+  ExpenseShareRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ExpenseShareRow(
+      expenseId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}expense_id'])!,
+      memberId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}member_id'])!,
+      owedMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}owed_minor'])!,
+      weight: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}weight']),
+    );
+  }
+
+  @override
+  $ExpenseSharesTable createAlias(String alias) {
+    return $ExpenseSharesTable(attachedDatabase, alias);
+  }
+}
+
+class ExpenseShareRow extends DataClass implements Insertable<ExpenseShareRow> {
+  final String expenseId;
+  final String memberId;
+  final int owedMinor;
+
+  /// Percent / shares input, kept only so the split can be re-edited.
+  final double? weight;
+  const ExpenseShareRow(
+      {required this.expenseId,
+      required this.memberId,
+      required this.owedMinor,
+      this.weight});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['expense_id'] = Variable<String>(expenseId);
+    map['member_id'] = Variable<String>(memberId);
+    map['owed_minor'] = Variable<int>(owedMinor);
+    if (!nullToAbsent || weight != null) {
+      map['weight'] = Variable<double>(weight);
+    }
+    return map;
+  }
+
+  ExpenseSharesCompanion toCompanion(bool nullToAbsent) {
+    return ExpenseSharesCompanion(
+      expenseId: Value(expenseId),
+      memberId: Value(memberId),
+      owedMinor: Value(owedMinor),
+      weight:
+          weight == null && nullToAbsent ? const Value.absent() : Value(weight),
+    );
+  }
+
+  factory ExpenseShareRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ExpenseShareRow(
+      expenseId: serializer.fromJson<String>(json['expenseId']),
+      memberId: serializer.fromJson<String>(json['memberId']),
+      owedMinor: serializer.fromJson<int>(json['owedMinor']),
+      weight: serializer.fromJson<double?>(json['weight']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'expenseId': serializer.toJson<String>(expenseId),
+      'memberId': serializer.toJson<String>(memberId),
+      'owedMinor': serializer.toJson<int>(owedMinor),
+      'weight': serializer.toJson<double?>(weight),
+    };
+  }
+
+  ExpenseShareRow copyWith(
+          {String? expenseId,
+          String? memberId,
+          int? owedMinor,
+          Value<double?> weight = const Value.absent()}) =>
+      ExpenseShareRow(
+        expenseId: expenseId ?? this.expenseId,
+        memberId: memberId ?? this.memberId,
+        owedMinor: owedMinor ?? this.owedMinor,
+        weight: weight.present ? weight.value : this.weight,
+      );
+  ExpenseShareRow copyWithCompanion(ExpenseSharesCompanion data) {
+    return ExpenseShareRow(
+      expenseId: data.expenseId.present ? data.expenseId.value : this.expenseId,
+      memberId: data.memberId.present ? data.memberId.value : this.memberId,
+      owedMinor: data.owedMinor.present ? data.owedMinor.value : this.owedMinor,
+      weight: data.weight.present ? data.weight.value : this.weight,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpenseShareRow(')
+          ..write('expenseId: $expenseId, ')
+          ..write('memberId: $memberId, ')
+          ..write('owedMinor: $owedMinor, ')
+          ..write('weight: $weight')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(expenseId, memberId, owedMinor, weight);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExpenseShareRow &&
+          other.expenseId == this.expenseId &&
+          other.memberId == this.memberId &&
+          other.owedMinor == this.owedMinor &&
+          other.weight == this.weight);
+}
+
+class ExpenseSharesCompanion extends UpdateCompanion<ExpenseShareRow> {
+  final Value<String> expenseId;
+  final Value<String> memberId;
+  final Value<int> owedMinor;
+  final Value<double?> weight;
+  final Value<int> rowid;
+  const ExpenseSharesCompanion({
+    this.expenseId = const Value.absent(),
+    this.memberId = const Value.absent(),
+    this.owedMinor = const Value.absent(),
+    this.weight = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ExpenseSharesCompanion.insert({
+    required String expenseId,
+    required String memberId,
+    required int owedMinor,
+    this.weight = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : expenseId = Value(expenseId),
+        memberId = Value(memberId),
+        owedMinor = Value(owedMinor);
+  static Insertable<ExpenseShareRow> custom({
+    Expression<String>? expenseId,
+    Expression<String>? memberId,
+    Expression<int>? owedMinor,
+    Expression<double>? weight,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (expenseId != null) 'expense_id': expenseId,
+      if (memberId != null) 'member_id': memberId,
+      if (owedMinor != null) 'owed_minor': owedMinor,
+      if (weight != null) 'weight': weight,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ExpenseSharesCompanion copyWith(
+      {Value<String>? expenseId,
+      Value<String>? memberId,
+      Value<int>? owedMinor,
+      Value<double?>? weight,
+      Value<int>? rowid}) {
+    return ExpenseSharesCompanion(
+      expenseId: expenseId ?? this.expenseId,
+      memberId: memberId ?? this.memberId,
+      owedMinor: owedMinor ?? this.owedMinor,
+      weight: weight ?? this.weight,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (expenseId.present) {
+      map['expense_id'] = Variable<String>(expenseId.value);
+    }
+    if (memberId.present) {
+      map['member_id'] = Variable<String>(memberId.value);
+    }
+    if (owedMinor.present) {
+      map['owed_minor'] = Variable<int>(owedMinor.value);
+    }
+    if (weight.present) {
+      map['weight'] = Variable<double>(weight.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpenseSharesCompanion(')
+          ..write('expenseId: $expenseId, ')
+          ..write('memberId: $memberId, ')
+          ..write('owedMinor: $owedMinor, ')
+          ..write('weight: $weight, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SettlementsTable extends Settlements
+    with TableInfo<$SettlementsTable, SettlementRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SettlementsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _groupIdMeta =
+      const VerificationMeta('groupId');
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+      'group_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _fromMemberIdMeta =
+      const VerificationMeta('fromMemberId');
+  @override
+  late final GeneratedColumn<String> fromMemberId = GeneratedColumn<String>(
+      'from_member_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _toMemberIdMeta =
+      const VerificationMeta('toMemberId');
+  @override
+  late final GeneratedColumn<String> toMemberId = GeneratedColumn<String>(
+      'to_member_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _amountMinorMeta =
+      const VerificationMeta('amountMinor');
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+      'amount_minor', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _occurredAtMeta =
+      const VerificationMeta('occurredAt');
+  @override
+  late final GeneratedColumn<DateTime> occurredAt = GeneratedColumn<DateTime>(
+      'occurred_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      clientDefault: () => DateTime.now());
+  static const VerificationMeta _deletedAtMeta =
+      const VerificationMeta('deletedAt');
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+      'deleted_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        groupId,
+        fromMemberId,
+        toMemberId,
+        amountMinor,
+        occurredAt,
+        updatedAt,
+        deletedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'settlements';
+  @override
+  VerificationContext validateIntegrity(Insertable<SettlementRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(_groupIdMeta,
+          groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta));
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('from_member_id')) {
+      context.handle(
+          _fromMemberIdMeta,
+          fromMemberId.isAcceptableOrUnknown(
+              data['from_member_id']!, _fromMemberIdMeta));
+    } else if (isInserting) {
+      context.missing(_fromMemberIdMeta);
+    }
+    if (data.containsKey('to_member_id')) {
+      context.handle(
+          _toMemberIdMeta,
+          toMemberId.isAcceptableOrUnknown(
+              data['to_member_id']!, _toMemberIdMeta));
+    } else if (isInserting) {
+      context.missing(_toMemberIdMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+          _amountMinorMeta,
+          amountMinor.isAcceptableOrUnknown(
+              data['amount_minor']!, _amountMinorMeta));
+    } else if (isInserting) {
+      context.missing(_amountMinorMeta);
+    }
+    if (data.containsKey('occurred_at')) {
+      context.handle(
+          _occurredAtMeta,
+          occurredAt.isAcceptableOrUnknown(
+              data['occurred_at']!, _occurredAtMeta));
+    } else if (isInserting) {
+      context.missing(_occurredAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(_deletedAtMeta,
+          deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SettlementRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SettlementRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      groupId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}group_id'])!,
+      fromMemberId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}from_member_id'])!,
+      toMemberId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}to_member_id'])!,
+      amountMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}amount_minor'])!,
+      occurredAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}occurred_at'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      deletedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+    );
+  }
+
+  @override
+  $SettlementsTable createAlias(String alias) {
+    return $SettlementsTable(attachedDatabase, alias);
+  }
+}
+
+class SettlementRow extends DataClass implements Insertable<SettlementRow> {
+  final String id;
+  final String groupId;
+  final String fromMemberId;
+  final String toMemberId;
+  final int amountMinor;
+  final DateTime occurredAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const SettlementRow(
+      {required this.id,
+      required this.groupId,
+      required this.fromMemberId,
+      required this.toMemberId,
+      required this.amountMinor,
+      required this.occurredAt,
+      required this.updatedAt,
+      this.deletedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['group_id'] = Variable<String>(groupId);
+    map['from_member_id'] = Variable<String>(fromMemberId);
+    map['to_member_id'] = Variable<String>(toMemberId);
+    map['amount_minor'] = Variable<int>(amountMinor);
+    map['occurred_at'] = Variable<DateTime>(occurredAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  SettlementsCompanion toCompanion(bool nullToAbsent) {
+    return SettlementsCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      fromMemberId: Value(fromMemberId),
+      toMemberId: Value(toMemberId),
+      amountMinor: Value(amountMinor),
+      occurredAt: Value(occurredAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory SettlementRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SettlementRow(
+      id: serializer.fromJson<String>(json['id']),
+      groupId: serializer.fromJson<String>(json['groupId']),
+      fromMemberId: serializer.fromJson<String>(json['fromMemberId']),
+      toMemberId: serializer.fromJson<String>(json['toMemberId']),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      occurredAt: serializer.fromJson<DateTime>(json['occurredAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'groupId': serializer.toJson<String>(groupId),
+      'fromMemberId': serializer.toJson<String>(fromMemberId),
+      'toMemberId': serializer.toJson<String>(toMemberId),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'occurredAt': serializer.toJson<DateTime>(occurredAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  SettlementRow copyWith(
+          {String? id,
+          String? groupId,
+          String? fromMemberId,
+          String? toMemberId,
+          int? amountMinor,
+          DateTime? occurredAt,
+          DateTime? updatedAt,
+          Value<DateTime?> deletedAt = const Value.absent()}) =>
+      SettlementRow(
+        id: id ?? this.id,
+        groupId: groupId ?? this.groupId,
+        fromMemberId: fromMemberId ?? this.fromMemberId,
+        toMemberId: toMemberId ?? this.toMemberId,
+        amountMinor: amountMinor ?? this.amountMinor,
+        occurredAt: occurredAt ?? this.occurredAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+        deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+      );
+  SettlementRow copyWithCompanion(SettlementsCompanion data) {
+    return SettlementRow(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      fromMemberId: data.fromMemberId.present
+          ? data.fromMemberId.value
+          : this.fromMemberId,
+      toMemberId:
+          data.toMemberId.present ? data.toMemberId.value : this.toMemberId,
+      amountMinor:
+          data.amountMinor.present ? data.amountMinor.value : this.amountMinor,
+      occurredAt:
+          data.occurredAt.present ? data.occurredAt.value : this.occurredAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SettlementRow(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('fromMemberId: $fromMemberId, ')
+          ..write('toMemberId: $toMemberId, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, groupId, fromMemberId, toMemberId,
+      amountMinor, occurredAt, updatedAt, deletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SettlementRow &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.fromMemberId == this.fromMemberId &&
+          other.toMemberId == this.toMemberId &&
+          other.amountMinor == this.amountMinor &&
+          other.occurredAt == this.occurredAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class SettlementsCompanion extends UpdateCompanion<SettlementRow> {
+  final Value<String> id;
+  final Value<String> groupId;
+  final Value<String> fromMemberId;
+  final Value<String> toMemberId;
+  final Value<int> amountMinor;
+  final Value<DateTime> occurredAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const SettlementsCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.fromMemberId = const Value.absent(),
+    this.toMemberId = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SettlementsCompanion.insert({
+    required String id,
+    required String groupId,
+    required String fromMemberId,
+    required String toMemberId,
+    required int amountMinor,
+    required DateTime occurredAt,
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        groupId = Value(groupId),
+        fromMemberId = Value(fromMemberId),
+        toMemberId = Value(toMemberId),
+        amountMinor = Value(amountMinor),
+        occurredAt = Value(occurredAt);
+  static Insertable<SettlementRow> custom({
+    Expression<String>? id,
+    Expression<String>? groupId,
+    Expression<String>? fromMemberId,
+    Expression<String>? toMemberId,
+    Expression<int>? amountMinor,
+    Expression<DateTime>? occurredAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (fromMemberId != null) 'from_member_id': fromMemberId,
+      if (toMemberId != null) 'to_member_id': toMemberId,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SettlementsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? groupId,
+      Value<String>? fromMemberId,
+      Value<String>? toMemberId,
+      Value<int>? amountMinor,
+      Value<DateTime>? occurredAt,
+      Value<DateTime>? updatedAt,
+      Value<DateTime?>? deletedAt,
+      Value<int>? rowid}) {
+    return SettlementsCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      fromMemberId: fromMemberId ?? this.fromMemberId,
+      toMemberId: toMemberId ?? this.toMemberId,
+      amountMinor: amountMinor ?? this.amountMinor,
+      occurredAt: occurredAt ?? this.occurredAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (fromMemberId.present) {
+      map['from_member_id'] = Variable<String>(fromMemberId.value);
+    }
+    if (toMemberId.present) {
+      map['to_member_id'] = Variable<String>(toMemberId.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<DateTime>(occurredAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SettlementsCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('fromMemberId: $fromMemberId, ')
+          ..write('toMemberId: $toMemberId, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PendingOpsTable extends PendingOps
+    with TableInfo<$PendingOpsTable, PendingOpRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PendingOpsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _payloadJsonMeta =
+      const VerificationMeta('payloadJson');
+  @override
+  late final GeneratedColumn<String> payloadJson = GeneratedColumn<String>(
+      'payload_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      clientDefault: () => DateTime.now());
+  static const VerificationMeta _attemptsMeta =
+      const VerificationMeta('attempts');
+  @override
+  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
+      'attempts', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _lastErrorMeta =
+      const VerificationMeta('lastError');
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+      'last_error', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _entityIdMeta =
+      const VerificationMeta('entityId');
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+      'entity_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _groupIdMeta =
+      const VerificationMeta('groupId');
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+      'group_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        kind,
+        payloadJson,
+        createdAt,
+        attempts,
+        lastError,
+        entityId,
+        groupId
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pending_ops';
+  @override
+  VerificationContext validateIntegrity(Insertable<PendingOpRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('payload_json')) {
+      context.handle(
+          _payloadJsonMeta,
+          payloadJson.isAcceptableOrUnknown(
+              data['payload_json']!, _payloadJsonMeta));
+    } else if (isInserting) {
+      context.missing(_payloadJsonMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    if (data.containsKey('attempts')) {
+      context.handle(_attemptsMeta,
+          attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta));
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(_lastErrorMeta,
+          lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta));
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(_entityIdMeta,
+          entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta));
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(_groupIdMeta,
+          groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PendingOpRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PendingOpRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      payloadJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}payload_json'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      attempts: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}attempts'])!,
+      lastError: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}last_error']),
+      entityId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}entity_id']),
+      groupId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}group_id']),
+    );
+  }
+
+  @override
+  $PendingOpsTable createAlias(String alias) {
+    return $PendingOpsTable(attachedDatabase, alias);
+  }
+}
+
+class PendingOpRow extends DataClass implements Insertable<PendingOpRow> {
+  final int id;
+
+  /// `createGroup`, `addPlaceholder`, `claimPlaceholder`, `leaveGroup`,
+  /// `upsertExpense`, `deleteExpense`, `upsertSettlement`, `deleteSettlement`.
+  final String kind;
+
+  /// The RPC arguments, as the PostgREST named-param map.
+  final String payloadJson;
+  final DateTime createdAt;
+  final int attempts;
+  final String? lastError;
+
+  /// The row this op is about (expense / settlement / member / group id). Lets
+  /// a pull skip a row whose newer local edit is still queued.
+  final String? entityId;
+  final String? groupId;
+  const PendingOpRow(
+      {required this.id,
+      required this.kind,
+      required this.payloadJson,
+      required this.createdAt,
+      required this.attempts,
+      this.lastError,
+      this.entityId,
+      this.groupId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['kind'] = Variable<String>(kind);
+    map['payload_json'] = Variable<String>(payloadJson);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['attempts'] = Variable<int>(attempts);
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
+    if (!nullToAbsent || entityId != null) {
+      map['entity_id'] = Variable<String>(entityId);
+    }
+    if (!nullToAbsent || groupId != null) {
+      map['group_id'] = Variable<String>(groupId);
+    }
+    return map;
+  }
+
+  PendingOpsCompanion toCompanion(bool nullToAbsent) {
+    return PendingOpsCompanion(
+      id: Value(id),
+      kind: Value(kind),
+      payloadJson: Value(payloadJson),
+      createdAt: Value(createdAt),
+      attempts: Value(attempts),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
+      entityId: entityId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(entityId),
+      groupId: groupId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(groupId),
+    );
+  }
+
+  factory PendingOpRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PendingOpRow(
+      id: serializer.fromJson<int>(json['id']),
+      kind: serializer.fromJson<String>(json['kind']),
+      payloadJson: serializer.fromJson<String>(json['payloadJson']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      attempts: serializer.fromJson<int>(json['attempts']),
+      lastError: serializer.fromJson<String?>(json['lastError']),
+      entityId: serializer.fromJson<String?>(json['entityId']),
+      groupId: serializer.fromJson<String?>(json['groupId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'kind': serializer.toJson<String>(kind),
+      'payloadJson': serializer.toJson<String>(payloadJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'attempts': serializer.toJson<int>(attempts),
+      'lastError': serializer.toJson<String?>(lastError),
+      'entityId': serializer.toJson<String?>(entityId),
+      'groupId': serializer.toJson<String?>(groupId),
+    };
+  }
+
+  PendingOpRow copyWith(
+          {int? id,
+          String? kind,
+          String? payloadJson,
+          DateTime? createdAt,
+          int? attempts,
+          Value<String?> lastError = const Value.absent(),
+          Value<String?> entityId = const Value.absent(),
+          Value<String?> groupId = const Value.absent()}) =>
+      PendingOpRow(
+        id: id ?? this.id,
+        kind: kind ?? this.kind,
+        payloadJson: payloadJson ?? this.payloadJson,
+        createdAt: createdAt ?? this.createdAt,
+        attempts: attempts ?? this.attempts,
+        lastError: lastError.present ? lastError.value : this.lastError,
+        entityId: entityId.present ? entityId.value : this.entityId,
+        groupId: groupId.present ? groupId.value : this.groupId,
+      );
+  PendingOpRow copyWithCompanion(PendingOpsCompanion data) {
+    return PendingOpRow(
+      id: data.id.present ? data.id.value : this.id,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      payloadJson:
+          data.payloadJson.present ? data.payloadJson.value : this.payloadJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      attempts: data.attempts.present ? data.attempts.value : this.attempts,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingOpRow(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('attempts: $attempts, ')
+          ..write('lastError: $lastError, ')
+          ..write('entityId: $entityId, ')
+          ..write('groupId: $groupId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id, kind, payloadJson, createdAt, attempts, lastError, entityId, groupId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PendingOpRow &&
+          other.id == this.id &&
+          other.kind == this.kind &&
+          other.payloadJson == this.payloadJson &&
+          other.createdAt == this.createdAt &&
+          other.attempts == this.attempts &&
+          other.lastError == this.lastError &&
+          other.entityId == this.entityId &&
+          other.groupId == this.groupId);
+}
+
+class PendingOpsCompanion extends UpdateCompanion<PendingOpRow> {
+  final Value<int> id;
+  final Value<String> kind;
+  final Value<String> payloadJson;
+  final Value<DateTime> createdAt;
+  final Value<int> attempts;
+  final Value<String?> lastError;
+  final Value<String?> entityId;
+  final Value<String?> groupId;
+  const PendingOpsCompanion({
+    this.id = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.payloadJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.groupId = const Value.absent(),
+  });
+  PendingOpsCompanion.insert({
+    this.id = const Value.absent(),
+    required String kind,
+    required String payloadJson,
+    this.createdAt = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.groupId = const Value.absent(),
+  })  : kind = Value(kind),
+        payloadJson = Value(payloadJson);
+  static Insertable<PendingOpRow> custom({
+    Expression<int>? id,
+    Expression<String>? kind,
+    Expression<String>? payloadJson,
+    Expression<DateTime>? createdAt,
+    Expression<int>? attempts,
+    Expression<String>? lastError,
+    Expression<String>? entityId,
+    Expression<String>? groupId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (kind != null) 'kind': kind,
+      if (payloadJson != null) 'payload_json': payloadJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (attempts != null) 'attempts': attempts,
+      if (lastError != null) 'last_error': lastError,
+      if (entityId != null) 'entity_id': entityId,
+      if (groupId != null) 'group_id': groupId,
+    });
+  }
+
+  PendingOpsCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? kind,
+      Value<String>? payloadJson,
+      Value<DateTime>? createdAt,
+      Value<int>? attempts,
+      Value<String?>? lastError,
+      Value<String?>? entityId,
+      Value<String?>? groupId}) {
+    return PendingOpsCompanion(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      payloadJson: payloadJson ?? this.payloadJson,
+      createdAt: createdAt ?? this.createdAt,
+      attempts: attempts ?? this.attempts,
+      lastError: lastError ?? this.lastError,
+      entityId: entityId ?? this.entityId,
+      groupId: groupId ?? this.groupId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (payloadJson.present) {
+      map['payload_json'] = Variable<String>(payloadJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingOpsCompanion(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('attempts: $attempts, ')
+          ..write('lastError: $lastError, ')
+          ..write('entityId: $entityId, ')
+          ..write('groupId: $groupId')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncStateTable extends SyncState
+    with TableInfo<$SyncStateTable, SyncStateRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncStateTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _groupIdMeta =
+      const VerificationMeta('groupId');
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+      'group_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _lastPulledAtMeta =
+      const VerificationMeta('lastPulledAt');
+  @override
+  late final GeneratedColumn<DateTime> lastPulledAt = GeneratedColumn<DateTime>(
+      'last_pulled_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [groupId, lastPulledAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_state';
+  @override
+  VerificationContext validateIntegrity(Insertable<SyncStateRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('group_id')) {
+      context.handle(_groupIdMeta,
+          groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta));
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('last_pulled_at')) {
+      context.handle(
+          _lastPulledAtMeta,
+          lastPulledAt.isAcceptableOrUnknown(
+              data['last_pulled_at']!, _lastPulledAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {groupId};
+  @override
+  SyncStateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncStateRow(
+      groupId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}group_id'])!,
+      lastPulledAt: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}last_pulled_at']),
+    );
+  }
+
+  @override
+  $SyncStateTable createAlias(String alias) {
+    return $SyncStateTable(attachedDatabase, alias);
+  }
+}
+
+class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
+  final String groupId;
+  final DateTime? lastPulledAt;
+  const SyncStateRow({required this.groupId, this.lastPulledAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['group_id'] = Variable<String>(groupId);
+    if (!nullToAbsent || lastPulledAt != null) {
+      map['last_pulled_at'] = Variable<DateTime>(lastPulledAt);
+    }
+    return map;
+  }
+
+  SyncStateCompanion toCompanion(bool nullToAbsent) {
+    return SyncStateCompanion(
+      groupId: Value(groupId),
+      lastPulledAt: lastPulledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastPulledAt),
+    );
+  }
+
+  factory SyncStateRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncStateRow(
+      groupId: serializer.fromJson<String>(json['groupId']),
+      lastPulledAt: serializer.fromJson<DateTime?>(json['lastPulledAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'groupId': serializer.toJson<String>(groupId),
+      'lastPulledAt': serializer.toJson<DateTime?>(lastPulledAt),
+    };
+  }
+
+  SyncStateRow copyWith(
+          {String? groupId,
+          Value<DateTime?> lastPulledAt = const Value.absent()}) =>
+      SyncStateRow(
+        groupId: groupId ?? this.groupId,
+        lastPulledAt:
+            lastPulledAt.present ? lastPulledAt.value : this.lastPulledAt,
+      );
+  SyncStateRow copyWithCompanion(SyncStateCompanion data) {
+    return SyncStateRow(
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      lastPulledAt: data.lastPulledAt.present
+          ? data.lastPulledAt.value
+          : this.lastPulledAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncStateRow(')
+          ..write('groupId: $groupId, ')
+          ..write('lastPulledAt: $lastPulledAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(groupId, lastPulledAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncStateRow &&
+          other.groupId == this.groupId &&
+          other.lastPulledAt == this.lastPulledAt);
+}
+
+class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
+  final Value<String> groupId;
+  final Value<DateTime?> lastPulledAt;
+  final Value<int> rowid;
+  const SyncStateCompanion({
+    this.groupId = const Value.absent(),
+    this.lastPulledAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncStateCompanion.insert({
+    required String groupId,
+    this.lastPulledAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : groupId = Value(groupId);
+  static Insertable<SyncStateRow> custom({
+    Expression<String>? groupId,
+    Expression<DateTime>? lastPulledAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (groupId != null) 'group_id': groupId,
+      if (lastPulledAt != null) 'last_pulled_at': lastPulledAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncStateCompanion copyWith(
+      {Value<String>? groupId,
+      Value<DateTime?>? lastPulledAt,
+      Value<int>? rowid}) {
+    return SyncStateCompanion(
+      groupId: groupId ?? this.groupId,
+      lastPulledAt: lastPulledAt ?? this.lastPulledAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (lastPulledAt.present) {
+      map['last_pulled_at'] = Variable<DateTime>(lastPulledAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncStateCompanion(')
+          ..write('groupId: $groupId, ')
+          ..write('lastPulledAt: $lastPulledAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2050,12 +4937,31 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ProjectPaymentsTable projectPayments =
       $ProjectPaymentsTable(this);
   late final $LoanPaymentsTable loanPayments = $LoanPaymentsTable(this);
+  late final $GroupsTable groups = $GroupsTable(this);
+  late final $GroupMembersTable groupMembers = $GroupMembersTable(this);
+  late final $GroupExpensesTable groupExpenses = $GroupExpensesTable(this);
+  late final $ExpenseSharesTable expenseShares = $ExpenseSharesTable(this);
+  late final $SettlementsTable settlements = $SettlementsTable(this);
+  late final $PendingOpsTable pendingOps = $PendingOpsTable(this);
+  late final $SyncStateTable syncState = $SyncStateTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [records, categories, projects, projectPayments, loanPayments];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+        records,
+        categories,
+        projects,
+        projectPayments,
+        loanPayments,
+        groups,
+        groupMembers,
+        groupExpenses,
+        expenseShares,
+        settlements,
+        pendingOps,
+        syncState
+      ];
 }
 
 typedef $$RecordsTableCreateCompanionBuilder = RecordsCompanion Function({
@@ -2071,6 +4977,7 @@ typedef $$RecordsTableCreateCompanionBuilder = RecordsCompanion Function({
   Value<DateTime?> returnedAt,
   Value<String?> categoryId,
   Value<String?> projectPaymentId,
+  Value<String?> groupExpenseId,
   Value<int> rowid,
 });
 typedef $$RecordsTableUpdateCompanionBuilder = RecordsCompanion Function({
@@ -2086,6 +4993,7 @@ typedef $$RecordsTableUpdateCompanionBuilder = RecordsCompanion Function({
   Value<DateTime?> returnedAt,
   Value<String?> categoryId,
   Value<String?> projectPaymentId,
+  Value<String?> groupExpenseId,
   Value<int> rowid,
 });
 
@@ -2137,6 +5045,10 @@ class $$RecordsTableFilterComposer
   ColumnFilters<String> get projectPaymentId => $composableBuilder(
       column: $table.projectPaymentId,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get groupExpenseId => $composableBuilder(
+      column: $table.groupExpenseId,
+      builder: (column) => ColumnFilters(column));
 }
 
 class $$RecordsTableOrderingComposer
@@ -2186,6 +5098,10 @@ class $$RecordsTableOrderingComposer
   ColumnOrderings<String> get projectPaymentId => $composableBuilder(
       column: $table.projectPaymentId,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get groupExpenseId => $composableBuilder(
+      column: $table.groupExpenseId,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$RecordsTableAnnotationComposer
@@ -2232,6 +5148,9 @@ class $$RecordsTableAnnotationComposer
 
   GeneratedColumn<String> get projectPaymentId => $composableBuilder(
       column: $table.projectPaymentId, builder: (column) => column);
+
+  GeneratedColumn<String> get groupExpenseId => $composableBuilder(
+      column: $table.groupExpenseId, builder: (column) => column);
 }
 
 class $$RecordsTableTableManager extends RootTableManager<
@@ -2269,6 +5188,7 @@ class $$RecordsTableTableManager extends RootTableManager<
             Value<DateTime?> returnedAt = const Value.absent(),
             Value<String?> categoryId = const Value.absent(),
             Value<String?> projectPaymentId = const Value.absent(),
+            Value<String?> groupExpenseId = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               RecordsCompanion(
@@ -2284,6 +5204,7 @@ class $$RecordsTableTableManager extends RootTableManager<
             returnedAt: returnedAt,
             categoryId: categoryId,
             projectPaymentId: projectPaymentId,
+            groupExpenseId: groupExpenseId,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -2299,6 +5220,7 @@ class $$RecordsTableTableManager extends RootTableManager<
             Value<DateTime?> returnedAt = const Value.absent(),
             Value<String?> categoryId = const Value.absent(),
             Value<String?> projectPaymentId = const Value.absent(),
+            Value<String?> groupExpenseId = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               RecordsCompanion.insert(
@@ -2314,6 +5236,7 @@ class $$RecordsTableTableManager extends RootTableManager<
             returnedAt: returnedAt,
             categoryId: categoryId,
             projectPaymentId: projectPaymentId,
+            groupExpenseId: groupExpenseId,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
@@ -3074,6 +5997,1434 @@ typedef $$LoanPaymentsTableProcessedTableManager = ProcessedTableManager<
     ),
     LoanPayment,
     PrefetchHooks Function()>;
+typedef $$GroupsTableCreateCompanionBuilder = GroupsCompanion Function({
+  required String id,
+  required String name,
+  required String currency,
+  Value<String?> joinCode,
+  Value<bool> simplifyDebts,
+  Value<String?> createdBy,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String?> myMemberId,
+  Value<int> rowid,
+});
+typedef $$GroupsTableUpdateCompanionBuilder = GroupsCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String> currency,
+  Value<String?> joinCode,
+  Value<bool> simplifyDebts,
+  Value<String?> createdBy,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String?> myMemberId,
+  Value<int> rowid,
+});
+
+class $$GroupsTableFilterComposer
+    extends Composer<_$AppDatabase, $GroupsTable> {
+  $$GroupsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get currency => $composableBuilder(
+      column: $table.currency, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get joinCode => $composableBuilder(
+      column: $table.joinCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get simplifyDebts => $composableBuilder(
+      column: $table.simplifyDebts, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+      column: $table.createdBy, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get myMemberId => $composableBuilder(
+      column: $table.myMemberId, builder: (column) => ColumnFilters(column));
+}
+
+class $$GroupsTableOrderingComposer
+    extends Composer<_$AppDatabase, $GroupsTable> {
+  $$GroupsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+      column: $table.currency, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get joinCode => $composableBuilder(
+      column: $table.joinCode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get simplifyDebts => $composableBuilder(
+      column: $table.simplifyDebts,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+      column: $table.createdBy, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get myMemberId => $composableBuilder(
+      column: $table.myMemberId, builder: (column) => ColumnOrderings(column));
+}
+
+class $$GroupsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GroupsTable> {
+  $$GroupsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get joinCode =>
+      $composableBuilder(column: $table.joinCode, builder: (column) => column);
+
+  GeneratedColumn<bool> get simplifyDebts => $composableBuilder(
+      column: $table.simplifyDebts, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get myMemberId => $composableBuilder(
+      column: $table.myMemberId, builder: (column) => column);
+}
+
+class $$GroupsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $GroupsTable,
+    GroupRow,
+    $$GroupsTableFilterComposer,
+    $$GroupsTableOrderingComposer,
+    $$GroupsTableAnnotationComposer,
+    $$GroupsTableCreateCompanionBuilder,
+    $$GroupsTableUpdateCompanionBuilder,
+    (GroupRow, BaseReferences<_$AppDatabase, $GroupsTable, GroupRow>),
+    GroupRow,
+    PrefetchHooks Function()> {
+  $$GroupsTableTableManager(_$AppDatabase db, $GroupsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GroupsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GroupsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GroupsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String> currency = const Value.absent(),
+            Value<String?> joinCode = const Value.absent(),
+            Value<bool> simplifyDebts = const Value.absent(),
+            Value<String?> createdBy = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String?> myMemberId = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              GroupsCompanion(
+            id: id,
+            name: name,
+            currency: currency,
+            joinCode: joinCode,
+            simplifyDebts: simplifyDebts,
+            createdBy: createdBy,
+            updatedAt: updatedAt,
+            deletedAt: deletedAt,
+            myMemberId: myMemberId,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String name,
+            required String currency,
+            Value<String?> joinCode = const Value.absent(),
+            Value<bool> simplifyDebts = const Value.absent(),
+            Value<String?> createdBy = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String?> myMemberId = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              GroupsCompanion.insert(
+            id: id,
+            name: name,
+            currency: currency,
+            joinCode: joinCode,
+            simplifyDebts: simplifyDebts,
+            createdBy: createdBy,
+            updatedAt: updatedAt,
+            deletedAt: deletedAt,
+            myMemberId: myMemberId,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$GroupsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $GroupsTable,
+    GroupRow,
+    $$GroupsTableFilterComposer,
+    $$GroupsTableOrderingComposer,
+    $$GroupsTableAnnotationComposer,
+    $$GroupsTableCreateCompanionBuilder,
+    $$GroupsTableUpdateCompanionBuilder,
+    (GroupRow, BaseReferences<_$AppDatabase, $GroupsTable, GroupRow>),
+    GroupRow,
+    PrefetchHooks Function()>;
+typedef $$GroupMembersTableCreateCompanionBuilder = GroupMembersCompanion
+    Function({
+  required String id,
+  required String groupId,
+  Value<String?> userId,
+  required String displayName,
+  Value<String> role,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> leftAt,
+  Value<int> rowid,
+});
+typedef $$GroupMembersTableUpdateCompanionBuilder = GroupMembersCompanion
+    Function({
+  Value<String> id,
+  Value<String> groupId,
+  Value<String?> userId,
+  Value<String> displayName,
+  Value<String> role,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> leftAt,
+  Value<int> rowid,
+});
+
+class $$GroupMembersTableFilterComposer
+    extends Composer<_$AppDatabase, $GroupMembersTable> {
+  $$GroupMembersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get displayName => $composableBuilder(
+      column: $table.displayName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get role => $composableBuilder(
+      column: $table.role, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get leftAt => $composableBuilder(
+      column: $table.leftAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$GroupMembersTableOrderingComposer
+    extends Composer<_$AppDatabase, $GroupMembersTable> {
+  $$GroupMembersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get displayName => $composableBuilder(
+      column: $table.displayName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get role => $composableBuilder(
+      column: $table.role, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get leftAt => $composableBuilder(
+      column: $table.leftAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$GroupMembersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GroupMembersTable> {
+  $$GroupMembersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get displayName => $composableBuilder(
+      column: $table.displayName, builder: (column) => column);
+
+  GeneratedColumn<String> get role =>
+      $composableBuilder(column: $table.role, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get leftAt =>
+      $composableBuilder(column: $table.leftAt, builder: (column) => column);
+}
+
+class $$GroupMembersTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $GroupMembersTable,
+    GroupMemberRow,
+    $$GroupMembersTableFilterComposer,
+    $$GroupMembersTableOrderingComposer,
+    $$GroupMembersTableAnnotationComposer,
+    $$GroupMembersTableCreateCompanionBuilder,
+    $$GroupMembersTableUpdateCompanionBuilder,
+    (
+      GroupMemberRow,
+      BaseReferences<_$AppDatabase, $GroupMembersTable, GroupMemberRow>
+    ),
+    GroupMemberRow,
+    PrefetchHooks Function()> {
+  $$GroupMembersTableTableManager(_$AppDatabase db, $GroupMembersTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GroupMembersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GroupMembersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GroupMembersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> groupId = const Value.absent(),
+            Value<String?> userId = const Value.absent(),
+            Value<String> displayName = const Value.absent(),
+            Value<String> role = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<DateTime?> leftAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              GroupMembersCompanion(
+            id: id,
+            groupId: groupId,
+            userId: userId,
+            displayName: displayName,
+            role: role,
+            updatedAt: updatedAt,
+            leftAt: leftAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String groupId,
+            Value<String?> userId = const Value.absent(),
+            required String displayName,
+            Value<String> role = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<DateTime?> leftAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              GroupMembersCompanion.insert(
+            id: id,
+            groupId: groupId,
+            userId: userId,
+            displayName: displayName,
+            role: role,
+            updatedAt: updatedAt,
+            leftAt: leftAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$GroupMembersTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $GroupMembersTable,
+    GroupMemberRow,
+    $$GroupMembersTableFilterComposer,
+    $$GroupMembersTableOrderingComposer,
+    $$GroupMembersTableAnnotationComposer,
+    $$GroupMembersTableCreateCompanionBuilder,
+    $$GroupMembersTableUpdateCompanionBuilder,
+    (
+      GroupMemberRow,
+      BaseReferences<_$AppDatabase, $GroupMembersTable, GroupMemberRow>
+    ),
+    GroupMemberRow,
+    PrefetchHooks Function()>;
+typedef $$GroupExpensesTableCreateCompanionBuilder = GroupExpensesCompanion
+    Function({
+  required String id,
+  required String groupId,
+  required String paidByMemberId,
+  required int amountMinor,
+  Value<String?> description,
+  Value<String?> categoryName,
+  required DateTime occurredAt,
+  required String splitMode,
+  required String createdByMemberId,
+  required String updatedByMemberId,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<int> rowid,
+});
+typedef $$GroupExpensesTableUpdateCompanionBuilder = GroupExpensesCompanion
+    Function({
+  Value<String> id,
+  Value<String> groupId,
+  Value<String> paidByMemberId,
+  Value<int> amountMinor,
+  Value<String?> description,
+  Value<String?> categoryName,
+  Value<DateTime> occurredAt,
+  Value<String> splitMode,
+  Value<String> createdByMemberId,
+  Value<String> updatedByMemberId,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<int> rowid,
+});
+
+class $$GroupExpensesTableFilterComposer
+    extends Composer<_$AppDatabase, $GroupExpensesTable> {
+  $$GroupExpensesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get paidByMemberId => $composableBuilder(
+      column: $table.paidByMemberId,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get description => $composableBuilder(
+      column: $table.description, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get categoryName => $composableBuilder(
+      column: $table.categoryName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get splitMode => $composableBuilder(
+      column: $table.splitMode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdByMemberId => $composableBuilder(
+      column: $table.createdByMemberId,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get updatedByMemberId => $composableBuilder(
+      column: $table.updatedByMemberId,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$GroupExpensesTableOrderingComposer
+    extends Composer<_$AppDatabase, $GroupExpensesTable> {
+  $$GroupExpensesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get paidByMemberId => $composableBuilder(
+      column: $table.paidByMemberId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get description => $composableBuilder(
+      column: $table.description, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get categoryName => $composableBuilder(
+      column: $table.categoryName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get splitMode => $composableBuilder(
+      column: $table.splitMode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdByMemberId => $composableBuilder(
+      column: $table.createdByMemberId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get updatedByMemberId => $composableBuilder(
+      column: $table.updatedByMemberId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$GroupExpensesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GroupExpensesTable> {
+  $$GroupExpensesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<String> get paidByMemberId => $composableBuilder(
+      column: $table.paidByMemberId, builder: (column) => column);
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+      column: $table.description, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryName => $composableBuilder(
+      column: $table.categoryName, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => column);
+
+  GeneratedColumn<String> get splitMode =>
+      $composableBuilder(column: $table.splitMode, builder: (column) => column);
+
+  GeneratedColumn<String> get createdByMemberId => $composableBuilder(
+      column: $table.createdByMemberId, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedByMemberId => $composableBuilder(
+      column: $table.updatedByMemberId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$GroupExpensesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $GroupExpensesTable,
+    GroupExpenseRow,
+    $$GroupExpensesTableFilterComposer,
+    $$GroupExpensesTableOrderingComposer,
+    $$GroupExpensesTableAnnotationComposer,
+    $$GroupExpensesTableCreateCompanionBuilder,
+    $$GroupExpensesTableUpdateCompanionBuilder,
+    (
+      GroupExpenseRow,
+      BaseReferences<_$AppDatabase, $GroupExpensesTable, GroupExpenseRow>
+    ),
+    GroupExpenseRow,
+    PrefetchHooks Function()> {
+  $$GroupExpensesTableTableManager(_$AppDatabase db, $GroupExpensesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GroupExpensesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GroupExpensesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GroupExpensesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> groupId = const Value.absent(),
+            Value<String> paidByMemberId = const Value.absent(),
+            Value<int> amountMinor = const Value.absent(),
+            Value<String?> description = const Value.absent(),
+            Value<String?> categoryName = const Value.absent(),
+            Value<DateTime> occurredAt = const Value.absent(),
+            Value<String> splitMode = const Value.absent(),
+            Value<String> createdByMemberId = const Value.absent(),
+            Value<String> updatedByMemberId = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<DateTime?> deletedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              GroupExpensesCompanion(
+            id: id,
+            groupId: groupId,
+            paidByMemberId: paidByMemberId,
+            amountMinor: amountMinor,
+            description: description,
+            categoryName: categoryName,
+            occurredAt: occurredAt,
+            splitMode: splitMode,
+            createdByMemberId: createdByMemberId,
+            updatedByMemberId: updatedByMemberId,
+            updatedAt: updatedAt,
+            deletedAt: deletedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String groupId,
+            required String paidByMemberId,
+            required int amountMinor,
+            Value<String?> description = const Value.absent(),
+            Value<String?> categoryName = const Value.absent(),
+            required DateTime occurredAt,
+            required String splitMode,
+            required String createdByMemberId,
+            required String updatedByMemberId,
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<DateTime?> deletedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              GroupExpensesCompanion.insert(
+            id: id,
+            groupId: groupId,
+            paidByMemberId: paidByMemberId,
+            amountMinor: amountMinor,
+            description: description,
+            categoryName: categoryName,
+            occurredAt: occurredAt,
+            splitMode: splitMode,
+            createdByMemberId: createdByMemberId,
+            updatedByMemberId: updatedByMemberId,
+            updatedAt: updatedAt,
+            deletedAt: deletedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$GroupExpensesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $GroupExpensesTable,
+    GroupExpenseRow,
+    $$GroupExpensesTableFilterComposer,
+    $$GroupExpensesTableOrderingComposer,
+    $$GroupExpensesTableAnnotationComposer,
+    $$GroupExpensesTableCreateCompanionBuilder,
+    $$GroupExpensesTableUpdateCompanionBuilder,
+    (
+      GroupExpenseRow,
+      BaseReferences<_$AppDatabase, $GroupExpensesTable, GroupExpenseRow>
+    ),
+    GroupExpenseRow,
+    PrefetchHooks Function()>;
+typedef $$ExpenseSharesTableCreateCompanionBuilder = ExpenseSharesCompanion
+    Function({
+  required String expenseId,
+  required String memberId,
+  required int owedMinor,
+  Value<double?> weight,
+  Value<int> rowid,
+});
+typedef $$ExpenseSharesTableUpdateCompanionBuilder = ExpenseSharesCompanion
+    Function({
+  Value<String> expenseId,
+  Value<String> memberId,
+  Value<int> owedMinor,
+  Value<double?> weight,
+  Value<int> rowid,
+});
+
+class $$ExpenseSharesTableFilterComposer
+    extends Composer<_$AppDatabase, $ExpenseSharesTable> {
+  $$ExpenseSharesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get expenseId => $composableBuilder(
+      column: $table.expenseId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get memberId => $composableBuilder(
+      column: $table.memberId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get owedMinor => $composableBuilder(
+      column: $table.owedMinor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get weight => $composableBuilder(
+      column: $table.weight, builder: (column) => ColumnFilters(column));
+}
+
+class $$ExpenseSharesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ExpenseSharesTable> {
+  $$ExpenseSharesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get expenseId => $composableBuilder(
+      column: $table.expenseId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get memberId => $composableBuilder(
+      column: $table.memberId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get owedMinor => $composableBuilder(
+      column: $table.owedMinor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get weight => $composableBuilder(
+      column: $table.weight, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ExpenseSharesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ExpenseSharesTable> {
+  $$ExpenseSharesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get expenseId =>
+      $composableBuilder(column: $table.expenseId, builder: (column) => column);
+
+  GeneratedColumn<String> get memberId =>
+      $composableBuilder(column: $table.memberId, builder: (column) => column);
+
+  GeneratedColumn<int> get owedMinor =>
+      $composableBuilder(column: $table.owedMinor, builder: (column) => column);
+
+  GeneratedColumn<double> get weight =>
+      $composableBuilder(column: $table.weight, builder: (column) => column);
+}
+
+class $$ExpenseSharesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ExpenseSharesTable,
+    ExpenseShareRow,
+    $$ExpenseSharesTableFilterComposer,
+    $$ExpenseSharesTableOrderingComposer,
+    $$ExpenseSharesTableAnnotationComposer,
+    $$ExpenseSharesTableCreateCompanionBuilder,
+    $$ExpenseSharesTableUpdateCompanionBuilder,
+    (
+      ExpenseShareRow,
+      BaseReferences<_$AppDatabase, $ExpenseSharesTable, ExpenseShareRow>
+    ),
+    ExpenseShareRow,
+    PrefetchHooks Function()> {
+  $$ExpenseSharesTableTableManager(_$AppDatabase db, $ExpenseSharesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ExpenseSharesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ExpenseSharesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ExpenseSharesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> expenseId = const Value.absent(),
+            Value<String> memberId = const Value.absent(),
+            Value<int> owedMinor = const Value.absent(),
+            Value<double?> weight = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ExpenseSharesCompanion(
+            expenseId: expenseId,
+            memberId: memberId,
+            owedMinor: owedMinor,
+            weight: weight,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String expenseId,
+            required String memberId,
+            required int owedMinor,
+            Value<double?> weight = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ExpenseSharesCompanion.insert(
+            expenseId: expenseId,
+            memberId: memberId,
+            owedMinor: owedMinor,
+            weight: weight,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ExpenseSharesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ExpenseSharesTable,
+    ExpenseShareRow,
+    $$ExpenseSharesTableFilterComposer,
+    $$ExpenseSharesTableOrderingComposer,
+    $$ExpenseSharesTableAnnotationComposer,
+    $$ExpenseSharesTableCreateCompanionBuilder,
+    $$ExpenseSharesTableUpdateCompanionBuilder,
+    (
+      ExpenseShareRow,
+      BaseReferences<_$AppDatabase, $ExpenseSharesTable, ExpenseShareRow>
+    ),
+    ExpenseShareRow,
+    PrefetchHooks Function()>;
+typedef $$SettlementsTableCreateCompanionBuilder = SettlementsCompanion
+    Function({
+  required String id,
+  required String groupId,
+  required String fromMemberId,
+  required String toMemberId,
+  required int amountMinor,
+  required DateTime occurredAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<int> rowid,
+});
+typedef $$SettlementsTableUpdateCompanionBuilder = SettlementsCompanion
+    Function({
+  Value<String> id,
+  Value<String> groupId,
+  Value<String> fromMemberId,
+  Value<String> toMemberId,
+  Value<int> amountMinor,
+  Value<DateTime> occurredAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<int> rowid,
+});
+
+class $$SettlementsTableFilterComposer
+    extends Composer<_$AppDatabase, $SettlementsTable> {
+  $$SettlementsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get fromMemberId => $composableBuilder(
+      column: $table.fromMemberId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get toMemberId => $composableBuilder(
+      column: $table.toMemberId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$SettlementsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SettlementsTable> {
+  $$SettlementsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get fromMemberId => $composableBuilder(
+      column: $table.fromMemberId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get toMemberId => $composableBuilder(
+      column: $table.toMemberId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SettlementsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SettlementsTable> {
+  $$SettlementsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<String> get fromMemberId => $composableBuilder(
+      column: $table.fromMemberId, builder: (column) => column);
+
+  GeneratedColumn<String> get toMemberId => $composableBuilder(
+      column: $table.toMemberId, builder: (column) => column);
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get occurredAt => $composableBuilder(
+      column: $table.occurredAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$SettlementsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SettlementsTable,
+    SettlementRow,
+    $$SettlementsTableFilterComposer,
+    $$SettlementsTableOrderingComposer,
+    $$SettlementsTableAnnotationComposer,
+    $$SettlementsTableCreateCompanionBuilder,
+    $$SettlementsTableUpdateCompanionBuilder,
+    (
+      SettlementRow,
+      BaseReferences<_$AppDatabase, $SettlementsTable, SettlementRow>
+    ),
+    SettlementRow,
+    PrefetchHooks Function()> {
+  $$SettlementsTableTableManager(_$AppDatabase db, $SettlementsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SettlementsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SettlementsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SettlementsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> groupId = const Value.absent(),
+            Value<String> fromMemberId = const Value.absent(),
+            Value<String> toMemberId = const Value.absent(),
+            Value<int> amountMinor = const Value.absent(),
+            Value<DateTime> occurredAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<DateTime?> deletedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SettlementsCompanion(
+            id: id,
+            groupId: groupId,
+            fromMemberId: fromMemberId,
+            toMemberId: toMemberId,
+            amountMinor: amountMinor,
+            occurredAt: occurredAt,
+            updatedAt: updatedAt,
+            deletedAt: deletedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String groupId,
+            required String fromMemberId,
+            required String toMemberId,
+            required int amountMinor,
+            required DateTime occurredAt,
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<DateTime?> deletedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SettlementsCompanion.insert(
+            id: id,
+            groupId: groupId,
+            fromMemberId: fromMemberId,
+            toMemberId: toMemberId,
+            amountMinor: amountMinor,
+            occurredAt: occurredAt,
+            updatedAt: updatedAt,
+            deletedAt: deletedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SettlementsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SettlementsTable,
+    SettlementRow,
+    $$SettlementsTableFilterComposer,
+    $$SettlementsTableOrderingComposer,
+    $$SettlementsTableAnnotationComposer,
+    $$SettlementsTableCreateCompanionBuilder,
+    $$SettlementsTableUpdateCompanionBuilder,
+    (
+      SettlementRow,
+      BaseReferences<_$AppDatabase, $SettlementsTable, SettlementRow>
+    ),
+    SettlementRow,
+    PrefetchHooks Function()>;
+typedef $$PendingOpsTableCreateCompanionBuilder = PendingOpsCompanion Function({
+  Value<int> id,
+  required String kind,
+  required String payloadJson,
+  Value<DateTime> createdAt,
+  Value<int> attempts,
+  Value<String?> lastError,
+  Value<String?> entityId,
+  Value<String?> groupId,
+});
+typedef $$PendingOpsTableUpdateCompanionBuilder = PendingOpsCompanion Function({
+  Value<int> id,
+  Value<String> kind,
+  Value<String> payloadJson,
+  Value<DateTime> createdAt,
+  Value<int> attempts,
+  Value<String?> lastError,
+  Value<String?> entityId,
+  Value<String?> groupId,
+});
+
+class $$PendingOpsTableFilterComposer
+    extends Composer<_$AppDatabase, $PendingOpsTable> {
+  $$PendingOpsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get attempts => $composableBuilder(
+      column: $table.attempts, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get lastError => $composableBuilder(
+      column: $table.lastError, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get entityId => $composableBuilder(
+      column: $table.entityId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnFilters(column));
+}
+
+class $$PendingOpsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PendingOpsTable> {
+  $$PendingOpsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get attempts => $composableBuilder(
+      column: $table.attempts, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get lastError => $composableBuilder(
+      column: $table.lastError, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get entityId => $composableBuilder(
+      column: $table.entityId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PendingOpsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PendingOpsTable> {
+  $$PendingOpsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get attempts =>
+      $composableBuilder(column: $table.attempts, builder: (column) => column);
+
+  GeneratedColumn<String> get lastError =>
+      $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
+}
+
+class $$PendingOpsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PendingOpsTable,
+    PendingOpRow,
+    $$PendingOpsTableFilterComposer,
+    $$PendingOpsTableOrderingComposer,
+    $$PendingOpsTableAnnotationComposer,
+    $$PendingOpsTableCreateCompanionBuilder,
+    $$PendingOpsTableUpdateCompanionBuilder,
+    (
+      PendingOpRow,
+      BaseReferences<_$AppDatabase, $PendingOpsTable, PendingOpRow>
+    ),
+    PendingOpRow,
+    PrefetchHooks Function()> {
+  $$PendingOpsTableTableManager(_$AppDatabase db, $PendingOpsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PendingOpsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PendingOpsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PendingOpsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<String> payloadJson = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> attempts = const Value.absent(),
+            Value<String?> lastError = const Value.absent(),
+            Value<String?> entityId = const Value.absent(),
+            Value<String?> groupId = const Value.absent(),
+          }) =>
+              PendingOpsCompanion(
+            id: id,
+            kind: kind,
+            payloadJson: payloadJson,
+            createdAt: createdAt,
+            attempts: attempts,
+            lastError: lastError,
+            entityId: entityId,
+            groupId: groupId,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String kind,
+            required String payloadJson,
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> attempts = const Value.absent(),
+            Value<String?> lastError = const Value.absent(),
+            Value<String?> entityId = const Value.absent(),
+            Value<String?> groupId = const Value.absent(),
+          }) =>
+              PendingOpsCompanion.insert(
+            id: id,
+            kind: kind,
+            payloadJson: payloadJson,
+            createdAt: createdAt,
+            attempts: attempts,
+            lastError: lastError,
+            entityId: entityId,
+            groupId: groupId,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PendingOpsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PendingOpsTable,
+    PendingOpRow,
+    $$PendingOpsTableFilterComposer,
+    $$PendingOpsTableOrderingComposer,
+    $$PendingOpsTableAnnotationComposer,
+    $$PendingOpsTableCreateCompanionBuilder,
+    $$PendingOpsTableUpdateCompanionBuilder,
+    (
+      PendingOpRow,
+      BaseReferences<_$AppDatabase, $PendingOpsTable, PendingOpRow>
+    ),
+    PendingOpRow,
+    PrefetchHooks Function()>;
+typedef $$SyncStateTableCreateCompanionBuilder = SyncStateCompanion Function({
+  required String groupId,
+  Value<DateTime?> lastPulledAt,
+  Value<int> rowid,
+});
+typedef $$SyncStateTableUpdateCompanionBuilder = SyncStateCompanion Function({
+  Value<String> groupId,
+  Value<DateTime?> lastPulledAt,
+  Value<int> rowid,
+});
+
+class $$SyncStateTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncStateTable> {
+  $$SyncStateTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get lastPulledAt => $composableBuilder(
+      column: $table.lastPulledAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$SyncStateTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncStateTable> {
+  $$SyncStateTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get lastPulledAt => $composableBuilder(
+      column: $table.lastPulledAt,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$SyncStateTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncStateTable> {
+  $$SyncStateTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastPulledAt => $composableBuilder(
+      column: $table.lastPulledAt, builder: (column) => column);
+}
+
+class $$SyncStateTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SyncStateTable,
+    SyncStateRow,
+    $$SyncStateTableFilterComposer,
+    $$SyncStateTableOrderingComposer,
+    $$SyncStateTableAnnotationComposer,
+    $$SyncStateTableCreateCompanionBuilder,
+    $$SyncStateTableUpdateCompanionBuilder,
+    (
+      SyncStateRow,
+      BaseReferences<_$AppDatabase, $SyncStateTable, SyncStateRow>
+    ),
+    SyncStateRow,
+    PrefetchHooks Function()> {
+  $$SyncStateTableTableManager(_$AppDatabase db, $SyncStateTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncStateTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncStateTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncStateTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> groupId = const Value.absent(),
+            Value<DateTime?> lastPulledAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncStateCompanion(
+            groupId: groupId,
+            lastPulledAt: lastPulledAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String groupId,
+            Value<DateTime?> lastPulledAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncStateCompanion.insert(
+            groupId: groupId,
+            lastPulledAt: lastPulledAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SyncStateTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SyncStateTable,
+    SyncStateRow,
+    $$SyncStateTableFilterComposer,
+    $$SyncStateTableOrderingComposer,
+    $$SyncStateTableAnnotationComposer,
+    $$SyncStateTableCreateCompanionBuilder,
+    $$SyncStateTableUpdateCompanionBuilder,
+    (
+      SyncStateRow,
+      BaseReferences<_$AppDatabase, $SyncStateTable, SyncStateRow>
+    ),
+    SyncStateRow,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3088,4 +7439,18 @@ class $AppDatabaseManager {
       $$ProjectPaymentsTableTableManager(_db, _db.projectPayments);
   $$LoanPaymentsTableTableManager get loanPayments =>
       $$LoanPaymentsTableTableManager(_db, _db.loanPayments);
+  $$GroupsTableTableManager get groups =>
+      $$GroupsTableTableManager(_db, _db.groups);
+  $$GroupMembersTableTableManager get groupMembers =>
+      $$GroupMembersTableTableManager(_db, _db.groupMembers);
+  $$GroupExpensesTableTableManager get groupExpenses =>
+      $$GroupExpensesTableTableManager(_db, _db.groupExpenses);
+  $$ExpenseSharesTableTableManager get expenseShares =>
+      $$ExpenseSharesTableTableManager(_db, _db.expenseShares);
+  $$SettlementsTableTableManager get settlements =>
+      $$SettlementsTableTableManager(_db, _db.settlements);
+  $$PendingOpsTableTableManager get pendingOps =>
+      $$PendingOpsTableTableManager(_db, _db.pendingOps);
+  $$SyncStateTableTableManager get syncState =>
+      $$SyncStateTableTableManager(_db, _db.syncState);
 }
