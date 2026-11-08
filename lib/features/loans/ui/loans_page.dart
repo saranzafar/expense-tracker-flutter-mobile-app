@@ -374,8 +374,8 @@ class _LoanCard extends ConsumerWidget {
 
     // Repaid-to-date comes from one grouped query shared by the whole list,
     // not a per-card watch — see loanRepaidTotalsProvider.
-    final repaid =
-        ref.watch(loanRepaidTotalsProvider).valueOrNull?[loan.id] ?? 0;
+    final repaid = ref.watch(loanRepaidTotalsProvider
+        .select((a) => a.valueOrNull?[loan.id] ?? 0));
     final remaining = loan.amountMinor - repaid;
 
     return InkWell(
