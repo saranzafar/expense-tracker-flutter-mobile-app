@@ -22,6 +22,8 @@ abstract final class AppIcons {
   static const loans = Icons.handshake_rounded;
   static const projectsOff = Icons.folder_outlined;
   static const projects = Icons.folder_rounded;
+  static const groupsOff = Icons.groups_outlined;
+  static const groups = Icons.groups_rounded;
   static const settingsOff = Icons.settings_outlined;
   static const settings = Icons.settings_rounded;
 
@@ -90,6 +92,23 @@ abstract final class AppIcons {
   static const mail = Icons.mail_rounded;
   static const accountCircle = Icons.account_circle_rounded;
   static const terminal = Icons.terminal_rounded;
+  // ── Groups ──────────────────────────────────────────────────────────────
+  static const personAdd = Icons.person_add_rounded;
+  static const groupAdd = Icons.group_add_rounded;
+  static const qrCode = Icons.qr_code_rounded;
+  static const qrScanner = Icons.qr_code_scanner_rounded;
+  static const copy = Icons.content_copy_rounded;
+  static const share = Icons.share_rounded;
+  static const swap = Icons.swap_horiz_rounded;
+  static const arrowForward = Icons.arrow_forward_rounded;
+  static const leave = Icons.logout_rounded;
+  static const sync = Icons.sync_rounded;
+  static const syncProblem = Icons.sync_problem_rounded;
+  /// Money coming to you.
+  static const owedToYou = Icons.call_received_rounded;
+  /// Money you owe.
+  static const youOwe = Icons.call_made_rounded;
+  static const receipt = Icons.receipt_rounded;
 }
 
 /// Icon size scale. Nothing outside this list.

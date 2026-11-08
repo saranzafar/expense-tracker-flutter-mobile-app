@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/balances.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
+import '../../../data/settings_repo.dart';
 import '../../account/data/account_providers.dart';
 import 'group_remote.dart';
 import 'group_sync.dart';
@@ -141,3 +142,34 @@ final groupRealtimeProvider = Provider.autoDispose.family<void, String>(
   (ref, groupId) =>
       ref.onDispose(ref.read(groupSyncServiceProvider).openGroup(groupId)),
 );
+
+/// The signed-in user's id, or null. Overridable in tests.
+final currentUserIdProvider = Provider<String?>(
+  (ref) => ref.watch(authSessionProvider.select((s) => s.valueOrNull?.user.id)),
+);
+
+/// groupId → my net position (minor units, in that group's own currency).
+final groupPositionsProvider = StreamProvider<Map<String, int>>(
+  (ref) => ref.watch(databaseProvider).watchGroupPositions(),
+);
+
+/// Positions in groups whose currency is NOT the app currency, summed per
+/// currency code. Never folded into the main figure (no FX conversion).
+final foreignGroupPositionsProvider =
+    Provider<Map<String, ({int owed, int owe})>>((ref) {
+      final code = ref.watch(currencyProvider.select((c) => c.code));
+      final groups = ref.watch(groupsProvider).valueOrNull ?? const [];
+      final pos = ref.watch(groupPositionsProvider).valueOrNull ?? const {};
+      final out = <String, ({int owed, int owe})>{};
+      for (final g in groups) {
+        final cur = g.currency.toUpperCase();
+        if (cur == code.toUpperCase()) continue;
+        final n = pos[g.id] ?? 0;
+        if (n == 0) continue;
+        final prev = out[cur] ?? (owed: 0, owe: 0);
+        out[cur] = n > 0
+            ? (owed: prev.owed + n, owe: prev.owe)
+            : (owed: prev.owed, owe: prev.owe - n);
+      }
+      return out;
+    });
