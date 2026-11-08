@@ -11,6 +11,7 @@ import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import '../../shared/pill_chip.dart';
 import '../../shared/app_dialogs.dart';
 import '../../shared/app_sheet.dart';
 import '../../shared/empty_state.dart';
@@ -660,7 +661,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _Chip(
+                  PillChip(
                     label: 'All',
                     selected: _type == RecordsFilter.all,
                     onTap: () {
@@ -668,7 +669,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: 'Income',
                     selected: _type == RecordsFilter.incomeOnly,
                     onTap: () {
@@ -676,7 +677,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: 'Expense',
                     selected: _type == RecordsFilter.expenseOnly,
                     onTap: () {
@@ -696,7 +697,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                 runSpacing: 8,
                 children: [
                   if (cats.isNotEmpty)
-                    _Chip(
+                    PillChip(
                       label: 'All',
                       selected: _categoryIds.isEmpty,
                       onTap: () {
@@ -705,7 +706,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                       },
                     ),
                   for (final cat in cats)
-                    _Chip(
+                    PillChip(
                       label: cat.name,
                       selected: _categoryIds.contains(cat.id),
                       onTap: () {
@@ -715,7 +716,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                         _notify();
                       },
                     ),
-                  _AddChip(onTap: () => _addCategory(cats)),
+                  AddPillChip(onTap: () => _addCategory(cats)),
                 ],
               ),
 
@@ -727,7 +728,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _Chip(
+                  PillChip(
                     label: '1W',
                     selected:
                         !_isCustom && _quickRange == DateRangeFilter.week,
@@ -739,7 +740,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: '1M',
                     selected:
                         !_isCustom && _quickRange == DateRangeFilter.month,
@@ -751,7 +752,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: '1Y',
                     selected:
                         !_isCustom && _quickRange == DateRangeFilter.year,
@@ -763,7 +764,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: 'Custom',
                     selected: _isCustom,
                     onTap: () {
@@ -817,84 +818,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
         text,
         style: AppTextStyles.title.copyWith(color: context.ink),
       );
-}
-
-// ── Chip ──────────────────────────────────────────────────────────────────────
-
-class _Chip extends StatelessWidget {
-  const _Chip(
-      {required this.label, required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.enter,
-        padding:
-            const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        decoration: BoxDecoration(
-          // Selected = ink (black in light, white in dark), unselected = transparent
-          color: selected ? context.ink : Colors.transparent,
-          border: Border.all(
-            color: selected ? context.ink : context.hairline,
-            width: 1.5,
-          ),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Text(
-          label,
-          style: AppTextStyles.caption.copyWith(
-            // Flip: selected text = surface (white in light, dark in dark)
-            color: selected ? context.surface : context.ink,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            fontSize: 13,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Add-category chip ─────────────────────────────────────────────────────────
-
-class _AddChip extends StatelessWidget {
-  const _AddChip({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          border: Border.all(color: context.hairline, width: 1.5),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.add_rounded, size: 14, color: context.inkSubtle),
-            const SizedBox(width: 4),
-            Text(
-              'Add',
-              style: AppTextStyles.caption.copyWith(
-                color: context.inkSubtle,
-                fontWeight: FontWeight.w500,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 // ── Date picker tile ──────────────────────────────────────────────────────────

@@ -9,6 +9,7 @@ import '../../../core/motion.dart';
 import '../../../core/theme.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import '../../shared/pill_chip.dart';
 
 
 class HomeChartCard extends ConsumerStatefulWidget {
@@ -114,7 +115,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _PeriodChip(
+                PillChip(size: PillSize.tiny, 
                   label: '1W',
                   selected: _period == ChartPeriod.week,
                   onTap: () => setState(() {
@@ -123,7 +124,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
                   }),
                 ),
                 const SizedBox(width: 6),
-                _PeriodChip(
+                PillChip(size: PillSize.tiny, 
                   label: '1M',
                   selected: _period == ChartPeriod.month,
                   onTap: () => setState(() {
@@ -132,7 +133,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
                   }),
                 ),
                 const SizedBox(width: 6),
-                _PeriodChip(
+                PillChip(size: PillSize.tiny, 
                   label: '1Y',
                   selected: _period == ChartPeriod.year,
                   onTap: () => setState(() {
@@ -141,7 +142,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
                   }),
                 ),
                 const SizedBox(width: 6),
-                _PeriodChip(
+                PillChip(size: PillSize.tiny, 
                   label: _isCustom && _customRange != null
                       ? '${formatShortDate(_customRange!.start)} – ${formatShortDate(_customRange!.end)}'
                       : 'Custom',
@@ -301,44 +302,6 @@ class _TotalStat extends StatelessWidget {
               color: color, fontWeight: FontWeight.w700, fontSize: 13),
         ),
       ],
-    );
-  }
-}
-
-class _PeriodChip extends StatelessWidget {
-  const _PeriodChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.enter,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        decoration: BoxDecoration(
-          color: selected ? context.ink : Colors.transparent,
-          borderRadius: BorderRadius.circular(100),
-          border: Border.all(
-              color: selected ? context.ink : context.hairline),
-        ),
-        child: AnimatedDefaultTextStyle(
-          duration: AppMotion.fast,
-          style: AppTextStyles.caption.copyWith(
-            color: selected ? context.surface : context.ink,
-            fontWeight: FontWeight.w600,
-            fontSize: 12,
-          ),
-          child: Text(label),
-        ),
-      ),
     );
   }
 }
