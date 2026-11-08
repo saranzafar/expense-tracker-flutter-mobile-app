@@ -44,6 +44,21 @@ class _CodeBoxesState extends State<CodeBoxes> {
   }
 
   @override
+  void didUpdateWidget(CodeBoxes oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Disabling the field (while a resend or verify is in flight) drops its
+    // focus, and re-enabling does not restore it — the keyboard stayed down
+    // and typed digits went nowhere until the user tapped the boxes again.
+    // After the frame, because right now the inner TextField hasn't rebuilt
+    // yet: it is still disabled, and a disabled field ignores the request.
+    if (!oldWidget.enabled && widget.enabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.enabled) _focus.requestFocus();
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     _focus.dispose();

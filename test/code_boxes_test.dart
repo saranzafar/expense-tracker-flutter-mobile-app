@@ -96,4 +96,27 @@ void main() {
     // The active box is the one right after the last digit.
     expect(afterThree, greaterThan(t.getTopLeft(find.text('2')).dx));
   });
+
+  testWidgets('focus comes back when the boxes are re-enabled after a resend',
+      (t) async {
+    Widget boxes({required bool enabled}) => MaterialApp(
+          home: Scaffold(
+            body: CodeBoxes(enabled: enabled, onChanged: (_) {}),
+          ),
+        );
+    await t.pumpWidget(boxes(enabled: true));
+    await t.pump();
+    bool focused() =>
+        t.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus;
+    expect(focused(), isTrue);
+
+    await t.pumpWidget(boxes(enabled: false)); // request in flight
+    await t.pump();
+    expect(focused(), isFalse);
+
+    await t.pumpWidget(boxes(enabled: true)); // request done
+    await t.pump(); // post-frame focus request
+    await t.pump();
+    expect(focused(), isTrue);
+  });
 }
