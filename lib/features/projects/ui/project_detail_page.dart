@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/haptics.dart';
 import '../../../core/currency.dart';
 import '../../../core/formatters.dart';
 import '../../../core/theme.dart';
+import '../../shared/app_dialogs.dart';
 import '../../shared/app_sheet.dart';
 import '../../shared/loading.dart';
 import '../../shared/timeline_step.dart';
@@ -316,28 +316,12 @@ class ProjectDetailPage extends ConsumerWidget {
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete project?'),
-        content: const Text(
-            'This will delete the project and all payment history.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-                backgroundColor: ctx.palette.danger,
-                foregroundColor: ctx.palette.onDanger),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final ok = await confirmDestructive(
+      context,
+      title: 'Delete project?',
+      message: 'This will delete the project and all payment history.',
     );
-    if (ok != true) return;
-    AppHaptics.warning();
+    if (!ok) return;
     await ref.read(databaseProvider).deleteProject(initialProject.id);
     if (context.mounted) Navigator.of(context).pop();
   }

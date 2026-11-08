@@ -13,6 +13,7 @@ import '../../../data/settings_repo.dart';
 import '../../about/ui/about_page.dart';
 import '../../backup/ui/backup_page.dart';
 import 'categories_page.dart';
+import '../../shared/app_dialogs.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -135,12 +136,12 @@ class SettingsPage extends ConsumerWidget {
 /// Debug-only. Replaces everything in the database with the demo set from
 /// [DevSeed] so there is realistic data to build and test against.
 Future<void> _loadDemoData(BuildContext context, WidgetRef ref) async {
-  final ok = await _confirm(
+  final ok = await confirmDestructive(
     context,
     title: 'Load demo data?',
-    body: 'This replaces all existing records, loans, projects and categories '
-        'with ~6 months of sample data.',
-    action: 'Load',
+    message: 'This replaces all existing records, loans, projects and '
+        'categories with ~6 months of sample data.',
+    confirmLabel: 'Load',
   );
   if (!ok || !context.mounted) return;
 
@@ -162,13 +163,12 @@ Future<void> _loadDemoData(BuildContext context, WidgetRef ref) async {
 
 /// Debug-only. Empties every table.
 Future<void> _clearAllData(BuildContext context, WidgetRef ref) async {
-  final ok = await _confirm(
+  final ok = await confirmDestructive(
     context,
     title: 'Clear all data?',
-    body: 'Every record, loan, project and category will be deleted. '
+    message: 'Every record, loan, project and category will be deleted. '
         'This cannot be undone.',
-    action: 'Clear',
-    destructive: true,
+    confirmLabel: 'Clear',
   );
   if (!ok || !context.mounted) return;
 
@@ -179,38 +179,6 @@ Future<void> _clearAllData(BuildContext context, WidgetRef ref) async {
   } catch (e) {
     messenger.showSnackBar(SnackBar(content: Text('Clear failed: $e')));
   }
-}
-
-Future<bool> _confirm(
-  BuildContext context, {
-  required String title,
-  required String body,
-  required String action,
-  bool destructive = false,
-}) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(
-            action,
-            style: destructive
-                ? TextStyle(color: ctx.palette.dangerContent)
-                : null,
-          ),
-        ),
-      ],
-    ),
-  );
-  return result ?? false;
 }
 
 String _themeLabel(ThemeMode m) {
