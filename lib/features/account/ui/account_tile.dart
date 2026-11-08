@@ -74,6 +74,9 @@ class AccountTile extends ConsumerWidget {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
           content: const Text('Signed in. Also back up to Drive?'),
+          // Flutter keeps a snackbar with an action on screen until dismissed
+          // unless told otherwise; this is a passing offer, not a decision.
+          persist: false,
           action: SnackBarAction(
             label: 'Set up',
             onPressed: () => navigator.push(
