@@ -1431,6 +1431,13 @@ class AppDatabase extends _$AppDatabase {
       (update(groups)..where((g) => g.id.equals(groupId)))
           .write(GroupsCompanion(myMemberId: Value(memberId)));
 
+  Future<GroupExpenseRow?> groupExpenseById(String id) =>
+      (select(groupExpenses)..where((e) => e.id.equals(id))).getSingleOrNull();
+
+  Future<List<ExpenseShareRow>> sharesForExpense(String expenseId) =>
+      (select(expenseShares)..where((s) => s.expenseId.equals(expenseId)))
+          .get();
+
   Future<List<GroupRow>> allGroups() =>
       (select(groups)..where((g) => g.deletedAt.isNull())).get();
 

@@ -62,6 +62,12 @@ final groupExpensesProvider = StreamProvider.autoDispose
           .watchGroupExpenses(q.groupId, limit: q.limit),
     );
 
+/// One expense row (including a tombstoned one), for the edit form.
+final groupExpenseByIdProvider = FutureProvider.autoDispose
+    .family<GroupExpenseRow?, String>(
+      (ref, id) => ref.watch(databaseProvider).groupExpenseById(id),
+    );
+
 final groupSharesForExpenseProvider = StreamProvider.autoDispose
     .family<List<ExpenseShareRow>, String>(
       (ref, expenseId) =>
