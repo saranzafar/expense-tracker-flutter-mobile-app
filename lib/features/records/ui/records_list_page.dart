@@ -51,6 +51,9 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
   );
   String? _query;
 
+  /// Held because `ref` is already unusable by the time dispose() runs.
+  late final StateController<VoidCallback?> _backInterceptor;
+
   /// Last good data, kept so an autoDispose reload doesn't flash a spinner on
   /// every keystroke.
   List<RecordRow>? _lastItems;
@@ -76,6 +79,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     super.initState();
     _scrollController = ScrollController();
     _scrollController.addListener(_onScroll);
+    _backInterceptor = ref.read(searchBackInterceptorProvider.notifier);
   }
 
   @override
@@ -87,7 +91,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     _searchDebounce.dispose();
     _searchAnim.dispose();
     // Never leave a stale back-interceptor pointing at a dead State.
-    ref.read(searchBackInterceptorProvider.notifier).state = null;
+    _backInterceptor.state = null;
     super.dispose();
   }
 
@@ -434,14 +438,35 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                               child: Icon(AppIcons.delete,
                                   color: context.palette.dangerContent),
                             ),
-                            confirmDismiss: (_) => confirmDestructive(
-                              context,
-                              title: 'Delete record?',
-                              message: 'This action cannot be undone.',
-                            ),
+                            confirmDismiss: (_) {
+                              // A shared expense belongs to the group: refuse
+                              // the swipe and point at the form, which can
+                              // "Delete for everyone".
+                              if (r.groupExpenseId != null) {
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(const SnackBar(
+                                      content: Text(
+                                          'Shared expense — open it to edit or delete for everyone')));
+                                return Future.value(false);
+                              }
+                              return confirmDestructive(
+                                context,
+                                title: 'Delete record?',
+                                message: 'This action cannot be undone.',
+                              );
+                            },
                             // confirmDestructive already fired the haptic.
-                            onDismissed: (_) =>
-                                ref.read(databaseProvider).deleteRecord(r.id),
+                            onDismissed: (_) async {
+                              try {
+                                await ref
+                                    .read(databaseProvider)
+                                    .deleteRecord(r.id);
+                              } on GroupMirrorLockedException {
+                                // Became a mirror between confirm and delete
+                                // (a sync landed). The row stays.
+                              }
+                            },
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: AppSpacing.cozy),

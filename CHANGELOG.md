@@ -5,11 +5,25 @@ where the signed APKs are attached.
 
 ## Unreleased
 
+### Added
+- **Split an expense with a group.** The expense form has a "Split with group"
+  switch: pick the group, who paid and how to divide it (equally, exact amounts,
+  percentages or shares). Only your share counts in your spending. Editing a
+  shared expense opens the same form, and "Delete for everyone" removes it for
+  the whole group
+
+### Changed
+- **Amounts accept decimals** in every amount field for currencies that have
+  cents (for example 12.50). Currencies without minor units, such as PKR and
+  JPY, still take whole numbers
+
 ### Removed
 - **Xpy**, the pixel cat on Home. It animated on every frame for as long as
   Home was open, and the space goes to a groups summary in a later release
 
 ### Fixed
+- Swiping a shared (group) expense in Records no longer risks deleting it from
+  your side only; it now points you to the form
 - Pulling to refresh Records while a search is active now finishes when the
   searched list has reloaded, instead of waiting on the unfiltered list
 - Dialogs for new categories and deletes no longer read colours from the page
