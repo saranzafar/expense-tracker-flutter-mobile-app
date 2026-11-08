@@ -104,14 +104,14 @@ class _Card extends ConsumerWidget {
                       line(AppIcons.checkCircleOutline, p.labelSecondary,
                           'Settled up'),
                     if (owed > 0)
-                      line(AppIcons.owedToYou, p.accent,
+                      line(AppIcons.owedToYou, p.accentContent,
                           "You're owed ${formatMoney(owed, currency)}"),
                     if (owe > 0)
                       line(AppIcons.youOwe, p.dangerContent,
                           'You owe ${formatMoney(owe, currency)}'),
                     for (final e in foreign.entries) ...[
                       if (e.value.owed > 0)
-                        line(AppIcons.owedToYou, p.accent,
+                        line(AppIcons.owedToYou, p.accentContent,
                             "You're owed ${formatMoney(e.value.owed, currencyByCode(e.key))}"),
                       if (e.value.owe > 0)
                         line(AppIcons.youOwe, p.dangerContent,

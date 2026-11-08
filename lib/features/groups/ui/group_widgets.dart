@@ -141,7 +141,7 @@ class PositionLine extends StatelessWidget {
       text = 'Syncing…';
     } else if (n > 0) {
       icon = AppIcons.owedToYou;
-      color = p.accent;
+      color = p.accentContent;
       text = short
           ? 'Owed ${formatMoney(n, currency)}'
           : "You're owed ${formatMoney(n, currency)}";

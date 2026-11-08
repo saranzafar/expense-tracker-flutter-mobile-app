@@ -324,7 +324,7 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
                             result.isOk ? AppIcons.checkCircle : AppIcons.info,
                             size: AppIconSize.dense,
                             color: result.isOk
-                                ? context.palette.accent
+                                ? context.palette.accentContent
                                 : context.palette.dangerContent,
                           ),
                           const SizedBox(width: AppSpacing.sm),
@@ -337,7 +337,7 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.body.copyWith(
                                 color: result.isOk
-                                    ? context.palette.accent
+                                    ? context.palette.accentContent
                                     : context.palette.dangerContent,
                               ),
                             ),
