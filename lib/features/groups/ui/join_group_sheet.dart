@@ -84,8 +84,7 @@ class _JoinGroupSheetState extends ConsumerState<JoinGroupSheet> {
         });
         return;
       }
-      final members =
-          await ref.read(databaseProvider).watchGroupMembers(gid).first;
+      final members = await ref.read(databaseProvider).groupMembersOnce(gid);
       if (!mounted) return;
       final open = [
         for (final m in members)
