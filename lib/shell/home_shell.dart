@@ -11,7 +11,9 @@ import '../core/haptics.dart';
 import '../core/motion.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
+import '../features/account/data/account_providers.dart';
 import '../features/backup/data/backup_repo.dart';
+import '../features/groups/data/group_providers.dart';
 import '../features/backup/data/google_auth.dart';
 import '../features/home/ui/home_page.dart';
 import '../features/loans/ui/loans_page.dart';
@@ -87,7 +89,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
     // The googleAuthProvider listener in build() covers the slower case where
     // silent sign-in finishes a moment later (which was the launch-race bug).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(backupRepoProvider).autoBackupIfDue();
+      if (!mounted) return;
+      ref.read(backupRepoProvider).autoBackupIfDue();
+      ref.read(groupSyncServiceProvider).syncAll(force: true);
     });
   }
 
@@ -114,6 +118,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(groupSyncServiceProvider).syncAll(force: true);
+    }
     // Back up recent changes when the app goes to the background, with a
     // shorter throttle than the launch trigger so edits made during a session
     // aren't lost if the OS kills the app before the next launch.
@@ -126,6 +133,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   }
 
   Future<void> _onCameOnline() async {
+    ref.read(groupSyncServiceProvider).syncAll(force: true);
     final result = await ref.read(backupRepoProvider).autoBackupIfDue();
     if (!mounted || result == null) return;
     if (result.outcome == BackupOutcome.success) {
@@ -173,6 +181,19 @@ class _HomeShellState extends ConsumerState<HomeShell>
     ref.listen<GoogleSignInAccount?>(googleAuthProvider, (prev, next) {
       if (prev == null && next != null) {
         ref.read(backupRepoProvider).autoBackupIfDue();
+      }
+    });
+
+    // Group sync: signing in (or the session restoring after launch) syncs
+    // right away; a freshly enqueued op drains immediately.
+    ref.listen<AsyncValue<Object?>>(authSessionProvider, (prev, next) {
+      if (prev?.valueOrNull == null && next.valueOrNull != null) {
+        ref.read(groupSyncServiceProvider).syncAll(force: true);
+      }
+    });
+    ref.listen<AsyncValue<int>>(pendingOpsCountProvider, (prev, next) {
+      if ((next.valueOrNull ?? 0) > (prev?.valueOrNull ?? 0)) {
+        ref.read(groupSyncServiceProvider).drain();
       }
     });
 
