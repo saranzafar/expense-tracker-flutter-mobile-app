@@ -13,7 +13,7 @@ class DelayedVisible extends StatelessWidget {
   const DelayedVisible({
     super.key,
     required this.child,
-    this.delay = const Duration(milliseconds: 140),
+    this.delay = AppMotion.fast,
   });
 
   final Widget child;
@@ -54,7 +54,7 @@ class _SkeletonBoxState extends State<SkeletonBox>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: AppMotion.pulse,
   )..repeat(reverse: true);
 
   @override
@@ -92,17 +92,17 @@ class SkeletonRows extends StatelessWidget {
           for (var i = 0; i < rows; i++)
             Padding(
               padding: const EdgeInsets.symmetric(
-                  vertical: 10, horizontal: AppSpacing.sm),
+                  vertical: AppSpacing.snug, horizontal: AppSpacing.sm),
               child: Row(
                 children: [
                   const SkeletonBox(width: 44, height: 44),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: AppSpacing.cozy),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SkeletonBox(
                           width: 150 - (i % 3) * 24, height: 13, radius: 4),
-                      const SizedBox(height: 7),
+                      const SizedBox(height: AppSpacing.sm),
                       const SkeletonBox(width: 92, height: 10, radius: 4),
                     ],
                   ),

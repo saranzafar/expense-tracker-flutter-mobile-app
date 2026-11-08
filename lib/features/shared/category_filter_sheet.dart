@@ -59,10 +59,10 @@ class CategoryFilterSection extends ConsumerWidget {
       children: [
         Text('Category',
             style: AppTextStyles.title.copyWith(color: context.ink)),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.snug),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
           children: [
             if (cats.isNotEmpty)
               PillChip(

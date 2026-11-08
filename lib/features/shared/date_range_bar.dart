@@ -6,6 +6,7 @@ import '../../core/motion.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
 import 'pill_chip.dart';
+import '../../core/icons.dart';
 
 class DateRangeBar extends ConsumerWidget {
   const DateRangeBar({
@@ -33,7 +34,7 @@ class DateRangeBar extends ConsumerWidget {
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.xs, AppSpacing.xl, AppSpacing.sm),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -43,25 +44,25 @@ class DateRangeBar extends ConsumerWidget {
               selected: value == DateRangeFilter.day,
               onTap: () => onChanged(DateRangeFilter.day),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             PillChip(size: PillSize.compact, 
               label: '1W',
               selected: value == DateRangeFilter.week,
               onTap: () => onChanged(DateRangeFilter.week),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             PillChip(size: PillSize.compact, 
               label: '1M',
               selected: value == DateRangeFilter.month,
               onTap: () => onChanged(DateRangeFilter.month),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             PillChip(size: PillSize.compact, 
               label: '1Y',
               selected: value == DateRangeFilter.year,
               onTap: () => onChanged(DateRangeFilter.year),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             _YearChip(
               year: yearForChip,
               selected: selectedYear != null,
@@ -99,24 +100,28 @@ class _YearChip extends StatelessWidget {
             child: Row(
               children: [
                 if (y == year && selected)
-                  Icon(Icons.check_rounded, size: 16, color: context.palette.accent)
+                  Icon(AppIcons.check, size: AppIconSize.sm, color: context.palette.accent)
                 else
-                  const SizedBox(width: 16),
-                const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.lg),
+                const SizedBox(width: AppSpacing.sm),
                 Text('$y'),
               ],
             ),
           ),
       ],
-      child: AnimatedContainer(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSpacing.tapTarget),
+        child: Align(
+          widthFactor: 1,
+          child: AnimatedContainer(
         duration: AppMotion.fast,
         curve: AppMotion.enter,
-        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.cozy, AppSpacing.sm, AppSpacing.sm, AppSpacing.sm),
         decoration: BoxDecoration(
           color: selected ? context.ink : Colors.transparent,
           border: Border.all(
               color: selected ? context.ink : context.hairline),
-          borderRadius: BorderRadius.circular(100),
+          borderRadius: BorderRadius.circular(AppRadii.pill),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -128,10 +133,12 @@ class _YearChip extends StatelessWidget {
                   fontWeight: FontWeight.w600),
               child: Text('$year'),
             ),
-            Icon(Icons.arrow_drop_down_rounded,
-                size: 20,
+            Icon(AppIcons.dropdown,
+                size: AppIconSize.md,
                 color: selected ? context.surface : context.ink),
           ],
+        ),
+      ),
         ),
       ),
     );
