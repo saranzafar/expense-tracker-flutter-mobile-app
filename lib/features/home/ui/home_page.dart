@@ -574,7 +574,7 @@ class _OutstandingCard extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(AppRadii.chip),
               ),
               child: Icon(AppIcons.loans,
-                  color: context.ink, size: 20),
+                  color: context.ink, size: AppIconSize.md),
             ),
           const SizedBox(width: AppSpacing.cozy),
           Expanded(
