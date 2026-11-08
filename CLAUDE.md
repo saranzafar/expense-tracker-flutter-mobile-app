@@ -96,7 +96,7 @@ annotation is used anywhere — the only generated file is `database.g.dart`
   persisted setting must be wired in **three** places: the repo, the notifier,
   and the `overrides:` list in `main.dart`.
 
-## Data model (drift, `schemaVersion = 7`)
+## Data model (drift, `schemaVersion = 8`)
 
 | Table | Notes |
 | --- | --- |
@@ -104,6 +104,9 @@ annotation is used anywhere — the only generated file is `database.g.dart`
 | `Categories` | One shared pool used by records *and* projects. Deleting a category nulls out references instead of cascading. |
 | `Projects` | Name, description, category, `totalAmountMinor`, start/end dates, and `completedAt`. **Completion is an explicit user mark, never derived from payments** — a project can be delivered while money is owed, and fully paid while work continues. `null` = ongoing. |
 | `ProjectPayments` | Timeline entries for a project. |
+| `Groups` · `GroupMembers` · `GroupExpenses` · `ExpenseShares` · `Settlements` | Local copy of the Supabase group rows (`supabase/migrations`). Server ids/columns; `updatedAt` is the server stamp once synced. `Groups.myMemberId` is **local-only** (never overwritten by a pull) so the balance survives sign-out and account switches. Expenses/settlements are soft-deleted (`deletedAt` tombstones). Shares are always replaced as a whole set. |
+| `PendingOps` | The outbox: one row per queued RPC (`kind`, `payloadJson` = the RPC's named params, `entityId`, `groupId`, `attempts`, `lastError`). `lastError` is set **only** on a permanent rejection (the op is parked, not retried). |
+| `SyncState` | `groupId → lastPulledAt` pull cursor. |
 | `LoanPayments` | Instalments against a loan (`loanId` → `Records.id`). Works both directions: money coming back on what you lent, money you pay off on what you borrowed. |
 
 **Loan instalments are NOT mirrored into `Records`** — the one place they
@@ -119,14 +122,70 @@ auto-settles a loan when repayments cover it and `deleteLoanPayment` re-opens it
 but `markLoanReturned` can settle early (you forgave the rest) and that is never
 overridden. A settled loan is not outstanding at any amount.
 
-`watchStats` therefore combines **two** streams (records + repaid totals). A
+`watchStats` therefore combines **three** streams (records + repaid totals + group positions). A
 records-only watch leaves the dashboard stale after an instalment.
 
-**`availableBalance` adds borrowed money and subtracts lent money.** Cash you
+**`availableBalance` adds borrowed money and subtracts lent money** (and, since v8, subtracts the net group position, see below). Cash you
 borrowed is in your pocket; the debt is real but it is not a reduction in
 spendable cash. It used to subtract borrowed money, which double-counted it —
 harmless while the number could only move once, obviously wrong the moment
 repayments could move it downward.
+
+**The group expense ↔ share record invariant (v8).** Every non-deleted
+`GroupExpenses` row with a share for **my** member id where `owedMinor > 0` has
+exactly one `Records` row of type `expense` whose `groupExpenseId` points back
+at it. Its amount is my share; `occurredAt` and `description` are the
+expense's; the category is resolved from `categoryName` by case-insensitive name
+against local `Categories` (the category is local-only: an existing mirror keeps
+its category, and `saveGroupExpense(localCategoryId:)` overrides). Paths, all in
+`database.dart` and all one transaction: `applyGroupExpense` (local saves *and*
+sync pulls), `applyGroupExpenseDeleted`, `saveGroupExpense`,
+`deleteGroupExpense`. Unlike project payments this is **one-directional**:
+`deleteRecord` on a mirror and `upsertRecord` changing its amount/date/type/
+description throw `GroupMirrorLockedException` (UI: "Open in group" / "Edit in
+group"); category-only edits pass. Leaving a group keeps the mirrors. "Me" is
+`Groups.myMemberId`, set from `GroupMembers.userId == currentUserId` on
+create/join/pull. Locked by `test/group_mirror_test.dart`.
+
+**Group money is not in the ledger twice.** Settlements are *not* `Records`
+(same reason as loan instalments). `watchStats` has a third stream, the group
+position per group (`watchGroupPositions`): `Σ expenses I paid − Σ my shares +
+Σ settlements I paid − Σ settlements paid to me`, only for groups whose currency
+equals the app currency (no FX; other-currency groups are left out). The
+dashboard stat is `availableBalance = income − expense − loanGiven +
+loanTaken − (groupOwedToYou − groupYouOwe)`. Locked by
+`test/group_balance_test.dart`. Note the mirror itself is still an app-currency
+expense even for a foreign-currency group.
+
+**Sync (`features/groups/data/group_sync.dart`).** Writes are local-first:
+`createGroupLocal`, `addPlaceholder`, `claimPlaceholder`, `saveGroupExpense`,
+`deleteGroupExpense`, `recordSettlement`, `deleteSettlement`, `leaveGroup` each
+apply locally and enqueue a `PendingOps` row in the same transaction;
+`home_shell.dart` drains when the pending count grows, on launch, resume,
+reconnect and sign-in. `joinGroup`/`regenerateJoinCode` are online-only and live
+on `GroupSyncService`. Rules:
+
+- `drain` sends in `id` order. **Transient** failure (network, 5xx, `PT429`,
+  `28000`): stop, `attempts++`, exponential backoff (forced triggers ignore it).
+  **Permanent** (`22023`, `42501`, `23505`, `23503`, `PT409`, bare 4xx): park
+  with `lastError`, keep the local row, continue with later ops. A refused
+  `leaveGroup`/`claimPlaceholder` triggers a full re-pull to undo the optimistic
+  local change.
+- `pull` fetches rows with `updated_at > cursor − 5s` (`clock_timestamp()`
+  commits can land behind a cursor), applies them server-wins, **skips any
+  entity that still has a queued op**, then advances the cursor. Tombstones are
+  stored, never resurrected. Pulls are idempotent.
+- Realtime (`openGroup` / `groupRealtimeProvider`) only triggers a debounced
+  pull; the payload is ignored.
+- Everything is a no-op when signed out or Supabase is not configured; cached
+  groups stay readable. Ops queued under one account replay under whichever is
+  signed in, and fail permanently (`42501`) if it is the wrong one.
+- Every RPC is idempotent by client id, so a restored backup replaying stale
+  `PendingOps` is safe. A v8 backup carries the group cache and re-syncs
+  (server wins); a v7 backup migrates up with no groups.
+- `test/integration/group_sync_integration_test.dart` runs two real users
+  against the local stack when `SUPABASE_URL`/`SUPABASE_ANON_KEY` are passed
+  as `--dart-define`s; otherwise it is skipped.
 
 **The project-payment ↔ income invariant.** Every `ProjectPayments` row has a
 mirrored `Records` row of type `income` whose `projectPaymentId` points back at
