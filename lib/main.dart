@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/currency.dart';
+import 'core/env.dart';
+import 'features/account/data/account_providers.dart';
+import 'features/backup/data/google_auth.dart';
 import 'core/glass.dart';
 import 'data/settings_repo.dart';
 import 'features/backup/data/backup_prefs.dart';
@@ -24,9 +28,32 @@ void main() async {
   // refracted glass on launch. Failure is non-fatal; the blur path stands in.
   await LiquidGlassProgram.ensureLoaded();
 
+  // Accounts are optional. With either dart-define missing, Supabase is never
+  // touched (its singleton throws if used uninitialised) and Groups is hidden.
+  var supabaseReady = false;
+  if (Env.supabaseConfigured) {
+    try {
+      await Supabase.initialize(
+        url: Env.supabaseUrl,
+        publishableKey: Env.supabaseAnonKey,
+      );
+      supabaseReady = true;
+    } catch (e) {
+      debugPrint('[main] Supabase.initialize failed: $e');
+    }
+  }
+  // initialize() only configures the plugin; no account is requested here, so
+  // this stays consistent with "silent sign-in only when backup is enabled".
+  try {
+    await GoogleIdentity().ensureInitialized();
+  } catch (e) {
+    debugPrint('[main] GoogleSignIn.initialize failed: $e');
+  }
+
   runApp(
     ProviderScope(
       overrides: [
+        supabaseEnabledProvider.overrideWithValue(supabaseReady),
         themeModeProvider.overrideWith(() => _PrefilledThemeMode(themeMode)),
         currencyProvider.overrideWith(() => _PrefilledCurrency(currency)),
         displayNameProvider

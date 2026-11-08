@@ -237,3 +237,82 @@ client saved"** — then wait 5+ minutes for propagation before retrying on the 
 [ ] waited for propagation, then Connect Google succeeds on a real build
 [ ] if the release key changed: release notes warn users to back up before uninstalling
 ```
+
+## 5. Accounts (Supabase) and `--dart-define`
+
+Accounts unlock **Groups** and nothing else. A build without the values below
+still runs: Supabase is never initialised and the account row and Groups are
+hidden. Drive backup (§ 2) is independent of this section: signing in here does
+not enable backup, and connecting backup does not sign you in here.
+
+### a) Create the Supabase project
+
+1. Create a project at supabase.com in a region near your users.
+2. Project Settings → API: copy the **Project URL** and the **anon / publishable key**.
+
+### b) Google OAuth clients (same Google Cloud project as § 2)
+
+`google_sign_in` v7 (Credential Manager) needs:
+
+1. A **Web application** OAuth client. Its client id is the `serverClientId`: it
+   goes into `GOOGLE_SERVER_CLIENT_ID` below **and** into Supabase. Its client
+   secret goes into Supabase too.
+2. An **Android** OAuth client for **each** signing SHA-1, with package
+   `com.example.xpense_traker`: one for the debug keystore and one for the
+   release keystore (§ 3c, § 4). If § 2 already created them, reuse them.
+
+Then in Supabase → Authentication → Providers → Google: enable it, and put the
+client ids in **Authorized Client IDs** with the **web client first**, then the
+Android ones (comma separated). Leave **Skip nonce check** off. It is only for iOS.
+
+> v7 on Android refuses to start sign-in without a server client id. **Every
+> build that uses Google sign-in, Drive backup included, must be run or built
+> with `GOOGLE_SERVER_CLIENT_ID`**, or backup fails with "serverClientId must be
+> provided on Android". Release builds are no exception.
+
+### c) Email code (OTP)
+
+Supabase → Authentication → Emails → **Confirm signup** and **Magic Link**
+templates: make the body contain `{{ .Token }}` (the 6-digit code), for example
+
+```html
+<p>Your Xpense Tracker code is <b>{{ .Token }}</b>. It expires in 1 hour.</p>
+```
+
+The app calls `signInWithOtp` then `verifyOTP`, so the email must show the code
+and not only a link. Codes can be requested once per 60 seconds.
+
+Supabase's built-in SMTP is for development only (a few emails an hour, only to
+team members). **Set up custom SMTP before any public release**: Project
+Settings → Authentication → SMTP Settings, for example with Resend, and verify
+your sending domain.
+
+### d) Run with the values
+
+Copy `env/example.json` to `env/dev.json` (everything in `env/` except the
+example is gitignored) and fill it in:
+
+```json
+{
+  "SUPABASE_URL": "https://abcd1234.supabase.co",
+  "SUPABASE_ANON_KEY": "eyJ...",
+  "GOOGLE_SERVER_CLIENT_ID": "1234-abcd.apps.googleusercontent.com"
+}
+```
+
+```bash
+flutter run --dart-define-from-file=env/dev.json
+flutter build apk --release --split-per-abi --obfuscate \
+  --split-debug-info=build/symbols/<version> --dart-define-from-file=env/prod.json
+```
+
+### e) Checklist
+
+```text
+[ ] Web OAuth client created; its id is serverClientId and is listed first in Supabase
+[ ] Android OAuth client exists for the debug SHA-1 and for the release SHA-1
+[ ] Email template contains {{ .Token }}
+[ ] Custom SMTP configured before public release
+[ ] Settings → Sync shows "Sign in"; Google and email code both create a session
+[ ] Backup still connects, backs up and restores with AND without a Supabase session
+```

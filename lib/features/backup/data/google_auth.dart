@@ -41,7 +41,7 @@ class GoogleIdentity {
 
   static const driveScopes = [drive.DriveApi.driveAppdataScope];
 
-  Future<void>? _init;
+  static Future<void>? _init;
 
   /// `initialize` may only run once. A failed attempt is forgotten so a later
   /// call can retry.

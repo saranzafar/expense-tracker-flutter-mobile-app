@@ -51,3 +51,7 @@ android/key.properties
 
 # Claude Code local permissions (personal, not shared)
 .claude/settings.local.json
+
+# Per-developer build config (dart-defines). Only the example is tracked.
+env/*
+!env/example.json
