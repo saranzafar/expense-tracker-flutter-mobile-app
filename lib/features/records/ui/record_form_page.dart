@@ -23,10 +23,15 @@ class RecordFormPage extends ConsumerStatefulWidget {
     required this.type,
     this.existing,
     this.heroTag,
+    this.presetGroupId,
   });
 
   final RecordType type;
   final RecordRow? existing;
+
+  /// Opens the form with "Split with group" already on for this group — the
+  /// group page's Add expense button. Null everywhere else.
+  final String? presetGroupId;
 
   /// Supplied by the list that pushed this page, so the row's badge can fly
   /// here. Null for pushes with no origin (deep links, the empty-state CTA),
