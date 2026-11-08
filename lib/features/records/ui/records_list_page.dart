@@ -11,6 +11,7 @@ import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import '../../shared/category_filter_sheet.dart';
 import '../../shared/pill_chip.dart';
 import '../../shared/app_dialogs.dart';
 import '../../shared/app_sheet.dart';
@@ -536,27 +537,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
       _isCustom ||
       _quickRange != DateRangeFilter.month;
 
-  Future<void> _addCategory(List<CategoryRow> cats) async {
-    final name = await promptForText(
-      context,
-      title: 'New category',
-      hint: 'e.g. Food, Transport',
-      confirmLabel: 'Add',
-    );
-    if (name == null || name.isEmpty || !mounted) return;
-    final existing =
-        cats.where((c) => c.name.toLowerCase() == name.toLowerCase());
-    if (existing.isNotEmpty) {
-      setState(() => _categoryIds = {..._categoryIds, existing.first.id});
-      widget.onChanged(_type, _categoryIds, _effectiveRange);
-      return;
-    }
-    final row = await ref.read(databaseProvider).addCategory(name);
-    if (!mounted) return;
-    setState(() => _categoryIds = {..._categoryIds, row.id});
-    widget.onChanged(_type, _categoryIds, _effectiveRange);
-  }
-
   void _notify() =>
       widget.onChanged(_type, _categoryIds, _effectiveRange);
 
@@ -602,7 +582,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final cats = ref.watch(categoriesProvider).valueOrNull ?? [];
 
     return GlassSheet(
       padding:
@@ -690,34 +669,13 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
 
               // ── Category ──────────────────────────────────────────────────
               const SizedBox(height: 20),
-              _sectionLabel('Category'),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (cats.isNotEmpty)
-                    PillChip(
-                      label: 'All',
-                      selected: _categoryIds.isEmpty,
-                      onTap: () {
-                        setState(_categoryIds.clear);
-                        _notify();
-                      },
-                    ),
-                  for (final cat in cats)
-                    PillChip(
-                      label: cat.name,
-                      selected: _categoryIds.contains(cat.id),
-                      onTap: () {
-                        setState(() => _categoryIds.contains(cat.id)
-                            ? _categoryIds.remove(cat.id)
-                            : _categoryIds.add(cat.id));
-                        _notify();
-                      },
-                    ),
-                  AddPillChip(onTap: () => _addCategory(cats)),
-                ],
+              CategoryFilterSection(
+                selected: _categoryIds,
+                hint: 'e.g. Food, Transport',
+                onChanged: (ids) {
+                  setState(() => _categoryIds = ids);
+                  _notify();
+                },
               ),
 
               // ── Date range ────────────────────────────────────────────────
