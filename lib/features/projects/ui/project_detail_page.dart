@@ -306,6 +306,9 @@ class ProjectDetailPage extends ConsumerWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(wasCompleted ? 'Project re-opened' : 'Project completed'),
+        // Flutter keeps a snackbar with an action on screen until dismissed
+        // unless told otherwise; this is a passing offer, not a decision.
+        persist: false,
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () =>
