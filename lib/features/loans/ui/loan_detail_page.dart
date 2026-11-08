@@ -13,6 +13,7 @@ import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
 import '../../shared/app_dialogs.dart';
 import '../../shared/app_sheet.dart';
+import '../../shared/timeline_step.dart';
 import '../../records/ui/record_form_page.dart';
 
 /// A loan and everything repaid against it.
@@ -68,48 +69,71 @@ class LoanDetailPage extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 96),
-        children: [
-          _SummaryCard(
-            loan: loan,
-            currency: currency,
-            repaid: repaid,
-            remaining: remaining,
-          ),
-          const SizedBox(height: AppSpacing.xxl),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  lent ? 'Repayments received' : 'Repayments made',
-                  style: AppTextStyles.headline.copyWith(color: context.ink),
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+            sliver: SliverList.list(
+              children: [
+                _SummaryCard(
+                  loan: loan,
+                  currency: currency,
+                  repaid: repaid,
+                  remaining: remaining,
                 ),
-              ),
-              TextButton.icon(
-                onPressed: () => _showAddPaymentSheet(context, ref, loan),
-                icon: Icon(AppIcons.add,
-                    size: AppIconSize.md, color: context.palette.accent),
-                label: Text('Add',
-                    style: TextStyle(color: context.palette.accent)),
-              ),
-            ],
+                const SizedBox(height: AppSpacing.xxl),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        lent ? 'Repayments received' : 'Repayments made',
+                        style: AppTextStyles.headline
+                            .copyWith(color: context.ink),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _showAddPaymentSheet(context, ref, loan),
+                      icon: Icon(AppIcons.add,
+                          size: AppIconSize.md, color: context.palette.accent),
+                      label: Text('Add',
+                          style: TextStyle(color: context.palette.accent)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (payments.isEmpty) _NoPaymentsYet(lent: lent),
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          if (payments.isEmpty)
-            _NoPaymentsYet(lent: lent)
-          else
-            for (var i = 0; i < payments.length; i++)
-              _TimelineStep(
-                payment: payments[i],
-                currency: currency,
+          // Lazy: only the visible instalments are built.
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            sliver: SliverList.builder(
+              itemCount: payments.length,
+              itemBuilder: (context, i) => TimelineStep(
+                key: ValueKey(payments[i].id),
                 stepNumber: i + 1,
                 isLast: i == payments.length - 1 && remaining <= 0,
-                onDelete: () => _confirmDeletePayment(context, ref, payments[i]),
+                child: _PaymentCard(
+                  payment: payments[i],
+                  currency: currency,
+                  onDelete: () =>
+                      _confirmDeletePayment(context, ref, payments[i]),
+                ),
               ),
-          if (payments.isNotEmpty && remaining > 0)
-            _RemainingStep(remaining: remaining, currency: currency, lent: lent),
+            ),
+          ),
+          SliverPadding(
+            padding:
+                const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 96),
+            sliver: SliverToBoxAdapter(
+              child: payments.isNotEmpty && remaining > 0
+                  ? _RemainingStep(
+                      remaining: remaining, currency: currency, lent: lent)
+                  : null,
+            ),
+          ),
         ],
       ),
     );
@@ -335,103 +359,58 @@ class _NoPaymentsYet extends StatelessWidget {
 
 // ── Timeline ─────────────────────────────────────────────────────────────────
 
-class _TimelineStep extends StatelessWidget {
-  const _TimelineStep({
+class _PaymentCard extends StatelessWidget {
+  const _PaymentCard({
     required this.payment,
     required this.currency,
-    required this.stepNumber,
-    required this.isLast,
     required this.onDelete,
   });
 
   final LoanPayment payment;
   final CurrencyOption currency;
-  final int stepNumber;
-  final bool isLast;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 32,
-            child: Column(
-              children: [
-                Container(
-                  width: 20,
-                  height: 20,
-                  decoration:
-                      BoxDecoration(color: p.accent, shape: BoxShape.circle),
-                  child: Center(
-                    child: Text(
-                      '$stepNumber',
-                      style: TextStyle(
-                        color: p.onAccent,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-                if (!isLast)
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      color: p.accent.withValues(alpha: 0.3),
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  border: Border.all(color: context.hairline),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(formatMoney(payment.amountMinor, currency),
-                              style: AppTextStyles.title
-                                  .copyWith(color: p.label)),
-                          const SizedBox(height: 2),
-                          Text(formatShortDate(payment.paidAt),
-                              style: AppTextStyles.caption
-                                  .copyWith(color: p.labelSecondary)),
-                          if (payment.note?.isNotEmpty == true) ...[
-                            const SizedBox(height: 2),
-                            Text(payment.note!,
-                                style: AppTextStyles.caption
-                                    .copyWith(color: p.labelTertiary)),
-                          ],
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(AppIcons.delete,
-                          size: AppIconSize.sm, color: context.inkSubtle),
-                      onPressed: onDelete,
-                      visualDensity: VisualDensity.compact,
-                    ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          border: Border.all(color: context.hairline),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(formatMoney(payment.amountMinor, currency),
+                      style: AppTextStyles.title.copyWith(color: p.label)),
+                  const SizedBox(height: 2),
+                  Text(formatShortDate(payment.paidAt),
+                      style: AppTextStyles.caption
+                          .copyWith(color: p.labelSecondary)),
+                  if (payment.note?.isNotEmpty == true) ...[
+                    const SizedBox(height: 2),
+                    Text(payment.note!,
+                        style: AppTextStyles.caption
+                            .copyWith(color: p.labelTertiary)),
                   ],
-                ),
+                ],
               ),
             ),
-          ),
-        ],
+            IconButton(
+              tooltip: 'Delete repayment',
+              icon: Icon(AppIcons.delete,
+                  size: AppIconSize.sm, color: context.inkSubtle),
+              onPressed: onDelete,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -451,33 +430,14 @@ class _RemainingStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 32,
-            child: Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: p.separator, width: 2),
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                '${formatMoney(remaining, currency)} '
-                '${lent ? 'still to come back' : 'still to pay'}',
-                style: AppTextStyles.body.copyWith(color: p.labelSecondary),
-              ),
-            ),
-          ),
-        ],
+    return TimelineStep(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(
+          '${formatMoney(remaining, currency)} '
+          '${lent ? 'still to come back' : 'still to pay'}',
+          style: AppTextStyles.body.copyWith(color: p.labelSecondary),
+        ),
       ),
     );
   }
