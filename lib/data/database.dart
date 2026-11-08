@@ -292,7 +292,8 @@ class PendingOps extends Table {
   IntColumn get id => integer().autoIncrement()();
 
   /// `createGroup`, `addPlaceholder`, `claimPlaceholder`, `leaveGroup`,
-  /// `upsertExpense`, `deleteExpense`, `upsertSettlement`, `deleteSettlement`.
+  /// `upsertExpense`, `deleteExpense`, `upsertSettlement`, `deleteSettlement`,
+  /// `setSimplify`.
   TextColumn get kind => text()();
 
   /// The RPC arguments, as the PostgREST named-param map.
@@ -1221,6 +1222,19 @@ class AppDatabase extends _$AppDatabase {
           SettlementsCompanion(deletedAt: Value(now), updatedAt: Value(now)));
       await _enqueue('deleteSettlement', {'p_id': id},
           entityId: id, groupId: row.groupId);
+    });
+  }
+
+  /// Owner-only on the server. Flips the cached flag now (so the plan list
+  /// re-renders at once) and queues `set_simplify_debts`.
+  Future<void> setSimplifyDebts(String groupId, bool value) async {
+    await transaction(() async {
+      await (update(groups)..where((g) => g.id.equals(groupId))).write(
+          GroupsCompanion(
+              simplifyDebts: Value(value), updatedAt: Value(DateTime.now())));
+      await _enqueue(
+          'setSimplify', {'p_group_id': groupId, 'p_value': value},
+          entityId: groupId, groupId: groupId);
     });
   }
 
