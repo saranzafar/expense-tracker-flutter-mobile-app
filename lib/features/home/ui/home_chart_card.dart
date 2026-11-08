@@ -285,7 +285,7 @@ class _TotalStat extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon, size: 10, color: color),
+            Icon(icon, size: AppIconSize.xxs, color: color),
             const SizedBox(width: AppSpacing.xs),
             Text(label,
                 style: AppTextStyles.micro.copyWith(color: context.inkSubtle)),

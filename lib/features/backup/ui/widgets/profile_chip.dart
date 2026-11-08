@@ -5,6 +5,8 @@ import '../../../../core/theme.dart';
 import '../../data/backup_prefs.dart';
 import '../../data/google_auth.dart';
 import '../backup_page.dart';
+import '../../../../core/icons.dart';
+import '../../../../core/routes.dart';
 
 class ProfileChip extends ConsumerWidget {
   const ProfileChip({super.key});
@@ -14,50 +16,53 @@ class ProfileChip extends ConsumerWidget {
     final account = ref.watch(googleAuthProvider);
     final prefs = ref.watch(backupPrefsProvider);
 
-    final isFresh = prefs.lastBackupAt != null &&
+    final isFresh =
+        prefs.lastBackupAt != null &&
         DateTime.now().difference(prefs.lastBackupAt!) <
             const Duration(hours: 24);
     final showDot = prefs.enabled && account != null && isFresh;
 
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const BackupPage()),
-        ),
-        child: SizedBox(
-          height: 40,
-          width: 40,
-          child: Stack(
-            children: [
-              Container(
-                height: 36,
-                width: 36,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: context.surface,
-                  border: Border.all(color: context.hairline),
+    return Semantics(
+      button: true,
+      label: 'Account and backup',
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => AppRoute.push<void>(context, const BackupPage()),
+          child: SizedBox.square(
+            dimension: AppSpacing.tapTarget,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  height: 36,
+                  width: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: context.surface,
+                    border: Border.all(color: context.hairline),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: _AvatarInner(account: account),
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: _AvatarInner(account: account),
-              ),
-              if (showDot)
-                Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    height: 10,
-                    width: 10,
-                    decoration: BoxDecoration(
-                      color: context.palette.accent,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: context.surface, width: 1.5),
+                if (showDot)
+                  Positioned(
+                    right: AppSpacing.xxs,
+                    bottom: AppSpacing.xxs,
+                    child: Container(
+                      height: 10,
+                      width: 10,
+                      decoration: BoxDecoration(
+                        color: context.palette.accent,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: context.surface, width: 1.5),
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -74,21 +79,26 @@ class _AvatarInner extends StatelessWidget {
     final photo = account?.photoUrl as String?;
     if (account == null) {
       return Center(
-        child: Icon(Icons.person_outline_rounded, size: 18, color: context.ink),
+        child: Icon(
+          AppIcons.personOff,
+          size: AppIconSize.dense,
+          color: context.ink,
+        ),
       );
     }
     if (photo == null || photo.isEmpty) {
-      final initials = _initialsOf(account?.displayName as String? ??
-          account?.email as String? ??
-          '?');
+      final initials = _initialsOf(
+        account?.displayName as String? ?? account?.email as String? ?? '?',
+      );
       return Container(
         color: context.palette.accentSoft,
         alignment: Alignment.center,
-        child: Text(initials,
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: context.palette.onAccentSoft)),
+        child: Text(
+          initials,
+          style: AppTextStyles.metric.copyWith(
+            color: context.palette.onAccentSoft,
+          ),
+        ),
       );
     }
     return Image.network(
@@ -97,7 +107,11 @@ class _AvatarInner extends StatelessWidget {
       errorBuilder: (_, _, _) => Container(
         color: context.palette.accentSoft,
         alignment: Alignment.center,
-        child: Icon(Icons.person_rounded, size: 18, color: context.ink),
+        child: Icon(
+          AppIcons.person,
+          size: AppIconSize.dense,
+          color: context.ink,
+        ),
       ),
     );
   }

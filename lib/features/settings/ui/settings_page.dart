@@ -15,6 +15,8 @@ import '../../backup/ui/backup_page.dart';
 import 'categories_page.dart';
 import '../../shared/app_dialogs.dart';
 import '../../shared/app_sheet.dart';
+import '../../../core/icons.dart';
+import '../../../core/routes.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -37,83 +39,78 @@ class SettingsPage extends ConsumerWidget {
           // Status bar inset *plus* the toolbar: rows still scroll under the
           // glass bar, but at rest the first one clears it.
           padding: EdgeInsets.fromLTRB(
-              20, MediaQuery.paddingOf(context).top + kToolbarHeight + 8, 20,
-              120),
+              AppSpacing.xl, MediaQuery.paddingOf(context).top + kToolbarHeight + AppSpacing.sm, AppSpacing.xl,
+              AppSpacing.navClearance),
           children: [
             _Section(title: 'Appearance', children: [
               _Tile(
-                icon: Icons.brightness_6_rounded,
+                icon: AppIcons.brightness6,
                 title: 'Theme',
                 subtitle: _themeLabel(mode),
                 onTap: () => _openThemeSheet(context, ref, mode),
               ),
             ]),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _Section(title: 'Money', children: [
               _Tile(
-                icon: Icons.payments_rounded,
+                icon: AppIcons.money,
                 title: 'Currency',
                 subtitle: '${currency.code} · ${currency.symbol}',
                 trailing: Text(currency.flag,
-                    style: const TextStyle(fontSize: 22)),
+                    style: AppTextStyles.emoji),
                 onTap: () => _openCurrencySheet(context, ref, currency),
               ),
               _Tile(
-                icon: Icons.sell_rounded,
+                icon: AppIcons.category,
                 title: 'Categories',
                 subtitle: 'Add, rename or delete categories',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const CategoriesPage()),
-                ),
+                onTap: () =>
+                    AppRoute.push<void>(context, const CategoriesPage()),
               ),
             ]),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _Section(title: 'Sync', children: [
               _Tile(
-                icon: Icons.cloud_rounded,
+                icon: AppIcons.cloud,
                 title: 'Backup',
                 subtitle: 'Google Drive · optional',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const BackupPage()),
-                ),
+                onTap: () => AppRoute.push<void>(context, const BackupPage()),
               ),
             ]),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _Section(title: 'About', children: [
               _Tile(
-                icon: Icons.person_outline_rounded,
+                icon: AppIcons.personOff,
                 title: 'About',
                 subtitle: 'Author · links · source',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const AboutPage()),
-                ),
+                onTap: () => AppRoute.push<void>(context, const AboutPage()),
               ),
               _Tile(
-                  icon: Icons.info_outline_rounded,
+                  icon: AppIcons.infoOutline,
                   title: 'App version',
                   subtitle: ref.watch(appVersionProvider).maybeWhen(
                         data: (v) => 'v$v',
                         orElse: () => '…',
                       )),
             ]),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             _Section(title: 'Developer', children: [
               if (kDebugMode)
                 _Tile(
-                  icon: Icons.science_rounded,
+                  icon: AppIcons.science,
                   title: 'Load demo data',
                   subtitle: '~6 months of sample records, loans and projects',
                   onTap: () => _loadDemoData(context, ref),
                 ),
               if (kDebugMode)
                 _Tile(
-                  icon: Icons.delete_sweep_rounded,
+                  icon: AppIcons.deleteSweep,
                   title: 'Clear all data',
                   subtitle: 'Wipe every record, loan, project and category',
                   onTap: () => _clearAllData(context, ref),
                 ),
               _Tile(
-                icon: Icons.refresh_rounded,
+                icon: AppIcons.refresh,
                 title: 'Reset onboarding',
                 subtitle: 'Show intro screens again next launch',
                 onTap: () async {
@@ -200,14 +197,14 @@ Future<void> _openThemeSheet(
     scrollable: false,
     builder: (ctx) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Theme',
                 style: AppTextStyles.headline.copyWith(color: ctx.ink)),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             for (int i = 0;
                 i < const [
                   ThemeMode.light,
@@ -219,9 +216,9 @@ Future<void> _openThemeSheet(
                 delay: AppMotion.staggerDelay(i),
                 child: _ChoiceTile(
                   icon: [
-                    Icons.light_mode_rounded,
-                    Icons.dark_mode_rounded,
-                    Icons.brightness_auto_rounded,
+                    AppIcons.lightMode,
+                    AppIcons.darkMode,
+                    AppIcons.brightnessAuto,
                   ][i],
                   title: _themeLabel([
                     ThemeMode.light,
@@ -244,7 +241,7 @@ Future<void> _openThemeSheet(
                   },
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
             ],
           ],
         ),
@@ -260,18 +257,18 @@ Future<void> _openCurrencySheet(
     scrollable: true,
     builder: (ctx) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Currency',
                 style: AppTextStyles.headline.copyWith(color: ctx.ink)),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text('Display-only — your records stay the same.',
                 style: AppTextStyles.caption
                     .copyWith(color: ctx.inkMuted)),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             ConstrainedBox(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(ctx).size.height * 0.55,
@@ -279,7 +276,7 @@ Future<void> _openCurrencySheet(
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: kCurrencies.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
                 itemBuilder: (_, i) {
                   final c = kCurrencies[i];
                   return FadeIn(
@@ -318,14 +315,14 @@ class _Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.xs, AppSpacing.sm, AppSpacing.xs, AppSpacing.sm),
           child: Text(title,
               style: AppTextStyles.caption.copyWith(color: context.inkMuted)),
         ),
         Container(
           decoration: BoxDecoration(
             border: Border.all(color: context.hairline),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadii.card),
           ),
           child: Column(
             children: [
@@ -360,11 +357,11 @@ class _Tile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.cozy),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: context.ink),
-            const SizedBox(width: 14),
+            Icon(icon, size: AppIconSize.md, color: context.ink),
+            const SizedBox(width: AppSpacing.cozy),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -372,7 +369,7 @@ class _Tile extends StatelessWidget {
                   Text(title,
                       style: AppTextStyles.body.copyWith(
                           color: context.ink, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppSpacing.xxs),
                   Text(subtitle,
                       style: AppTextStyles.caption
                           .copyWith(color: context.inkMuted)),
@@ -381,7 +378,7 @@ class _Tile extends StatelessWidget {
             ),
             ?trailing,
             if (trailing == null && onTap != null)
-              Icon(Icons.chevron_right_rounded, color: context.inkSubtle),
+              Icon(AppIcons.chevron, color: context.inkSubtle),
           ],
         ),
       ),
@@ -409,26 +406,26 @@ class _ChoiceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadii.tile),
       child: AnimatedContainer(
         duration: AppMotion.fast,
         curve: AppMotion.enter,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.cozy, vertical: AppSpacing.md),
         decoration: BoxDecoration(
           border: Border.all(
               color: selected ? context.palette.accent : context.hairline,
               width: selected ? 1.5 : 1),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadii.tile),
           color: selected ? context.palette.accentSoft : Colors.transparent,
         ),
         child: Row(
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 22, color: context.ink),
-              const SizedBox(width: 12),
+              Icon(icon, size: AppIconSize.md, color: context.ink),
+              const SizedBox(width: AppSpacing.md),
             ] else if (leadingText != null) ...[
-              Text(leadingText!, style: const TextStyle(fontSize: 22)),
-              const SizedBox(width: 12),
+              Text(leadingText!, style: AppTextStyles.emoji),
+              const SizedBox(width: AppSpacing.md),
             ],
             Expanded(
               child: Column(
@@ -438,7 +435,7 @@ class _ChoiceTile extends StatelessWidget {
                       style: AppTextStyles.body.copyWith(
                           color: context.ink, fontWeight: FontWeight.w600)),
                   if (subtitle != null) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(subtitle!,
                         style: AppTextStyles.caption
                             .copyWith(color: context.inkMuted)),
@@ -449,11 +446,11 @@ class _ChoiceTile extends StatelessWidget {
             XSwitcher(
               duration: AppMotion.fast,
               child: selected
-                  ? Icon(Icons.check_circle_rounded,
+                  ? Icon(AppIcons.checkCircle,
                       key: ValueKey('check'),
                       color: context.palette.accent,
-                      size: 22)
-                  : const SizedBox(key: ValueKey('nocheck'), width: 22),
+                      size: AppIconSize.md)
+                  : const SizedBox(key: ValueKey('nocheck'), width: AppIconSize.md),
             ),
           ],
         ),

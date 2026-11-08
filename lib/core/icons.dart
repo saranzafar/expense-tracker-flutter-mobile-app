@@ -66,6 +66,28 @@ abstract final class AppIcons {
   // ── Added by the token pass ─────────────────────────────────────────────
   static const lockOpen = Icons.lock_open_rounded;
   static const checkCircleOutline = Icons.check_circle_outline_rounded;
+  // ── Added by the token pass ─────────────────────────────────────────────
+  static const brightness6 = Icons.brightness_6_rounded;
+  static const cloud = Icons.cloud_rounded;
+  static const infoOutline = Icons.info_outline_rounded;
+  static const science = Icons.science_rounded;
+  static const deleteSweep = Icons.delete_sweep_rounded;
+  static const lightMode = Icons.light_mode_rounded;
+  static const darkMode = Icons.dark_mode_rounded;
+  static const brightnessAuto = Icons.brightness_auto_rounded;
+  static const cloudSync = Icons.cloud_sync_rounded;
+  static const cloudOff = Icons.cloud_off_rounded;
+  static const cloudDone = Icons.cloud_done_rounded;
+  static const errorOutline = Icons.error_outline_rounded;
+  static const cloudDownload = Icons.cloud_download_rounded;
+  static const cloudUpload = Icons.cloud_upload_rounded;
+  static const lockOutline = Icons.lock_outline_rounded;
+  static const code = Icons.code_rounded;
+  static const workOutline = Icons.work_outline_rounded;
+  static const cameraAlt = Icons.camera_alt_rounded;
+  static const public = Icons.public_rounded;
+  static const mailOutline = Icons.mail_outline_rounded;
+  static const terminal = Icons.terminal_rounded;
 }
 
 /// Icon size scale. Nothing outside this list.
@@ -73,6 +95,9 @@ abstract final class AppIcons {
 /// Replaces the ad-hoc 10/14/16/18/20/22 sizes that were in use. Note these
 /// are *glyph* sizes — container sizes belong to the widget (see `IconBadge`).
 abstract final class AppIconSize {
+  /// A status glyph set beside an 11pt caption (stat labels).
+  static const double xxs = 10;
+
   /// Inline with caption text.
   static const double xs = 14;
 
