@@ -1,9 +1,10 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/currency.dart';
 import '../../../core/formatters.dart';
+import '../../../core/money_input.dart';
 import '../../../core/motion.dart';
 import '../../../core/haptics.dart';
 import '../../../core/hero.dart';
@@ -62,7 +63,7 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
     final e = widget.existing;
     _type = widget.type;
     _amount = TextEditingController(
-        text: e == null ? '' : (e.amountMinor / 100).toStringAsFixed(0));
+        text: e == null ? '' : minorToInputText(e.amountMinor, ref.read(currencyProvider)));
     _description = TextEditingController(text: e?.description ?? '');
     _counterparty = TextEditingController(text: e?.counterparty ?? '');
     _occurredAt = e?.occurredAt ?? DateTime.now();
@@ -136,16 +137,9 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
                 prefixText: '${currency.symbol}  ',
                 hintText: '0',
               ),
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: false),
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-              ],
-              validator: (v) {
-                final n = int.tryParse(v ?? '');
-                if (n == null || n <= 0) return 'Enter a valid amount';
-                return null;
-              },
+              keyboardType: moneyKeyboard(currency),
+              inputFormatters: moneyInputFormatters(currency),
+              validator: moneyValidator(currency),
             ),
             const SizedBox(height: AppSpacing.xl),
             AnimatedSize(
@@ -272,7 +266,7 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    final minor = int.parse(_amount.text) * 100;
+    final minor = parseMoneyMinor(_amount.text, ref.read(currencyProvider))!;
     final db = ref.read(databaseProvider);
     final id = widget.existing?.id;
     await db.upsertRecord(RecordsCompanion(

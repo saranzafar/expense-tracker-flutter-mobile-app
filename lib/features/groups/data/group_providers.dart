@@ -16,6 +16,7 @@ final groupSyncServiceProvider = Provider<GroupSyncService>((ref) {
     db: ref.watch(databaseProvider),
     remote: client == null ? null : SupabaseGroupRemote(client),
     currentUserId: () => client?.auth.currentUser?.id,
+    appCurrency: () => ref.read(currencyProvider).code,
   );
   ref.onDispose(service.dispose);
   return service;
