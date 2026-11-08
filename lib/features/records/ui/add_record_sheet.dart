@@ -15,7 +15,7 @@ Future<void> openAddRecordSheet(BuildContext context) async {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Add new',
-                style: AppTextStyles.headline.copyWith(color: context.ink)),
+                style: AppTextStyles.headline.copyWith(color: ctx.ink)),
             const SizedBox(height: 16),
             _TypeCard(
               icon: Icons.arrow_upward_rounded,

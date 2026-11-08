@@ -94,8 +94,8 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
               child: const Text('Cancel')),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: context.palette.accent,
-              foregroundColor: context.palette.onAccent,
+              backgroundColor: ctx.palette.accent,
+              foregroundColor: ctx.palette.onAccent,
             ),
             onPressed: () => Navigator.pop(ctx, inputText.trim()),
             child: const Text('Add'),

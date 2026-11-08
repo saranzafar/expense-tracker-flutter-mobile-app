@@ -5,16 +5,12 @@ import '../../core/theme.dart';
 
 /// Asks for a single line of text.
 ///
-/// Replaces six near-identical "type a name" dialogs, and fixes a real bug in
-/// one of them: `categories_page` built a `TextEditingController` *inside* the
-/// dialog's `builder`, so it was recreated on every rebuild (losing cursor
-/// position) while `onChanged` maintained a second, competing source of truth.
-///
-/// The controller here lives in a `StatefulBuilder`'s state, created once —
-/// which is safe because it is never disposed early. (Disposing a controller
-/// the moment a dialog future completes is what causes the
-/// `_dependents.isEmpty is not true` crash documented in `record_form_page`:
-/// the field is still rendered during the ~200ms close animation.)
+/// Replaces the near-identical "type a name" dialogs. The controller is owned
+/// by [_PromptDialog]'s state: created once, and disposed in `State.dispose`,
+/// which only runs once the route has finished its close animation and the
+/// field is gone. (Disposing the moment the dialog *future* completes is what
+/// causes the `_dependents.isEmpty is not true` crash documented in
+/// `record_form_page` — the field is still on screen for ~200ms after that.)
 Future<String?> promptForText(
   BuildContext context, {
   required String title,
@@ -25,44 +21,79 @@ Future<String?> promptForText(
 }) {
   return showDialog<String>(
     context: context,
-    builder: (ctx) {
-      var value = initial ?? '';
-      final controller = TextEditingController(text: value);
-      return StatefulBuilder(
-        builder: (ctx, setLocal) {
-          final canSubmit = value.trim().isNotEmpty;
-          void submit() {
-            if (canSubmit) Navigator.pop(ctx, value.trim());
-          }
-
-          return AlertDialog(
-            title: Text(title),
-            content: TextField(
-              controller: controller,
-              autofocus: true,
-              maxLength: maxLength,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(hintText: hint, counterText: ''),
-              onChanged: (v) => setLocal(() => value = v),
-              onSubmitted: (_) => submit(),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                // Disabled rather than silently accepting blank input.
-                onPressed: canSubmit ? submit : null,
-                child: Text(confirmLabel),
-              ),
-            ],
-          );
-        },
-      );
-    },
+    builder: (_) => _PromptDialog(
+      title: title,
+      initial: initial ?? '',
+      hint: hint,
+      confirmLabel: confirmLabel,
+      maxLength: maxLength,
+    ),
   );
+}
+
+class _PromptDialog extends StatefulWidget {
+  const _PromptDialog({
+    required this.title,
+    required this.initial,
+    required this.hint,
+    required this.confirmLabel,
+    required this.maxLength,
+  });
+
+  final String title;
+  final String initial;
+  final String? hint;
+  final String confirmLabel;
+  final int maxLength;
+
+  @override
+  State<_PromptDialog> createState() => _PromptDialogState();
+}
+
+class _PromptDialogState extends State<_PromptDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool get _canSubmit => _controller.text.trim().isNotEmpty;
+
+  void _submit() {
+    if (_canSubmit) Navigator.pop(context, _controller.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: widget.maxLength,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.done,
+        decoration: InputDecoration(hintText: widget.hint, counterText: ''),
+        // Rebuild only to re-evaluate the enabled state of the confirm button.
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          // Disabled rather than silently accepting blank input.
+          onPressed: _canSubmit ? _submit : null,
+          child: Text(widget.confirmLabel),
+        ),
+      ],
+    );
+  }
 }
 
 /// Confirms something irreversible. The one place a destructive haptic fires.

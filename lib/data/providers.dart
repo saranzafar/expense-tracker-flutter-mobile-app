@@ -51,7 +51,9 @@ class RecordsFilter {
       other.types.containsAll(types);
 
   @override
-  int get hashCode => Object.hashAll(types);
+  // Unordered, to match `==` (containsAll): a Set iterates in insertion
+  // order, so {income, expense} and {expense, income} must hash alike.
+  int get hashCode => Object.hashAllUnordered(types);
 }
 
 /// Canonical form for a category selection used as part of a family key.
@@ -205,11 +207,11 @@ final projectsProvider = StreamProvider<List<ProjectRow>>(
 
 /// A single project, live. The detail page watches this so a completion toggle
 /// or an edit refreshes in place instead of showing a stale snapshot.
-final projectByIdProvider = StreamProvider.family<ProjectRow?, String>(
+final projectByIdProvider = StreamProvider.autoDispose.family<ProjectRow?, String>(
     (ref, id) => ref.watch(databaseProvider).watchProject(id));
 
 final projectPaymentsProvider =
-    StreamProvider.family<List<ProjectPaymentRow>, String>(
+    StreamProvider.autoDispose.family<List<ProjectPaymentRow>, String>(
   (ref, projectId) =>
       ref.watch(databaseProvider).watchProjectPayments(projectId),
 );
@@ -218,10 +220,10 @@ final projectPaymentsProvider =
 
 /// A single loan, live — the detail page's source of truth, so an instalment
 /// or a settle toggle refreshes in place.
-final loanByIdProvider = StreamProvider.family<RecordRow?, String>(
+final loanByIdProvider = StreamProvider.autoDispose.family<RecordRow?, String>(
     (ref, id) => ref.watch(databaseProvider).watchLoan(id));
 
-final loanPaymentsProvider = StreamProvider.family<List<LoanPayment>, String>(
+final loanPaymentsProvider = StreamProvider.autoDispose.family<List<LoanPayment>, String>(
   (ref, loanId) => ref.watch(databaseProvider).watchLoanPayments(loanId),
 );
 
@@ -335,7 +337,7 @@ class ChartDateRange {
 }
 
 final customChartDataProvider =
-    StreamProvider.family<List<ChartPoint>, ChartDateRange>((ref, range) {
+    StreamProvider.autoDispose.family<List<ChartPoint>, ChartDateRange>((ref, range) {
   return ref
       .watch(databaseProvider)
       .watchRecords(

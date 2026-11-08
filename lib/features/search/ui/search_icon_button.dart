@@ -9,7 +9,7 @@ import 'search_expand.dart';
 /// [chip] renders the `ProfileChip` recipe for the Home header (40dp target
 /// around a 36dp circle, surface fill, hairline border); otherwise a standard
 /// AppBar [IconButton], which gets a 48dp target for free.
-class SearchIconButton extends StatelessWidget {
+class SearchIconButton extends StatefulWidget {
   const SearchIconButton({
     super.key,
     required this.onTap,
@@ -20,15 +20,26 @@ class SearchIconButton extends StatelessWidget {
   final bool chip;
 
   @override
+  State<SearchIconButton> createState() => _SearchIconButtonState();
+}
+
+class _SearchIconButtonState extends State<SearchIconButton> {
+  // Held in state, not derived from the widget: `GlobalObjectKey(this)` was a
+  // new key every time the parent rebuilt (its `onTap` closure makes the
+  // widget non-const), which tore down and remounted this subtree each time.
+  final _key = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
-    final key = GlobalObjectKey(this);
+    final key = _key;
+    final onTap = widget.onTap;
 
     void handle() {
       final rect = globalRectOf(key);
       if (rect != null) onTap(rect);
     }
 
-    if (!chip) {
+    if (!widget.chip) {
       return IconButton(
         key: key,
         tooltip: 'Search',

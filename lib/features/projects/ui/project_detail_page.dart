@@ -312,8 +312,8 @@ class ProjectDetailPage extends ConsumerWidget {
               child: const Text('Cancel')),
           FilledButton(
             style: FilledButton.styleFrom(
-                backgroundColor: context.palette.danger,
-                foregroundColor: context.palette.onDanger),
+                backgroundColor: ctx.palette.danger,
+                foregroundColor: ctx.palette.onDanger),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete'),
           ),

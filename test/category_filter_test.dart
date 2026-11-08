@@ -103,5 +103,14 @@ void main() {
       expect(a, equals(b));
       expect(a.hashCode, b.hashCode);
     });
+
+    test('RecordsFilter hashes the same whatever order its types were added',
+        () {
+      // Set literals iterate in insertion order, so these differ when walked.
+      const a = RecordsFilter({RecordType.income, RecordType.expense});
+      const b = RecordsFilter({RecordType.expense, RecordType.income});
+      expect(a, equals(b));
+      expect(a.hashCode, b.hashCode);
+    });
   });
 }

@@ -71,7 +71,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
                   key: const ValueKey('cats-list'),
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
                   itemCount: cats.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 1),
+                  separatorBuilder: (_, _) => const SizedBox(height: 1),
                   itemBuilder: (_, i) {
                     final cat = cats[i];
                     return FadeIn(
