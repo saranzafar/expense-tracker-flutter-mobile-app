@@ -70,8 +70,6 @@ translucent surface, and the effect turns itself off if you've asked Android for
 accessible navigation mode. Plus iOS-style navigation, haptics, and category glyphs derived from
 category names.
 
-**Xpy** — a code-drawn pixel cat on the home screen whose mood follows your month's net.
-
 ## Privacy
 
 Everything is local by default. Records live in a SQLite database on the device and settings in
@@ -91,7 +89,7 @@ lib/
   core/          # theme, glass, motion, currency, date-range and formatting
   data/          # drift database (schema v7), providers, settings repos
   features/      # home · records · loans · projects · search · settings · backup
-                 # about · onboarding · mascot (Xpy) · shared widgets
+                 # about · onboarding · shared widgets
 ```
 
 ## Build from source
