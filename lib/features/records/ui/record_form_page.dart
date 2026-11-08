@@ -14,6 +14,7 @@ import '../../../core/widgets/icon_badge.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import '../../shared/pill_chip.dart';
 import '../../shared/app_dialogs.dart';
 
 class RecordFormPage extends ConsumerStatefulWidget {
@@ -345,82 +346,16 @@ class _CategoryPicker extends ConsumerWidget {
       child: Row(
         children: [
           for (final cat in cats) ...[
-            _CategoryChip(
+            PillChip(
+              size: PillSize.compact,
               label: cat.name,
-              isSelected: selected == cat.id,
+              selected: selected == cat.id,
               onTap: () => onChanged(selected == cat.id ? null : cat.id),
             ),
             const SizedBox(width: 8),
           ],
-          _AddCategoryChip(onAdd: onAdd),
+          AddPillChip(size: PillSize.compact, onTap: onAdd),
         ],
-      ),
-    );
-  }
-}
-
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.enter,
-        padding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? context.ink : Colors.transparent,
-          border: Border.all(
-              color: isSelected ? context.ink : context.hairline),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: AnimatedDefaultTextStyle(
-          duration: AppMotion.fast,
-          style: AppTextStyles.caption.copyWith(
-            color: isSelected ? context.surface : context.ink,
-            fontWeight: FontWeight.w600,
-          ),
-          child: Text(label),
-        ),
-      ),
-    );
-  }
-}
-
-class _AddCategoryChip extends StatelessWidget {
-  const _AddCategoryChip({required this.onAdd});
-  final VoidCallback onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onAdd,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.add_rounded, size: 14, color: context.inkMuted),
-            const SizedBox(width: 4),
-            Text('Add',
-                style: AppTextStyles.caption
-                    .copyWith(color: context.inkMuted)),
-          ],
-        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import '../../core/date_range.dart';
 import '../../core/motion.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
+import 'pill_chip.dart';
 
 class DateRangeBar extends ConsumerWidget {
   const DateRangeBar({
@@ -37,25 +38,25 @@ class DateRangeBar extends ConsumerWidget {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            _PillChip(
+            PillChip(size: PillSize.compact, 
               label: '1D',
               selected: value == DateRangeFilter.day,
               onTap: () => onChanged(DateRangeFilter.day),
             ),
             const SizedBox(width: 8),
-            _PillChip(
+            PillChip(size: PillSize.compact, 
               label: '1W',
               selected: value == DateRangeFilter.week,
               onTap: () => onChanged(DateRangeFilter.week),
             ),
             const SizedBox(width: 8),
-            _PillChip(
+            PillChip(size: PillSize.compact, 
               label: '1M',
               selected: value == DateRangeFilter.month,
               onTap: () => onChanged(DateRangeFilter.month),
             ),
             const SizedBox(width: 8),
-            _PillChip(
+            PillChip(size: PillSize.compact, 
               label: '1Y',
               selected: value == DateRangeFilter.year,
               onTap: () => onChanged(DateRangeFilter.year),
@@ -68,43 +69,6 @@ class DateRangeBar extends ConsumerWidget {
               onPick: (y) => onChanged(DateRangeFilter.calendarYear(y)),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PillChip extends StatelessWidget {
-  const _PillChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(100),
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.enter,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? context.ink : Colors.transparent,
-          border: Border.all(
-              color: selected ? context.ink : context.hairline),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: AnimatedDefaultTextStyle(
-          duration: AppMotion.fast,
-          style: AppTextStyles.caption.copyWith(
-              color: selected ? context.surface : context.ink,
-              fontWeight: FontWeight.w600),
-          child: Text(label),
         ),
       ),
     );

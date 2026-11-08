@@ -10,6 +10,7 @@ import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import '../../shared/pill_chip.dart';
 import '../../shared/app_dialogs.dart';
 import '../../shared/app_sheet.dart';
 import '../../shared/loading.dart';
@@ -672,7 +673,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                     ('Ongoing', ProjectStatusFilter.ongoing),
                     ('Completed', ProjectStatusFilter.completed),
                   ])
-                    _Chip(
+                    PillChip(
                       label: label,
                       selected: _status == value,
                       onTap: () {
@@ -692,7 +693,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                 runSpacing: 8,
                 children: [
                   if (cats.isNotEmpty)
-                    _Chip(
+                    PillChip(
                       label: 'All',
                       selected: _categoryIds.isEmpty,
                       onTap: () {
@@ -701,7 +702,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                       },
                     ),
                   for (final cat in cats)
-                    _Chip(
+                    PillChip(
                       label: cat.name,
                       selected: _categoryIds.contains(cat.id),
                       onTap: () {
@@ -711,7 +712,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                         _notify();
                       },
                     ),
-                  _AddChip(onTap: () => _addCategory(cats)),
+                  AddPillChip(onTap: () => _addCategory(cats)),
                 ],
               ),
 
@@ -723,7 +724,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _Chip(
+                  PillChip(
                     label: 'All',
                     selected: !_isCustom && _quickRange == DateRangeFilter.all,
                     onTap: () {
@@ -734,7 +735,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: '1W',
                     selected:
                         !_isCustom && _quickRange == DateRangeFilter.week,
@@ -746,7 +747,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: '1M',
                     selected:
                         !_isCustom && _quickRange == DateRangeFilter.month,
@@ -758,7 +759,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: '1Y',
                     selected:
                         !_isCustom && _quickRange == DateRangeFilter.year,
@@ -770,7 +771,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: 'Custom',
                     selected: _isCustom,
                     onTap: () {
@@ -822,78 +823,6 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
 
   Widget _sectionLabel(String text) =>
       Text(text, style: AppTextStyles.title.copyWith(color: context.ink));
-}
-
-// ── Shared widgets ────────────────────────────────────────────────────────────
-
-class _Chip extends StatelessWidget {
-  const _Chip(
-      {required this.label, required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.enter,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? context.ink : Colors.transparent,
-          border: Border.all(
-            color: selected ? context.ink : context.hairline,
-            width: 1.5,
-          ),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Text(
-          label,
-          style: AppTextStyles.caption.copyWith(
-            color: selected ? context.surface : context.ink,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            fontSize: 13,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AddChip extends StatelessWidget {
-  const _AddChip({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          border: Border.all(color: context.hairline, width: 1.5),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.add_rounded, size: 14, color: context.inkSubtle),
-            const SizedBox(width: 4),
-            Text(
-              'Add',
-              style: AppTextStyles.caption.copyWith(
-                color: context.inkSubtle,
-                fontWeight: FontWeight.w500,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _DateTile extends StatelessWidget {

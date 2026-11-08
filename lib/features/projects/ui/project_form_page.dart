@@ -5,11 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/formatters.dart';
-import '../../../core/motion.dart';
 import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import '../../shared/pill_chip.dart';
 import '../../shared/app_dialogs.dart';
 
 const _uuid = Uuid();
@@ -207,18 +207,14 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
               runSpacing: 8,
               children: [
                 for (final cat in cats)
-                  _CatChip(
+                  PillChip(
+                    size: PillSize.compact,
                     label: cat.name,
                     selected: _selectedCategoryId == cat.id,
                     onTap: () => setState(() => _selectedCategoryId =
                         _selectedCategoryId == cat.id ? null : cat.id),
                   ),
-                _CatChip(
-                  label: '+ Add',
-                  selected: false,
-                  onTap: _addCategory,
-                  isAdd: true,
-                ),
+                AddPillChip(size: PillSize.compact, onTap: _addCategory),
               ],
             ),
             const SizedBox(height: 20),
@@ -250,45 +246,6 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _CatChip extends StatelessWidget {
-  const _CatChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.isAdd = false,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final bool isAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.enter,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? context.ink : Colors.transparent,
-          border: Border.all(
-              color: selected ? context.ink : context.hairline, width: 1.5),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Text(label,
-            style: AppTextStyles.caption.copyWith(
-              color: selected
-                  ? context.surface
-                  : context.inkSubtle,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              fontSize: 13,
-            )),
       ),
     );
   }
