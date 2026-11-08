@@ -8,6 +8,7 @@ import '../../../core/formatters.dart';
 import '../../../core/theme.dart';
 import '../../shared/app_sheet.dart';
 import '../../shared/loading.dart';
+import '../../shared/timeline_step.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
@@ -101,9 +102,12 @@ class ProjectDetailPage extends ConsumerWidget {
               (paidMinor / project.totalAmountMinor).clamp(0.0, 1.0);
           final isDone = remaining <= 0;
 
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
-            children: [
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                sliver: SliverList.list(
+                  children: [
               // ── Header card ───────────────────────────────────────────────
               Container(
                 margin: const EdgeInsets.only(top: 16, bottom: 24),
@@ -241,7 +245,7 @@ class ProjectDetailPage extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
 
-              if (payments.isEmpty)
+                  if (payments.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Center(
@@ -252,25 +256,37 @@ class ProjectDetailPage extends ConsumerWidget {
                     ),
                   ),
                 )
-              else
-                for (int i = 0; i < payments.length; i++)
-                  _TimelineStep(
-                    payment: payments[i],
-                    currency: currency,
-                    isFirst: i == 0,
-                    isLast: i == payments.length - 1 && isDone,
-                    stepNumber: i + 1,
-                    onDelete: () => ref
-                        .read(databaseProvider)
-                        .deleteProjectPayment(payments[i].id),
-                  ),
-
-              // Remaining step (if not done)
-              if (!isDone && payments.isNotEmpty)
-                _RemainingStep(
-                  remaining: remaining,
-                  currency: currency,
+                  ],
                 ),
+              ),
+              // Lazy: only the visible payments are built.
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                sliver: SliverList.builder(
+                  itemCount: payments.length,
+                  itemBuilder: (context, i) => TimelineStep(
+                    key: ValueKey(payments[i].id),
+                    stepNumber: i + 1,
+                    isLast: i == payments.length - 1 && isDone,
+                    child: _PaymentCard(
+                      payment: payments[i],
+                      currency: currency,
+                      onDelete: () => ref
+                          .read(databaseProvider)
+                          .deleteProjectPayment(payments[i].id),
+                    ),
+                  ),
+                ),
+              ),
+              // Remaining step (if not done)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
+                sliver: SliverToBoxAdapter(
+                  child: !isDone && payments.isNotEmpty
+                      ? _RemainingStep(remaining: remaining, currency: currency)
+                      : null,
+                ),
+              ),
             ],
           );
         },
@@ -498,116 +514,62 @@ class _AddPaymentSheetState extends ConsumerState<_AddPaymentSheet> {
 
 // ── Timeline Widgets ──────────────────────────────────────────────────────────
 
-class _TimelineStep extends StatelessWidget {
-  const _TimelineStep({
+class _PaymentCard extends StatelessWidget {
+  const _PaymentCard({
     required this.payment,
     required this.currency,
-    required this.isFirst,
-    required this.isLast,
-    required this.stepNumber,
     required this.onDelete,
   });
   final ProjectPaymentRow payment;
   final CurrencyOption currency;
-  final bool isFirst;
-  final bool isLast;
-  final int stepNumber;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Dot + line column
-          SizedBox(
-            width: 32,
-            child: Column(
-              children: [
-                // Dot
-                Container(
-                  width: 20,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    color: context.palette.accent,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: context.palette.accent, width: 2),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          border: Border.all(color: context.hairline),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    formatMoney(payment.amountMinor, currency),
+                    style: AppTextStyles.title.copyWith(color: context.ink),
                   ),
-                  child: Center(
-                    child: Text(
-                      '$stepNumber',
-                      style: TextStyle(
-                        color: context.palette.onAccent,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                  const SizedBox(height: 2),
+                  Text(
+                    formatShortDate(payment.paidAt),
+                    style: AppTextStyles.caption
+                        .copyWith(color: context.inkMuted),
                   ),
-                ),
-                // Line
-                if (!isLast)
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      color: context.palette.accent.withValues(alpha: 0.3),
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          // Content
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  border: Border.all(color: context.hairline),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            formatMoney(payment.amountMinor, currency),
-                            style: AppTextStyles.title
-                                .copyWith(color: context.ink),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            formatShortDate(payment.paidAt),
-                            style: AppTextStyles.caption
-                                .copyWith(color: context.inkMuted),
-                          ),
-                          if (payment.note?.isNotEmpty == true) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              payment.note!,
-                              style: AppTextStyles.caption
-                                  .copyWith(color: context.inkSubtle),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.delete_outline_rounded,
-                          size: 18, color: context.inkSubtle),
-                      onPressed: onDelete,
-                      visualDensity: VisualDensity.compact,
+                  if (payment.note?.isNotEmpty == true) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      payment.note!,
+                      style: AppTextStyles.caption
+                          .copyWith(color: context.inkSubtle),
                     ),
                   ],
-                ),
+                ],
               ),
             ),
-          ),
-        ],
+            IconButton(
+              tooltip: 'Delete payment',
+              icon: Icon(Icons.delete_outline_rounded,
+                  size: 18, color: context.inkSubtle),
+              onPressed: onDelete,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -620,54 +582,31 @@ class _RemainingStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 32,
+    return TimelineStep(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: context.hairline.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(14),
+          ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: Colors.transparent,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: context.hairline, width: 2),
-                ),
+              Text(
+                '${formatMoney(remaining, currency)} remaining',
+                style: AppTextStyles.body.copyWith(color: context.inkMuted),
+              ),
+              Text(
+                'Tap "Add" to record next payment',
+                style:
+                    AppTextStyles.caption.copyWith(color: context.inkSubtle),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: context.hairline.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${formatMoney(remaining, currency)} remaining',
-                    style: AppTextStyles.body
-                        .copyWith(color: context.inkMuted),
-                  ),
-                  Text(
-                    'Tap "Add" to record next payment',
-                    style: AppTextStyles.caption
-                        .copyWith(color: context.inkSubtle),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
