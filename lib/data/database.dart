@@ -810,6 +810,10 @@ class AppDatabase extends _$AppDatabase {
   Stream<GroupRow?> watchGroup(String id) =>
       (select(groups)..where((g) => g.id.equals(id))).watchSingleOrNull();
 
+  /// One-shot read (the join flow needs the members right after the pull).
+  Future<List<GroupMemberRow>> groupMembersOnce(String groupId) =>
+      (select(groupMembers)..where((m) => m.groupId.equals(groupId))).get();
+
   Stream<List<GroupMemberRow>> watchGroupMembers(String groupId) =>
       (select(groupMembers)
             ..where((m) => m.groupId.equals(groupId))
