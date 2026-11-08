@@ -245,6 +245,17 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# The app signs in with a 6-digit code (verifyOTP), never a link, so both the
+# returning-user (magic_link) and first-time (confirmation) emails must carry
+# {{ .Token }}. Mirror this in the hosted project's Auth > Email Templates.
+[auth.email.template.magic_link]
+subject = "Your Xpense sign-in code"
+content_path = "./supabase/templates/otp_code.html"
+
+[auth.email.template.confirmation]
+subject = "Your Xpense sign-in code"
+content_path = "./supabase/templates/otp_code.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"
