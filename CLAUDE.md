@@ -105,7 +105,7 @@ annotation is used anywhere — the only generated file is `database.g.dart`
 | `Projects` | Name, description, category, `totalAmountMinor`, start/end dates, and `completedAt`. **Completion is an explicit user mark, never derived from payments** — a project can be delivered while money is owed, and fully paid while work continues. `null` = ongoing. |
 | `ProjectPayments` | Timeline entries for a project. |
 | `Groups` · `GroupMembers` · `GroupExpenses` · `ExpenseShares` · `Settlements` | Local copy of the Supabase group rows (`supabase/migrations`). Server ids/columns; `updatedAt` is the server stamp once synced. `Groups.myMemberId` is **local-only** (never overwritten by a pull) so the balance survives sign-out and account switches. Expenses/settlements are soft-deleted (`deletedAt` tombstones). Shares are always replaced as a whole set. |
-| `PendingOps` | The outbox: one row per queued RPC (`kind`, `payloadJson` = the RPC's named params, `entityId`, `groupId`, `attempts`, `lastError`). `lastError` is set **only** on a permanent rejection (the op is parked, not retried). |
+| `PendingOps` | The outbox: one row per queued RPC (`kind`, `payloadJson` = the RPC's named params, `entityId`, `groupId`, `userId`, `attempts`, `lastError`). `lastError` is set **only** on a permanent rejection (the op is parked, not retried). |
 | `SyncState` | `groupId → lastPulledAt` pull cursor. |
 | `LoanPayments` | Instalments against a loan (`loanId` → `Records.id`). Works both directions: money coming back on what you lent, money you pay off on what you borrowed. |
 
@@ -146,6 +146,36 @@ description throw `GroupMirrorLockedException` (UI: "Open in group" / "Edit in
 group"); category-only edits pass. Leaving a group keeps the mirrors. "Me" is
 `Groups.myMemberId`, set from `GroupMembers.userId == currentUserId` on
 create/join/pull. Locked by `test/group_mirror_test.dart`.
+
+**The mirror is single-currency.** The ledger has one currency, so a group whose
+`currency` differs from the app currency gets **no** mirror (and loses an
+existing one on the next apply): its amounts would otherwise be summed into a
+ledger in another currency. `applyGroupExpense` / `saveGroupExpense` take
+`appCurrencyCode`; `GroupSyncService` is given an `appCurrency` callback (from
+`currencyProvider`, read at call time) for pulls, and the form passes the code
+for local saves. `null` skips the check (tests only). The split form therefore
+offers only groups in the app currency. Switching the app currency does not
+re-evaluate existing mirrors until the expense is next applied.
+
+**The outbox is per-user.** `PendingOps.userId` is stamped at enqueue time
+(`AppDatabase.opUserId`, bound by `GroupSyncService`'s constructor;
+`createGroupLocal` uses its `ownerUserId`). `drain` sends only
+`sendableOpsFor(signedInUser)`; another account's ops, and ops with no user,
+stay parked and are never sent under the wrong identity. Locked by
+`test/group_currency_and_user_test.dart`.
+
+**Amounts are parsed by `parseMoneyMinor`, never `int.parse * 100`.** Every
+amount field uses `core/money_input.dart` (`moneyKeyboard`,
+`moneyInputFormatters`, `moneyValidator`, `minorToInputText`). Fraction digits
+are limited by `CurrencyOption.decimals` (PKR and JPY: none).
+
+**Splitting an expense.** The record form (`features/records/ui/`) has a "Split
+with group" block for new expenses (signed in, at least one group in the app
+currency). It saves through `saveGroupExpense` and then drains. A mirrored
+record opens the same form in group mode (whole-bill amount, payer, split,
+"Delete for everyone"); a personal record cannot be converted into a split.
+The split math is `core/split.dart`; the editor is
+`features/groups/ui/split_editor_sheet.dart`.
 
 **Group money is not in the ledger twice.** Settlements are *not* `Records`
 (same reason as loan instalments). `watchStats` has a third stream, the group

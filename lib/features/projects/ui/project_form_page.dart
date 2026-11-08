@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../../../core/money_input.dart';
+import '../../../core/currency.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -43,7 +44,7 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
     _name = TextEditingController(text: e?.name ?? '');
     _description = TextEditingController(text: e?.description ?? '');
     _totalAmount = TextEditingController(
-        text: e == null ? '' : (e.totalAmountMinor / 100).toStringAsFixed(0));
+        text: e == null ? '' : minorToInputText(e.totalAmountMinor, ref.read(currencyProvider)));
     _advance = TextEditingController();
     _startDate = e?.startDate ?? DateTime.now();
     _endDate = e?.endDate;
@@ -99,10 +100,11 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    final total = int.parse(_totalAmount.text) * 100;
+    final currency = ref.read(currencyProvider);
+    final total = parseMoneyMinor(_totalAmount.text, currency)!;
     final advanceText = _advance.text.trim();
     final advanceMinor =
-        advanceText.isEmpty ? 0 : (int.tryParse(advanceText) ?? 0) * 100;
+        advanceText.isEmpty ? 0 : (parseMoneyMinor(advanceText, currency) ?? 0);
     final id = widget.existing?.id ?? _uuid.v4();
 
     final db = ref.read(databaseProvider);
@@ -176,13 +178,9 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
                 prefixText: '${currency.symbol}  ',
                 hintText: '0',
               ),
-              keyboardType: const TextInputType.numberWithOptions(decimal: false),
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              validator: (v) {
-                final n = int.tryParse(v ?? '');
-                if (n == null || n <= 0) return 'Enter a valid amount';
-                return null;
-              },
+              keyboardType: moneyKeyboard(currency),
+              inputFormatters: moneyInputFormatters(currency),
+              validator: moneyValidator(currency),
             ),
             if (!_isEdit) ...[
               const SizedBox(height: AppSpacing.xl),
@@ -195,9 +193,14 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
                   prefixText: '${currency.symbol}  ',
                   hintText: '0',
                 ),
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: false),
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                keyboardType: moneyKeyboard(currency),
+                inputFormatters: moneyInputFormatters(currency),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) return null;
+                  return parseMoneyMinor(v, currency) == null
+                      ? 'Enter a valid amount'
+                      : null;
+                },
               ),
             ],
             const SizedBox(height: AppSpacing.xl),
