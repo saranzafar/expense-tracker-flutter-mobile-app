@@ -19,6 +19,8 @@ import '../../shared/empty_state.dart';
 import '../../../core/routes.dart';
 import '../../shared/section_header.dart';
 import 'home_chart_card.dart';
+import '../../../core/icons.dart';
+import '../../../core/widgets/tap_target.dart';
 
 /// The page itself watches nothing: every section below is its own
 /// `ConsumerWidget` and subscribes only to what it renders, so a new record
@@ -42,27 +44,27 @@ class HomePage extends ConsumerWidget {
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.navClearance),
             children: [
               const _Header(),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
               FadeIn(
                 delay: AppMotion.staggerDelay(1),
                 child: const _BalanceSection(),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               FadeIn(
                 delay: AppMotion.staggerDelay(2),
                 child: const _OutstandingSection(),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               FadeIn(
                 delay: AppMotion.staggerDelay(3),
                 child: const HomeChartCard(),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xxl),
               const _RecentHeader(),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               const _RecentSection(),
             ],
           ),
@@ -98,7 +100,7 @@ class _Header extends ConsumerWidget {
                       AppTextStyles.caption.copyWith(color: context.inkMuted),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xs),
               Text('Your money',
                   style: AppTextStyles.headline.copyWith(color: context.ink)),
             ],
@@ -178,16 +180,17 @@ class _RecentHeader extends ConsumerWidget {
     return SectionHeader(
       'Recent activity',
       trailing: loaded
-          ? GestureDetector(
+          ? TapTarget(
               onTap: () => ref.read(shellNavProvider.notifier).goTo(1),
+              alignment: Alignment.centerRight,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text('See all',
                       style: AppTextStyles.caption
                           .copyWith(color: context.inkMuted)),
-                  Icon(Icons.chevron_right_rounded,
-                      size: 16, color: context.inkSubtle),
+                  Icon(AppIcons.chevron,
+                      size: AppIconSize.sm, color: context.inkSubtle),
                 ],
               ),
             )
@@ -208,7 +211,7 @@ class _RecentSection extends ConsumerWidget {
       child: recent.when(
         loading: () => const Padding(
           key: ValueKey('recent-loading'),
-          padding: EdgeInsets.symmetric(vertical: 32),
+          padding: EdgeInsets.symmetric(vertical: AppSpacing.xxxl),
           child: Center(child: CircularProgressIndicator()),
         ),
         error: (e, _) => Text('$e', key: const ValueKey('recent-error')),
@@ -312,7 +315,7 @@ class _BalanceCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(AppSpacing.xxl),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -326,32 +329,33 @@ class _BalanceCard extends StatelessWidget {
                           shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
                       Text('AVAILABLE BALANCE',
                           style:
                               AppTextStyles.overline.copyWith(color: muted)),
                       const Spacer(),
-                      GestureDetector(
+                      TapTarget(
                         onTap: onToggle,
+                        label: hidden ? 'Show balance' : 'Hide balance',
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 4),
+                              horizontal: AppSpacing.tight, vertical: AppSpacing.xs),
                           child: Icon(
                             hidden
-                                ? Icons.visibility_off_rounded
-                                : Icons.visibility_rounded,
+                                ? AppIcons.hidden
+                                : AppIcons.visible,
                             color: muted,
-                            size: 18,
+                            size: AppIconSize.dense,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpacing.xs),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
+                            horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                         decoration: BoxDecoration(
                           color: p.accentSoftOn(p.heroSurface),
-                          borderRadius: BorderRadius.circular(100),
+                          borderRadius: BorderRadius.circular(AppRadii.pill),
                         ),
                         child: Text(currency.code,
                             style: AppTextStyles.caption.copyWith(
@@ -360,26 +364,24 @@ class _BalanceCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   XSwitcher(
                     child: hidden
                         ? Text(
                             '••••••',
                             key: const ValueKey('bal-hidden'),
-                            style: AppTextStyles.display.copyWith(
-                                color: context.palette.accent, fontSize: 44),
+                            style: AppTextStyles.heroAmount.copyWith(color: context.palette.accent),
                           )
                         : AnimatedMoney(
                             key: const ValueKey('bal-shown'),
                             minor: stats.availableBalance,
                             currency: currency,
-                            style: AppTextStyles.display
-                                .copyWith(color: context.palette.accent, fontSize: 44),
+                            style: AppTextStyles.heroAmount.copyWith(color: context.palette.accent),
                           ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: AppSpacing.xl),
                   Container(height: 1, color: hairline),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   Row(
                     children: [
                       Expanded(
@@ -387,7 +389,7 @@ class _BalanceCard extends StatelessWidget {
                           label: 'Income (mo)',
                           minor: stats.monthIncomeMinor,
                           currency: currency,
-                          icon: Icons.arrow_downward_rounded,
+                          icon: AppIcons.income,
                           valueColor: valueColor,
                           mutedColor: muted,
                           subtleColor: subtle,
@@ -398,12 +400,12 @@ class _BalanceCard extends StatelessWidget {
                       Container(width: 1, height: 36, color: hairline),
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.only(left: 12),
+                          padding: const EdgeInsets.only(left: AppSpacing.md),
                           child: _MiniStat(
                             label: 'Expense (mo)',
                             minor: stats.monthExpenseMinor,
                             currency: currency,
-                            icon: Icons.arrow_upward_rounded,
+                            icon: AppIcons.expense,
                             valueColor: valueColor,
                             mutedColor: muted,
                             subtleColor: subtle,
@@ -453,13 +455,13 @@ class _MiniStat extends StatelessWidget {
       children: [
         Row(children: [
           Icon(icon,
-              size: 14,
+              size: AppIconSize.xs,
               color: accentDot ? context.palette.accent : subtleColor),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Text(label,
               style: AppTextStyles.caption.copyWith(color: mutedColor)),
         ]),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xs),
         XSwitcher(
           child: hidden
               ? Text('•••',
@@ -537,7 +539,7 @@ class _BalanceCardSkeleton extends StatelessWidget {
       height: 200,
       decoration: BoxDecoration(
         color: context.palette.heroSurface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadii.panel),
       ),
       child: Center(
           child: CircularProgressIndicator(color: context.palette.accent)),
@@ -560,7 +562,7 @@ class _OutstandingCard extends ConsumerWidget {
           color: context.palette.accentSoft,
           borderRadius: BorderRadius.circular(AppRadii.card),
         ),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
           children: [
             Container(
@@ -571,10 +573,10 @@ class _OutstandingCard extends ConsumerWidget {
                 color: context.surface,
                 borderRadius: BorderRadius.circular(AppRadii.chip),
               ),
-              child: Icon(Icons.handshake_rounded,
+              child: Icon(AppIcons.loans,
                   color: context.ink, size: 20),
             ),
-          const SizedBox(width: 14),
+          const SizedBox(width: AppSpacing.cozy),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -584,7 +586,7 @@ class _OutstandingCard extends ConsumerWidget {
                       'Lent · ${stats.outstandingLoanCount}',
                       style: AppTextStyles.caption
                           .copyWith(color: context.inkMuted)),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppSpacing.xxs),
                   AnimatedMoney(
                     minor: stats.outstandingLoanMinor,
                     currency: currency,
@@ -595,7 +597,7 @@ class _OutstandingCard extends ConsumerWidget {
                 if (stats.outstandingLoanCount > 0 &&
                     stats.outstandingBorrowedCount > 0)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                     child: Container(
                         height: 1,
                         color: context.palette.accent.withValues(alpha: 0.18)),
@@ -605,7 +607,7 @@ class _OutstandingCard extends ConsumerWidget {
                       'Borrowed · ${stats.outstandingBorrowedCount}',
                       style: AppTextStyles.caption
                           .copyWith(color: context.inkMuted)),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppSpacing.xxs),
                   AnimatedMoney(
                     minor: stats.outstandingBorrowedMinor,
                     currency: currency,
@@ -616,7 +618,7 @@ class _OutstandingCard extends ConsumerWidget {
               ],
             ),
           ),
-          Icon(Icons.chevron_right_rounded, color: context.inkSubtle),
+          Icon(AppIcons.chevron, color: context.inkSubtle),
         ],
       ),
       ),

@@ -76,6 +76,9 @@ abstract final class AppIconSize {
   /// Dense trailing affordance (chevrons, clear buttons).
   static const double sm = 16;
 
+  /// Icons inside small round buttons and sheet rows — between [sm] and [md].
+  static const double dense = 18;
+
   /// Default: list rows, nav bar, badges.
   static const double md = 20;
 
