@@ -112,7 +112,13 @@ class _GlobalSearchPageState extends ConsumerState<GlobalSearchPage> {
       categoryId: categoryId,
     );
     Navigator.of(context).pop();
-    ref.read(shellNavProvider.notifier).goTo(tab);
+    // `tab` is the search hand-off id (1 Records, 2 Loans, 3 Projects), not a
+    // bar position: the bar's order depends on whether Groups is shown.
+    ref.read(shellNavProvider.notifier).goToTab(const {
+      1: ShellTab.records,
+      2: ShellTab.loans,
+      3: ShellTab.projects,
+    }[tab]!);
   }
 
   @override

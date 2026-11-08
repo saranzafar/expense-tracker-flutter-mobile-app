@@ -19,6 +19,8 @@ import '../../shared/empty_state.dart';
 import '../../../core/routes.dart';
 import '../../shared/section_header.dart';
 import 'home_chart_card.dart';
+import 'widgets/groups_summary_card.dart';
+import 'widgets/settings_moved_coach.dart';
 import '../../../core/icons.dart';
 import '../../../core/widgets/tap_target.dart';
 
@@ -47,6 +49,7 @@ class HomePage extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.navClearance),
             children: [
               const _Header(),
+              const SettingsMovedCoach(),
               const SizedBox(height: AppSpacing.xl),
               FadeIn(
                 delay: AppMotion.staggerDelay(1),
@@ -58,6 +61,7 @@ class HomePage extends ConsumerWidget {
                 child: const _OutstandingSection(),
               ),
               const SizedBox(height: AppSpacing.lg),
+              const GroupsSummaryCard(),
               FadeIn(
                 delay: AppMotion.staggerDelay(3),
                 child: const HomeChartCard(),
@@ -181,7 +185,7 @@ class _RecentHeader extends ConsumerWidget {
       'Recent activity',
       trailing: loaded
           ? TapTarget(
-              onTap: () => ref.read(shellNavProvider.notifier).goTo(1),
+              onTap: () => ref.read(shellNavProvider.notifier).goToTab(ShellTab.records),
               alignment: Alignment.centerRight,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -556,7 +560,7 @@ class _OutstandingCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return PressScale(
-      onTap: () => ref.read(shellNavProvider.notifier).goTo(2),
+      onTap: () => ref.read(shellNavProvider.notifier).goToTab(ShellTab.loans),
       child: Container(
         decoration: BoxDecoration(
           color: context.palette.accentSoft,

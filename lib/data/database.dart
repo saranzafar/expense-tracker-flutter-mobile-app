@@ -796,8 +796,14 @@ class AppDatabase extends _$AppDatabase {
   // maintains the share record (the mirror invariant) and enqueues the RPC in
   // `pending_ops`. Callers then kick `GroupSyncService.drain()`.
 
+  /// Groups I am still in. A group I have left stays cached (history, mirror
+  /// records) but drops out of the list.
   Stream<List<GroupRow>> watchGroups() => (select(groups)
-        ..where((g) => g.deletedAt.isNull())
+        ..where((g) =>
+            g.deletedAt.isNull() &
+            notExistsQuery(select(groupMembers)
+              ..where((m) =>
+                  m.id.equalsExp(g.myMemberId) & m.leftAt.isNotNull())))
         ..orderBy([(g) => OrderingTerm.asc(g.name)]))
       .watch();
 
