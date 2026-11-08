@@ -13,6 +13,8 @@ import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
 import 'project_form_page.dart';
+import '../../../core/icons.dart';
+import '../../../core/routes.dart';
 
 class ProjectDetailPage extends ConsumerWidget {
   const ProjectDetailPage({super.key, required this.initialProject});
@@ -41,14 +43,13 @@ class ProjectDetailPage extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: 'Edit project',
-            icon: const Icon(Icons.edit_rounded),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => ProjectFormPage(existing: project),
-            )),
+            icon: const Icon(AppIcons.edit),
+            onPressed: () =>
+                AppRoute.push<void>(context, ProjectFormPage(existing: project)),
           ),
           PopupMenuButton<String>(
             tooltip: 'More actions',
-            icon: const Icon(Icons.more_vert_rounded),
+            icon: const Icon(AppIcons.more),
             onSelected: (v) {
               if (v == 'status') {
                 _toggleCompleted(context, ref, project);
@@ -63,12 +64,12 @@ class ProjectDetailPage extends ConsumerWidget {
                   children: [
                     Icon(
                       isCompleted
-                          ? Icons.undo_rounded
-                          : Icons.check_circle_outline_rounded,
-                      size: 20,
+                          ? AppIcons.undo
+                          : AppIcons.checkCircleOutline,
+                      size: AppIconSize.md,
                       color: context.ink,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     Text(isCompleted ? 'Re-open project' : 'Mark complete'),
                   ],
                 ),
@@ -77,9 +78,9 @@ class ProjectDetailPage extends ConsumerWidget {
                 value: 'delete',
                 child: Row(
                   children: [
-                    Icon(Icons.delete_outline_rounded,
-                        size: 20, color: context.palette.dangerContent),
-                    const SizedBox(width: 12),
+                    Icon(AppIcons.delete,
+                        size: AppIconSize.md, color: context.palette.dangerContent),
+                    const SizedBox(width: AppSpacing.md),
                     Text('Delete',
                         style: TextStyle(color: context.palette.dangerContent)),
                   ],
@@ -105,18 +106,18 @@ class ProjectDetailPage extends ConsumerWidget {
           return CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, 0),
                 sliver: SliverList.list(
                   children: [
               // ── Header card ───────────────────────────────────────────────
               Container(
-                margin: const EdgeInsets.only(top: 16, bottom: 24),
-                padding: const EdgeInsets.all(20),
+                margin: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.xxl),
+                padding: const EdgeInsets.all(AppSpacing.xl),
                 decoration: BoxDecoration(
                   color:
                       isCompleted ? context.palette.accentSoft : Colors.transparent,
                   border: Border.all(color: context.hairline),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(AppRadii.card),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,25 +130,23 @@ class ProjectDetailPage extends ConsumerWidget {
                             children: [
                               if (catName != null)
                                 Container(
-                                  margin: const EdgeInsets.only(bottom: 6),
+                                  margin: const EdgeInsets.only(bottom: AppSpacing.tight),
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 3),
+                                      horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                                   decoration: BoxDecoration(
                                     color: context.palette.accentSoft,
-                                    borderRadius: BorderRadius.circular(100),
+                                    borderRadius: BorderRadius.circular(AppRadii.pill),
                                   ),
                                   child: Text(catName,
-                                      style: AppTextStyles.caption.copyWith(
-                                          color: context.ink,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 11)),
+                                      style: AppTextStyles.micro.copyWith(color: context.ink,
+                                          fontWeight: FontWeight.w700)),
                                 ),
                               Text(project.name,
                                   style: AppTextStyles.headline
                                       .copyWith(color: context.ink)),
                               if (project.description?.isNotEmpty == true)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 4),
+                                  padding: const EdgeInsets.only(top: AppSpacing.xs),
                                   child: Text(project.description!,
                                       style: AppTextStyles.body.copyWith(
                                           color: context.inkMuted)),
@@ -160,12 +159,12 @@ class ProjectDetailPage extends ConsumerWidget {
                         if (isCompleted || isDone)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 5),
+                                horizontal: AppSpacing.snug, vertical: AppSpacing.tight),
                             decoration: BoxDecoration(
                               color: isCompleted
                                   ? context.palette.accent
                                   : context.palette.accentSoft,
-                              borderRadius: BorderRadius.circular(100),
+                              borderRadius: BorderRadius.circular(AppRadii.pill),
                             ),
                             child: Text(
                               isCompleted ? 'Completed' : 'Fully paid',
@@ -179,16 +178,16 @@ class ProjectDetailPage extends ConsumerWidget {
                       ],
                     ),
                     if (project.endDate != null) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.sm),
                       Text(
                         '${formatShortDate(project.startDate)} → ${formatShortDate(project.endDate!)}',
                         style: AppTextStyles.caption
                             .copyWith(color: context.inkSubtle),
                       ),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(100),
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 8,
@@ -197,7 +196,7 @@ class ProjectDetailPage extends ConsumerWidget {
                             context.palette.accent),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -235,7 +234,7 @@ class ProjectDetailPage extends ConsumerWidget {
                   TextButton.icon(
                     onPressed: () =>
                         _showAddPaymentSheet(context, ref, project),
-                    icon: const Icon(Icons.add_rounded, size: 18),
+                    icon: const Icon(AppIcons.add, size: AppIconSize.dense),
                     label: const Text('Add'),
                     style: TextButton.styleFrom(
                       foregroundColor: context.palette.accent,
@@ -243,11 +242,11 @@ class ProjectDetailPage extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
 
                   if (payments.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
                   child: Center(
                     child: Text(
                       'No payments yet',
@@ -261,7 +260,7 @@ class ProjectDetailPage extends ConsumerWidget {
               ),
               // Lazy: only the visible payments are built.
               SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
                 sliver: SliverList.builder(
                   itemCount: payments.length,
                   itemBuilder: (context, i) => TimelineStep(
@@ -280,7 +279,7 @@ class ProjectDetailPage extends ConsumerWidget {
               ),
               // Remaining step (if not done)
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.navClearance),
                 sliver: SliverToBoxAdapter(
                   child: !isDone && payments.isNotEmpty
                       ? _RemainingStep(remaining: remaining, currency: currency)
@@ -390,34 +389,33 @@ class _AddPaymentSheetState extends ConsumerState<_AddPaymentSheet> {
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxxl),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
                   child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 12),
+                    margin: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                     width: 36,
                     height: 4,
                     decoration: BoxDecoration(
                       color: context.hairline,
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: BorderRadius.circular(AppRadii.handle),
                     ),
                   ),
                 ),
                 Text('Add payment',
                     style: AppTextStyles.headline
                         .copyWith(color: context.ink)),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpacing.xl),
                 Text('Amount (${currency.code})',
                     style: AppTextStyles.caption
                         .copyWith(color: context.inkMuted)),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 TextFormField(
                   controller: _amount,
                   autofocus: true,
-                  style: AppTextStyles.display
-                      .copyWith(fontSize: 32, color: context.ink),
+                  style: AppTextStyles.amountInput.copyWith(color: context.ink),
                   decoration: InputDecoration(
                     prefixText: '${currency.symbol}  ',
                     hintText: '0',
@@ -431,21 +429,21 @@ class _AddPaymentSheetState extends ConsumerState<_AddPaymentSheet> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpacing.xl),
                 Text('Note (optional)',
                     style: AppTextStyles.caption
                         .copyWith(color: context.inkMuted)),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 TextFormField(
                   controller: _note,
                   decoration:
                       const InputDecoration(hintText: 'e.g. Second installment'),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpacing.xl),
                 Text('Date',
                     style: AppTextStyles.caption
                         .copyWith(color: context.inkMuted)),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 InkWell(
                   onTap: () async {
                     final picked = await showDatePicker(
@@ -458,19 +456,19 @@ class _AddPaymentSheetState extends ConsumerState<_AddPaymentSheet> {
                       setState(() => _paidAt = picked);
                     }
                   },
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadii.inner),
                   child: Container(
                     height: 56,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                     decoration: BoxDecoration(
                       border: Border.all(color: context.hairline),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppRadii.inner),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.calendar_today_rounded,
-                            size: 18, color: context.inkSubtle),
-                        const SizedBox(width: 12),
+                        Icon(AppIcons.calendar,
+                            size: AppIconSize.dense, color: context.inkSubtle),
+                        const SizedBox(width: AppSpacing.md),
                         Text(formatShortDate(_paidAt),
                             style: AppTextStyles.body
                                 .copyWith(color: context.ink)),
@@ -478,7 +476,7 @@ class _AddPaymentSheetState extends ConsumerState<_AddPaymentSheet> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: AppSpacing.jumbo),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: context.palette.accent,
@@ -511,12 +509,12 @@ class _PaymentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(AppSpacing.cozy),
         decoration: BoxDecoration(
           border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadii.inner),
         ),
         child: Row(
           children: [
@@ -528,14 +526,14 @@ class _PaymentCard extends StatelessWidget {
                     formatMoney(payment.amountMinor, currency),
                     style: AppTextStyles.title.copyWith(color: context.ink),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppSpacing.xxs),
                   Text(
                     formatShortDate(payment.paidAt),
                     style: AppTextStyles.caption
                         .copyWith(color: context.inkMuted),
                   ),
                   if (payment.note?.isNotEmpty == true) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       payment.note!,
                       style: AppTextStyles.caption
@@ -547,10 +545,9 @@ class _PaymentCard extends StatelessWidget {
             ),
             IconButton(
               tooltip: 'Delete payment',
-              icon: Icon(Icons.delete_outline_rounded,
-                  size: 18, color: context.inkSubtle),
+              icon: Icon(AppIcons.delete,
+                  size: AppIconSize.dense, color: context.inkSubtle),
               onPressed: onDelete,
-              visualDensity: VisualDensity.compact,
             ),
           ],
         ),
@@ -568,12 +565,12 @@ class _RemainingStep extends StatelessWidget {
   Widget build(BuildContext context) {
     return TimelineStep(
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(AppSpacing.cozy),
           decoration: BoxDecoration(
             color: context.hairline.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadii.inner),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -609,7 +606,7 @@ class _StatChip extends StatelessWidget {
       children: [
         Text(label,
             style: AppTextStyles.caption.copyWith(color: context.inkSubtle)),
-        const SizedBox(height: 2),
+        const SizedBox(height: AppSpacing.xxs),
         Text(value,
             style: AppTextStyles.title
                 .copyWith(color: color, fontWeight: FontWeight.w700)),
