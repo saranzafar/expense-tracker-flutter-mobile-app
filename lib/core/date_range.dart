@@ -69,7 +69,14 @@ class _Rolling extends DateRangeFilter {
     final start = snapToToday
         ? DateTime(now.year, now.month, now.day)
         : now.subtract(Duration(days: days));
-    return DateTimeRange(start: start, end: now);
+    // End of today, not `now`. Families resolve the window once, when the
+    // provider is created, and a kept-alive tab keeps that provider — so an
+    // end of `now` silently hid every record stamped after the tab was first
+    // built (a fresh expense never appeared in Records until the filter
+    // changed).
+    final endOfToday = DateTime(now.year, now.month, now.day + 1)
+        .subtract(const Duration(microseconds: 1));
+    return DateTimeRange(start: start, end: endOfToday);
   }
 
   @override

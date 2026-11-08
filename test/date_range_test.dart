@@ -38,7 +38,15 @@ void main() {
     test('rolling month spans 30 days back from now', () {
       final r = DateRangeFilter.month.resolveOrNull(now)!;
       expect(now.difference(r.start).inDays, 30);
-      expect(r.end, now);
+      expect(r.end, DateTime(now.year, now.month, now.day, 23, 59, 59, 999, 999));
+    });
+
+    test('a record stamped later today is still inside a window resolved earlier', () {
+      final morning = DateTime(2026, 11, 9, 8);
+      final r = DateRangeFilter.month.resolveOrNull(morning)!;
+      final later = DateTime(2026, 11, 9, 12, 28);
+      expect(r.end.isBefore(later), isFalse);
+      expect(DateRangeFilter.day.resolveOrNull(morning)!.end.isBefore(later), isFalse);
     });
   });
 }

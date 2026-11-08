@@ -74,6 +74,9 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
                   modal: true,
                 );
               },
+              // The theme's CircleBorder is for icon-only FABs; on an extended
+              // one it clips the label to "Add expe".
+              shape: const StadiumBorder(),
               icon: const Icon(AppIcons.add),
               label: const Text('Add expense'),
             ),
