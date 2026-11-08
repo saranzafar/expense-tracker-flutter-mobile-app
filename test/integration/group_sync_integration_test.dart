@@ -12,6 +12,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 import 'package:xpense_traker/data/database.dart';
 import 'package:xpense_traker/features/groups/data/group_remote.dart';
 import 'package:xpense_traker/features/groups/data/group_sync.dart';
@@ -89,7 +90,11 @@ void main() {
     expect((await b.db.groupById(gid))!.myMemberId, isNotNull);
     expect(await b.db.select(b.db.groupMembers).get(), hasLength(3));
 
-    // A learns about B, then adds a 900 expense split three ways.
+    // A learns about B, then adds a 900 expense split three ways. A fresh id
+    // per run: the stack is not reset between runs, and reusing an id that
+    // already lives in an older group is (correctly) refused as a cross-group
+    // move.
+    final expenseId = const Uuid().v4();
     await a.sync.pull(gid);
     final aMe = await a.myMember(gid);
     final bMe = await b.myMember(gid);
@@ -98,7 +103,7 @@ void main() {
         .id;
     await a.db.saveGroupExpense(
       expense: GroupExpensesCompanion.insert(
-        id: 'a0000000-0000-4000-8000-000000000001',
+        id: expenseId,
         groupId: gid,
         paidByMemberId: aMe,
         amountMinor: 900,
@@ -119,7 +124,7 @@ void main() {
     final serverRow = await a.client
         .from('group_expenses')
         .select()
-        .eq('id', 'a0000000-0000-4000-8000-000000000001')
+        .eq('id', expenseId)
         .single();
     expect(serverRow['amount_minor'], 900);
 
@@ -129,9 +134,10 @@ void main() {
     expect((await b.mirrors()).single.amountMinor, 300);
 
     // B adds a 600 expense paid by B, split with A. A pulls it back.
+    final taxiId = const Uuid().v4();
     await b.db.saveGroupExpense(
       expense: GroupExpensesCompanion.insert(
-        id: 'b0000000-0000-4000-8000-000000000002',
+        id: taxiId,
         groupId: gid,
         paidByMemberId: bMe,
         amountMinor: 600,
@@ -155,12 +161,12 @@ void main() {
     expect(await a.mirrors(), hasLength(2));
 
     // A deletes the dinner; B sees the tombstone and loses that mirror.
-    await a.db.deleteGroupExpense('a0000000-0000-4000-8000-000000000001');
+    await a.db.deleteGroupExpense(expenseId);
     expect(await a.sync.drain(), 1);
     await b.sync.pull(gid);
     final bMirrors = await b.mirrors();
     expect(bMirrors.map((r) => r.groupExpenseId),
-        ['b0000000-0000-4000-8000-000000000002']);
+        [taxiId]);
 
     // Balances agree on both devices: B paid 600, owes 300 -> A owes B 300.
     final aPos = await a.db.watchGroupPositions(currencyCode: 'INR').first;
