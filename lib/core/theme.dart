@@ -173,6 +173,11 @@ class LightTuning {
   static const double accentSoftMix = 0.12;
   static const double dangerContentLightDelta = 0.0;
 
+  /// The lime as *content* (text and icons on white) is ~1.4:1, so the
+  /// accent itself stays brand-exact for fills and this darker shade of the
+  /// same hue carries status text ("You're owed", "Adds up").
+  static const double accentContentLightness = 0.25;
+
   static const double scrimAlpha = 0.38;
   static const Color shadow = Color(0x0D000000);
 }
@@ -207,6 +212,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.onAccent,
     required this.accentSoft,
     required this.onAccentSoft,
+    required this.accentContent,
     required this.danger,
     required this.onDanger,
     required this.dangerContent,
@@ -237,6 +243,11 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// depended entirely on whatever sat behind it — the direct cause of several
   /// unreadable-text bugs in dark mode.
   final Color accent, onAccent, accentSoft, onAccentSoft;
+
+  /// The accent used for text and icons directly on a surface — the green
+  /// counterpart of [dangerContent]. Equal to [accent] in dark mode, where the
+  /// lime already reads; darkened in light mode, where it does not.
+  final Color accentContent;
 
   /// [danger] is the fill (white text on it); [dangerContent] is the red used
   /// for text and icons directly on a surface.
@@ -333,6 +344,10 @@ class AppPalette extends ThemeExtension<AppPalette> {
       accentSoft:
           Color.alphaBlend(accent.withValues(alpha: softMix), bgCard),
       onAccentSoft: lbl,
+      accentContent: dark
+          ? accent
+          : _shift(accent, 1.0, 0,
+              absoluteLightness: LightTuning.accentContentLightness),
       danger: AppBrand.danger,
       onDanger: Colors.white,
       dangerContent: dangerContent,
@@ -389,6 +404,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? onAccent,
     Color? accentSoft,
     Color? onAccentSoft,
+    Color? accentContent,
     Color? danger,
     Color? onDanger,
     Color? dangerContent,
@@ -418,6 +434,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
         onAccent: onAccent ?? this.onAccent,
         accentSoft: accentSoft ?? this.accentSoft,
         onAccentSoft: onAccentSoft ?? this.onAccentSoft,
+        accentContent: accentContent ?? this.accentContent,
         danger: danger ?? this.danger,
         onDanger: onDanger ?? this.onDanger,
         dangerContent: dangerContent ?? this.dangerContent,
@@ -452,6 +469,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       onAccent: c(onAccent, other.onAccent),
       accentSoft: c(accentSoft, other.accentSoft),
       onAccentSoft: c(onAccentSoft, other.onAccentSoft),
+      accentContent: c(accentContent, other.accentContent),
       danger: c(danger, other.danger),
       onDanger: c(onDanger, other.onDanger),
       dangerContent: c(dangerContent, other.dangerContent),

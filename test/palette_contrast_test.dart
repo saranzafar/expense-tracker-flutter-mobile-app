@@ -95,6 +95,13 @@ void main() {
       expect(contrast(light.onAccentSoft, light.accentSoft), greaterThan(4.5));
     });
 
+    test('accentContent is readable as text on cards in both themes', () {
+      // The raw lime on white is ~1.4:1; accentContent is what status text uses.
+      expect(contrast(light.accentContent, light.bgCard), greaterThan(4.5));
+      expect(contrast(dark.accentContent, dark.bgCard), greaterThan(4.5));
+      expect(dark.accentContent, equals(dark.accent));
+    });
+
     test('onDanger is readable on danger in both themes', () {
       expect(contrast(dark.onDanger, dark.danger), greaterThan(4.5));
       expect(contrast(light.onDanger, light.danger), greaterThan(4.5));
