@@ -1,0 +1,5 @@
+{
+  "SUPABASE_URL": "https://YOUR-PROJECT-REF.supabase.co",
+  "SUPABASE_ANON_KEY": "YOUR-ANON-OR-PUBLISHABLE-KEY",
+  "GOOGLE_SERVER_CLIENT_ID": "YOUR-WEB-CLIENT-ID.apps.googleusercontent.com"
+}
