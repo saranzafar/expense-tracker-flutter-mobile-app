@@ -25,6 +25,7 @@ import '../../shared/app_sheet.dart';
 import '../../shared/loading.dart';
 import '../../shared/empty_state.dart';
 import '../../../core/icons.dart';
+import '../../../core/widgets/tap_target.dart';
 import '../../shared/totals_strip.dart';
 
 class LoansPage extends ConsumerStatefulWidget {
@@ -195,7 +196,7 @@ class _LoansPageState extends ConsumerState<LoansPage>
             icon: Stack(
               clipBehavior: Clip.none,
               children: [
-                const Icon(Icons.tune_rounded),
+                const Icon(AppIcons.filter),
                 if (_hasActiveFilters)
                   Positioned(
                     right: -1,
@@ -214,7 +215,8 @@ class _LoansPageState extends ConsumerState<LoansPage>
             onPressed: _openFilterSheet,
           ),
           IconButton(
-            icon: const Icon(Icons.add_rounded),
+            tooltip: 'Add loan',
+            icon: const Icon(AppIcons.add),
             onPressed: () => openAddRecordSheet(context),
           ),
         ],
@@ -276,7 +278,7 @@ class _LoansList extends ConsumerWidget {
         loading: () => const DelayedVisible(
                 key: ValueKey('loans-loading'),
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  padding: EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.md, AppSpacing.xl, 0),
                   child: SkeletonRows(rows: 4),
                 )),
         error: (e, _) => Center(
@@ -320,19 +322,19 @@ class _LoansList extends ConsumerWidget {
             key: const ValueKey('loans-list'),
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.only(
-                top: MediaQuery.paddingOf(context).top, bottom: 120),
+                top: MediaQuery.paddingOf(context).top, bottom: AppSpacing.navClearance),
             itemCount: items.length + 1,
             itemBuilder: (_, i) {
               if (i == 0) {
                 return SummaryBoard(
                   left: BoardStat(
-                    icon: Icons.arrow_upward_rounded,
+                    icon: AppIcons.expense,
                     color: context.palette.accent,
                     label: 'Lent out',
                     value: formatMoney(lent, currency),
                   ),
                   middle: BoardStat(
-                    icon: Icons.arrow_downward_rounded,
+                    icon: AppIcons.income,
                     color: context.palette.dangerContent,
                     label: 'Borrowed',
                     value: formatMoney(borrowed, currency),
@@ -342,12 +344,12 @@ class _LoansList extends ConsumerWidget {
                       '${net >= 0 ? '+' : '−'} ${formatMoney(net.abs(), currency)}',
                   rightColor:
                       net >= 0 ? context.palette.accent : context.palette.dangerContent,
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.xs),
                 );
               }
               final loan = items[i - 1];
               return Padding(
-                padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.tight, AppSpacing.xl, AppSpacing.tight),
                 child: FadeIn(
                   key: ValueKey(loan.id),
                   child: _LoanCard(loan: loan),
@@ -381,7 +383,7 @@ class _LoanCard extends ConsumerWidget {
     final remaining = loan.amountMinor - repaid;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadii.card),
       // Opens the loan rather than the edit form: a loan is now a thing with a
       // repayment history, and editing it is one action inside that, the same
       // way a project works. Edit is on the detail page's app bar.
@@ -390,10 +392,10 @@ class _LoanCard extends ConsumerWidget {
         AppRoute.push(context, LoanDetailPage(initialLoan: loan));
       },
       child: Container(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(AppSpacing.roomy),
         decoration: BoxDecoration(
           border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadii.card),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -406,17 +408,17 @@ class _LoanCard extends ConsumerWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: context.palette.accentSoft,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadii.chip),
                   ),
                   child: Icon(
                     isBorrowed
-                        ? Icons.arrow_circle_down_rounded
-                        : Icons.handshake_rounded,
-                    size: 20,
+                        ? AppIcons.loanTaken
+                        : AppIcons.loanGiven,
+                    size: AppIconSize.md,
                     color: context.ink,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -427,14 +429,13 @@ class _LoanCard extends ConsumerWidget {
                         style:
                             AppTextStyles.title.copyWith(color: context.ink),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpacing.xxs),
                       Text(
                         isBorrowed ? 'Borrowed from' : 'Lent to',
-                        style: AppTextStyles.caption
-                            .copyWith(color: context.inkMuted, fontSize: 11),
+                        style: AppTextStyles.micro.copyWith(color: context.inkMuted),
                       ),
                       if (loan.description?.isNotEmpty == true) ...[
-                        const SizedBox(height: 1),
+                        const SizedBox(height: AppSpacing.xxs),
                         Text(loan.description!,
                             style: AppTextStyles.caption
                                 .copyWith(color: context.inkMuted),
@@ -457,7 +458,7 @@ class _LoanCard extends ConsumerWidget {
                     // an untouched loan the principal already says everything,
                     // and a "0 repaid" line would be noise on every card.
                     if (repaid > 0 && !loan.returned) ...[
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpacing.xxs),
                       Text(
                         '${formatMoney(remaining, currency)} left',
                         style: AppTextStyles.caption
@@ -468,7 +469,7 @@ class _LoanCard extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             XSwitcher(
               child: Row(
                 key: ValueKey(loan.returned),
@@ -479,7 +480,7 @@ class _LoanCard extends ConsumerWidget {
                       bg: context.palette.accentSoft,
                       fg: context.ink,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Text(
                         loan.returnedAt != null
                             ? 'on ${formatShortDate(loan.returnedAt!)}'
@@ -506,9 +507,9 @@ class _LoanCard extends ConsumerWidget {
                         backgroundColor: context.palette.accent,
                         foregroundColor: context.palette.onAccent,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 8),
+                            horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(100)),
+                            borderRadius: BorderRadius.circular(AppRadii.pill)),
                       ),
                       child: Text(
                         isBorrowed ? 'Mark repaid' : 'Mark returned',
@@ -558,10 +559,10 @@ class _Badge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.snug, vertical: AppSpacing.xs),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(100),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
         border: border
             ? Border.all(color: borderColor ?? context.hairline)
             : null,
@@ -681,18 +682,18 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxxl),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
                 child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 12),
+                  margin: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
                     color: context.hairline,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(AppRadii.handle),
                   ),
                 ),
               ),
@@ -705,29 +706,30 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
                   AnimatedOpacity(
                     opacity: _hasActiveFilters ? 1.0 : 0.0,
                     duration: AppMotion.fast,
-                    child: GestureDetector(
+                    child: TapTarget(
                       onTap: _hasActiveFilters ? _reset : null,
+                      label: 'Reset filters',
                       child: Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(AppSpacing.sm),
                         decoration: BoxDecoration(
                           color: context.hairline,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.refresh_rounded,
-                            size: 18, color: context.ink),
+                        child: Icon(AppIcons.refresh,
+                            size: AppIconSize.dense, color: context.ink),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xxl),
 
               // ── Type ──────────────────────────────────────────────────────
               _sectionLabel('Type'),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.snug),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 children: [
                   PillChip(
                     label: 'All',
@@ -757,7 +759,7 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
               ),
 
               // ── Category ──────────────────────────────────────────────────
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
               CategoryFilterSection(
                 selected: _categoryIds,
                 hint: 'e.g. Family, Work',
@@ -768,12 +770,12 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
               ),
 
               // ── Date range ────────────────────────────────────────────────
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
               _sectionLabel('Date Range'),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.snug),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 children: [
                   PillChip(
                     label: 'All',
@@ -839,7 +841,7 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
                 alignment: Alignment.topCenter,
                 child: _isCustom
                     ? Padding(
-                        padding: const EdgeInsets.only(top: 12),
+                        padding: const EdgeInsets.only(top: AppSpacing.md),
                         child: Row(
                           children: [
                             Expanded(
@@ -849,7 +851,7 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
                                 onTap: () => _pickDate(isStart: true),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: AppSpacing.md),
                             Expanded(
                               child: _DateTile(
                                 label: 'To',
@@ -862,7 +864,7 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
                       )
                     : const SizedBox(width: double.infinity),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
             ],
           ),
         ),
@@ -890,23 +892,22 @@ class _DateTile extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.cozy, vertical: AppSpacing.md),
         decoration: BoxDecoration(
           border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadii.chip),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label,
-                style: AppTextStyles.caption
-                    .copyWith(color: context.inkMuted, fontSize: 11)),
-            const SizedBox(height: 4),
+                style: AppTextStyles.micro.copyWith(color: context.inkMuted)),
+            const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
-                Icon(Icons.calendar_today_rounded,
-                    size: 14, color: context.inkSubtle),
-                const SizedBox(width: 6),
+                Icon(AppIcons.calendar,
+                    size: AppIconSize.xs, color: context.inkSubtle),
+                const SizedBox(width: AppSpacing.tight),
                 Text(
                   date != null ? formatShortDate(date!) : 'Select',
                   style: AppTextStyles.body.copyWith(
