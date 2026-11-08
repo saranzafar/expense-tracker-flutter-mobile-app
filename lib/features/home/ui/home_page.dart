@@ -13,7 +13,6 @@ import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
 import '../../../shell/home_shell.dart';
 import '../../backup/ui/widgets/profile_chip.dart';
-import '../../mascot/mascot_companion.dart';
 import '../../search/ui/global_search_page.dart';
 import '../../search/ui/search_expand.dart';
 import '../../search/ui/search_icon_button.dart';
@@ -111,11 +110,6 @@ class HomePage extends ConsumerWidget {
             const SizedBox(height: 16),
             FadeIn(
               delay: AppMotion.staggerDelay(2),
-              child: const MascotCompanion(),
-            ),
-            const SizedBox(height: 16),
-            FadeIn(
-              delay: AppMotion.staggerDelay(3),
               child: XSwitcher(
               child: stats.maybeWhen(
                 data: (s) =>
@@ -131,7 +125,7 @@ class HomePage extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             FadeIn(
-              delay: AppMotion.staggerDelay(4),
+              delay: AppMotion.staggerDelay(3),
               child: const _ChartCard(),
             ),
             const SizedBox(height: 24),
@@ -439,8 +433,7 @@ class _MiniStat extends StatelessWidget {
 
 class _BalanceDecorPainter extends CustomPainter {
   /// The accent is injected rather than read from context — a painter has no
-  /// BuildContext, and this keeps it theme-agnostic (same approach as
-  /// PixelCat).
+  /// BuildContext, and this keeps it theme-agnostic.
   const _BalanceDecorPainter({required this.accent});
 
   final Color accent;

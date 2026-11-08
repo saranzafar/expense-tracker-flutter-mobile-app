@@ -61,7 +61,6 @@ lib/
     onboarding_repo.dart
   features/<feature>/ui/…   # one folder per feature; `data/` subfolder only where it exists (backup)
   features/shared/          # widgets reused across features (DateRangeBar, SummaryBoard, SectionHeader)
-  features/mascot/          # Xpy — the code-drawn pixel cat (no image assets)
 ```
 
 Import direction: `features → data → core`. `core/` must not import from
@@ -217,9 +216,10 @@ call sites keep working. New code should prefer `context.palette`.
   physically uncomfortable for sustained use.
 - The accent **derives** from `AppBrand.green`: desaturated and dimmed in dark.
   Change the brand colour and everything re-derives.
-- `accentSoft` and `mascotBody` are **opaque**, blended once. Translucent fills
-  inherit whatever is behind them — that caused unreadable 2.11:1 text, and a
-  visible grid over the pixel-cat where its cell edges double-blended.
+- `accentSoft` is **opaque**, blended once. Translucent fills inherit whatever
+  is behind them — that caused unreadable 2.11:1 text. Any large fill painted
+  from many adjacent shapes needs the same treatment, or the seams
+  double-blend into a visible grid.
 - Depth in dark comes from the surface ramp, not shadows, which barely read.
 - `test/palette_contrast_test.dart` asserts every foreground/background pair
   the palette claims, and mechanically guards "light mode must not move".

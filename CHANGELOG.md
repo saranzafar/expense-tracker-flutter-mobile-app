@@ -5,6 +5,10 @@ where the signed APKs are attached.
 
 ## Unreleased
 
+### Removed
+- **Xpy**, the pixel cat on Home. It animated on every frame for as long as
+  Home was open, and the space goes to a groups summary in a later release
+
 ### Fixed
 - Pulling to refresh Records while a search is active now finishes when the
   searched list has reloaded, instead of waiting on the unfiltered list

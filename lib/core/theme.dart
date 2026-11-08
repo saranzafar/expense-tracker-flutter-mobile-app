@@ -114,16 +114,6 @@ class DarkTuning {
   /// a dark surface, which is what "soft" was supposed to mean.
   static const double accentSoftMix = 0.07;
 
-  /// The mascot is a large SOLID shape. At full label brightness it becomes the
-  /// single brightest area on the screen, which reads as a glowing blob rather
-  /// than a character. Text can be bright because it is thin; fills cannot.
-  ///
-  /// Raised from 0.62 alongside the darker canvas: 0.62 was tuned against
-  /// `#1C1C1E`, and against `#13161B` the same value lands as a flat mid-grey
-  /// that reads washed-out rather than dimmed. This keeps the *rendered* body
-  /// roughly where it was.
-  static const double mascotAlpha = 0.72;
-
   /// Danger as *content* (red text/icons) needs lifting to stay legible on a
   /// dark ground; danger as a *fill* stays at brand strength.
   static const double dangerContentLightDelta = 0.22;
@@ -155,9 +145,6 @@ class LightTuning {
   static const double accentLightDelta = 0.0;
   static const double accentSoftMix = 0.12;
   static const double dangerContentLightDelta = 0.0;
-
-  /// Light mode: the cat is a black silhouette, which reads correctly as-is.
-  static const double mascotAlpha = 1.0;
 
   static const double scrimAlpha = 0.38;
   static const Color shadow = Color(0x0D000000);
@@ -201,7 +188,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.scrim,
     required this.heroSurface,
     required this.onHero,
-    required this.mascotBody,
     required this.shadow,
   });
 
@@ -233,10 +219,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   /// The inverted hero card on Home (and the About repo card).
   final Color heroSurface, onHero;
-
-  /// Fill for the pixel-cat mascot — dimmer than [label] because it is a large
-  /// solid area rather than thin glyphs.
-  final Color mascotBody;
 
   final Color shadow;
 
@@ -339,14 +321,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
       // One step above cards in dark so the hero reads as the top-level
       // element rather than just another card; inverted black in light.
       heroSurface: dark ? bgRaised : const Color(0xFF000000),
-      // OPAQUE, deliberately. The mascot painter fills one rect per pixel; a
-      // translucent colour double-blends where cell edges meet and paints a
-      // visible grid over the character. Flatten once, here.
-      mascotBody: Color.alphaBlend(
-        lbl.withValues(
-            alpha: dark ? DarkTuning.mascotAlpha : LightTuning.mascotAlpha),
-        bgCard,
-      ),
       onHero: dark ? lbl : Colors.white,
       shadow: dark ? DarkTuning.shadow : LightTuning.shadow,
     );
@@ -396,7 +370,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? scrim,
     Color? heroSurface,
     Color? onHero,
-    Color? mascotBody,
     Color? shadow,
   }) =>
       AppPalette(
@@ -426,7 +399,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
         scrim: scrim ?? this.scrim,
         heroSurface: heroSurface ?? this.heroSurface,
         onHero: onHero ?? this.onHero,
-        mascotBody: mascotBody ?? this.mascotBody,
         shadow: shadow ?? this.shadow,
       );
 
@@ -461,7 +433,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
       scrim: c(scrim, other.scrim),
       heroSurface: c(heroSurface, other.heroSurface),
       onHero: c(onHero, other.onHero),
-      mascotBody: c(mascotBody, other.mascotBody),
       shadow: c(shadow, other.shadow),
     );
   }
