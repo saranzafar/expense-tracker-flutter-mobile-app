@@ -4,4 +4,8 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Debug only: the local Supabase stack (supabase start) is plain HTTP at
+         10.0.2.2:54321, which Android 9+ blocks by default. Release builds
+         never see this file. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>
