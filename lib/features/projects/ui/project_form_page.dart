@@ -10,6 +10,7 @@ import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import '../../shared/app_dialogs.dart';
 
 const _uuid = Uuid();
 
@@ -76,32 +77,11 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
 
   Future<void> _addCategory() async {
     final cats = ref.read(categoriesProvider).valueOrNull ?? [];
-    String inputText = '';
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New category'),
-        content: TextField(
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'e.g. Construction, IT'),
-          onChanged: (v) => inputText = v,
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: ctx.palette.accent,
-              foregroundColor: ctx.palette.onAccent,
-            ),
-            onPressed: () => Navigator.pop(ctx, inputText.trim()),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+    final name = await promptForText(
+      context,
+      title: 'New category',
+      hint: 'e.g. Construction, IT',
+      confirmLabel: 'Add',
     );
     if (name == null || name.isEmpty || !mounted) return;
     final existing =
