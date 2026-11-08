@@ -28,7 +28,7 @@ class TapTarget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      button: true,
+      button: onTap != null,
       label: label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,

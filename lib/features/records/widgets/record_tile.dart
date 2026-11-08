@@ -90,14 +90,14 @@ class RecordTile extends ConsumerWidget {
         );
       },
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.snug, horizontal: AppSpacing.tight),
         child: Row(
           children: [
             MaybeHero(
               tag: heroTag,
               child: IconBadge(icon, tinted: isIncome || isLoan),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: AppSpacing.cozy),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,7 +113,7 @@ class RecordTile extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     );
                   }),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: AppSpacing.xs),
                   Builder(builder: (context) {
                     final subStyle = AppTextStyles.caption
                         .copyWith(color: context.inkMuted);
@@ -128,7 +128,7 @@ class RecordTile extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: AppSpacing.snug),
             Text(amount,
                 style: AppTextStyles.body.copyWith(
                     color: isIncome ? context.palette.accent : context.ink,

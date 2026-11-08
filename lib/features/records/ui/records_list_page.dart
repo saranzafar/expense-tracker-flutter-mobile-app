@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/icons.dart';
+import '../../../core/widgets/tap_target.dart';
 import '../../../core/hero.dart';
 import '../../../core/currency.dart';
 import '../../../core/date_range.dart';
@@ -256,7 +257,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
             icon: Stack(
               clipBehavior: Clip.none,
               children: [
-                const Icon(Icons.tune_rounded),
+                const Icon(AppIcons.filter),
                 if (_hasActiveFilters)
                   Positioned(
                     right: -2,
@@ -274,7 +275,8 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.add_rounded),
+            tooltip: 'Add record',
+            icon: const Icon(AppIcons.add),
             onPressed: () => openAddRecordSheet(context),
           ),
         ],
@@ -302,7 +304,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
             loading: () => const DelayedVisible(
                 key: ValueKey('rec-loading'),
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(14, 12, 14, 0),
+                  padding: EdgeInsets.fromLTRB(AppSpacing.cozy, AppSpacing.md, AppSpacing.cozy, 0),
                   child: SkeletonRows(),
                 )),
             error: (e, _) =>
@@ -346,7 +348,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                 // the glass bar, but at rest the first one clears it.
                 padding: EdgeInsets.only(
                     top: MediaQuery.paddingOf(context).top + kToolbarHeight,
-                    bottom: 120),
+                    bottom: AppSpacing.navClearance),
                 itemCount: groups.length + 2,
                 itemBuilder: (_, i) {
                   // ── Totals strip (index 0) ────────────────────────────────
@@ -362,12 +364,12 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                   // ── Footer (last index) ───────────────────────────────────
                   if (i == groups.length + 1) {
                     return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                       child: Center(
                         child: mayHaveMore
                             ? SizedBox(
-                                width: 20,
-                                height: 20,
+                                width: AppSpacing.xl,
+                                height: AppSpacing.xl,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
                                   color: context.palette.accent,
@@ -397,7 +399,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+                        padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.tight),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -428,8 +430,8 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                                   context.palette.dangerContent.withValues(alpha: 0.1),
                               alignment: Alignment.centerRight,
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 24),
-                              child: Icon(Icons.delete_outline_rounded,
+                                  horizontal: AppSpacing.xxl),
+                              child: Icon(AppIcons.delete,
                                   color: context.palette.dangerContent),
                             ),
                             confirmDismiss: (_) => confirmDestructive(
@@ -442,7 +444,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                                 ref.read(databaseProvider).deleteRecord(r.id),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 14),
+                                  horizontal: AppSpacing.cozy),
                               child:
                                   RecordTile(record: r, currency: currency),
                             ),
@@ -589,19 +591,19 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxxl),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Drag handle
               Center(
                 child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 12),
+                  margin: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
                     color: context.hairline,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(AppRadii.handle),
                   ),
                 ),
               ),
@@ -616,29 +618,30 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                   AnimatedOpacity(
                     opacity: _hasActiveFilters ? 1.0 : 0.0,
                     duration: AppMotion.fast,
-                    child: GestureDetector(
+                    child: TapTarget(
                       onTap: _hasActiveFilters ? _reset : null,
+                      label: 'Reset filters',
                       child: Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(AppSpacing.sm),
                         decoration: BoxDecoration(
                           color: context.hairline,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.refresh_rounded,
-                            size: 18, color: context.ink),
+                        child: Icon(AppIcons.refresh,
+                            size: AppIconSize.dense, color: context.ink),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xxl),
 
               // ── Type ──────────────────────────────────────────────────────
               _sectionLabel('Type'),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.snug),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 children: [
                   PillChip(
                     label: 'All',
@@ -668,7 +671,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
               ),
 
               // ── Category ──────────────────────────────────────────────────
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
               CategoryFilterSection(
                 selected: _categoryIds,
                 hint: 'e.g. Food, Transport',
@@ -679,12 +682,12 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
               ),
 
               // ── Date range ────────────────────────────────────────────────
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
               _sectionLabel('Date Range'),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.snug),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 children: [
                   PillChip(
                     label: '1W',
@@ -740,7 +743,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                 alignment: Alignment.topCenter,
                 child: _isCustom
                     ? Padding(
-                        padding: const EdgeInsets.only(top: 12),
+                        padding: const EdgeInsets.only(top: AppSpacing.md),
                         child: Row(
                           children: [
                             Expanded(
@@ -750,7 +753,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                                 onTap: () => _pickDate(isStart: true),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: AppSpacing.md),
                             Expanded(
                               child: _DateTile(
                                 label: 'To',
@@ -764,7 +767,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                     : const SizedBox(width: double.infinity),
               ),
 
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
             ],
           ),
         ),
@@ -793,23 +796,22 @@ class _DateTile extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            const EdgeInsets.symmetric(horizontal: AppSpacing.cozy, vertical: AppSpacing.md),
         decoration: BoxDecoration(
           border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadii.chip),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label,
-                style: AppTextStyles.caption
-                    .copyWith(color: context.inkMuted, fontSize: 11)),
-            const SizedBox(height: 4),
+                style: AppTextStyles.micro.copyWith(color: context.inkMuted)),
+            const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
-                Icon(Icons.calendar_today_rounded,
-                    size: 14, color: context.inkSubtle),
-                const SizedBox(width: 6),
+                Icon(AppIcons.calendar,
+                    size: AppIconSize.xs, color: context.inkSubtle),
+                const SizedBox(width: AppSpacing.tight),
                 Text(
                   date != null ? formatShortDate(date!) : 'Select',
                   style: AppTextStyles.body.copyWith(
@@ -833,13 +835,13 @@ Widget _recordsBoard(
   final net = totals.netMinor;
   return SummaryBoard(
     left: BoardStat(
-      icon: Icons.arrow_downward_rounded,
+      icon: AppIcons.income,
       color: context.palette.accent,
       label: 'Income',
       value: formatMoney(totals.incomeMinor, currency),
     ),
     middle: BoardStat(
-      icon: Icons.arrow_upward_rounded,
+      icon: AppIcons.expense,
       color: context.palette.dangerContent,
       label: 'Expense',
       value: formatMoney(totals.expenseMinor, currency),
