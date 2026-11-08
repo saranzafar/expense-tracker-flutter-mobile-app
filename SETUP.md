@@ -1,6 +1,6 @@
 # Setup — Xpense Tracker
 
-The app runs **fully offline** out of the box. The only setup below is for the *optional* Google Drive backup feature. Skip it if you don't need backups.
+The app runs **fully offline** out of the box. The setup below is for two *optional* features: Google Drive backup (§ 2) and the account behind Groups (§ 5). Skip what you don't need. Release builds are covered in § 3 and § 6.
 
 ## 1. Get the project running
 
@@ -149,9 +149,14 @@ Wait ~5 minutes after saving for propagation.
 
 ```bash
 flutter clean && flutter pub get
-flutter build apk --release --split-per-abi \
-  --obfuscate --split-debug-info=build/symbols/1.0.5   # match pubspec `version:`
+tool/build_release.sh            # reads env/prod.json; see § 5e and § 6
 ```
+
+The script refuses to build when `env/prod.json` (or the path you pass) is missing or has an empty
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` or `GOOGLE_SERVER_CLIENT_ID`, then runs
+`flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols/<version>
+--dart-define-from-file=<file>`, with `<version>` read from `pubspec.yaml`. Use it instead of typing
+the command: a release built without the defines compiles fine and silently hides Groups.
 
 Outputs three APKs in `build/app/outputs/flutter-apk/`. Ship `app-arm64-v8a-release.apk` to ~95 % of users.
 
@@ -245,10 +250,24 @@ still runs: Supabase is never initialised and the account row and Groups are
 hidden. Drive backup (§ 2) is independent of this section: signing in here does
 not enable backup, and connecting backup does not sign you in here.
 
-### a) Create the Supabase project
+### a) Create the hosted Supabase project and apply the schema
 
-1. Create a project at supabase.com in a region near your users.
-2. Project Settings → API: copy the **Project URL** and the **anon / publishable key**.
+1. Create a project at supabase.com in a region near your users (note the region for the privacy
+   policy).
+2. Project Settings → API: copy the **Project URL** and the **anon / publishable key**. Never put
+   the `service_role` key in the app or the repo.
+3. Apply the migrations from this repo. This targets the hosted project, so run it on purpose:
+
+   ```bash
+   supabase login
+   supabase link --project-ref <ref>
+   supabase db push          # applies supabase/migrations/* in order
+   ```
+
+   Run `supabase test db` against the local stack first. Never run `supabase db reset` against
+   anything but the local stack.
+4. Deploy the account-deletion function (§ 5f):
+   `supabase functions deploy delete-account`.
 
 ### b) Google OAuth clients (same Google Cloud project as § 2)
 
@@ -272,12 +291,11 @@ Android ones (comma separated). Leave **Skip nonce check** off. It is only for i
 
 ### c) Email code (OTP)
 
-Supabase → Authentication → Emails → **Confirm signup** and **Magic Link**
-templates: make the body contain `{{ .Token }}` (the 6-digit code), for example
-
-```html
-<p>Your Xpense Tracker code is <b>{{ .Token }}</b>. It expires in 1 hour.</p>
-```
+The local stack picks the template up from `supabase/config.toml`, but a **hosted project does not
+read it**. Set it by hand: Supabase → Authentication → Emails → **Magic Link** (and **Confirm
+signup**), and paste the contents of `supabase/templates/otp_code.html` as the body. The body must
+contain `{{ .Token }}` (the 6-digit code); the shipped template does. Set a subject too, for
+example "Your Xpense Tracker code".
 
 The app calls `signInWithOtp` then `verifyOTP`, so the email must show the code
 and not only a link. Codes can be requested once per 60 seconds.
@@ -306,13 +324,56 @@ flutter build apk --release --split-per-abi --obfuscate \
   --split-debug-info=build/symbols/<version> --dart-define-from-file=env/prod.json
 ```
 
-### e) Checklist
+### e) Production values
+
+Release builds read `env/prod.json`, shaped like `env/example.json` and pointing at the **hosted**
+project, not the local stack. `tool/build_release.sh` checks it before building (§ 3d).
+
+### f) Account deletion (Edge Function)
+
+Play requires in-app account deletion. The app's **Delete account** button calls the
+`delete-account` Edge Function (`supabase/functions/delete-account/index.ts`). It verifies the
+caller's JWT, runs `delete_my_account()` as that user (anonymises their group memberships to
+"Former member", removes the profile), then deletes the `auth.users` row with the service role.
+That last step cannot be done from SQL or from the app.
+
+```bash
+supabase functions deploy delete-account     # the service role key is injected by the platform
+```
+
+`config.toml` keeps `[edge_runtime]` disabled so `supabase start` stays fast. To try the function
+locally, set `enabled = true` there, run `supabase functions serve delete-account` and point a dev
+build at the local stack. Without the function deployed, Delete account fails with "Could not
+delete the account".
+
+After deletion the app signs out locally and leaves everything on the phone alone. Cached groups
+remain readable offline but no longer sync.
+
+### g) Checklist
 
 ```text
+[ ] Hosted project created; supabase db push applied; delete-account function deployed
+[ ] Magic Link template set to supabase/templates/otp_code.html on the hosted project
 [ ] Web OAuth client created; its id is serverClientId and is listed first in Supabase
 [ ] Android OAuth client exists for the debug SHA-1 and for the release SHA-1
-[ ] Email template contains {{ .Token }}
 [ ] Custom SMTP configured before public release
 [ ] Settings → Sync shows "Sign in"; Google and email code both create a session
 [ ] Backup still connects, backs up and restores with AND without a Supabase session
+```
+
+## 6. Release checklist
+
+```text
+[ ] pubspec.yaml version bumped (name+build); CHANGELOG.md section written
+[ ] env/prod.json filled in for the hosted project
+[ ] Custom SMTP configured and the sending domain verified (§ 5c)
+[ ] Google consent screen: app name, logo, support email set; published, not "Testing"
+[ ] flutter analyze clean, flutter test green, supabase test db green (local stack)
+[ ] tool/build_release.sh   (signed with the release keystore, § 3)
+[ ] Archive build/symbols/<version>, the APKs and the commit hash
+[ ] Installs over the previous release on a real device
+[ ] Play Console: privacy policy URL (docs/privacy-policy.md hosted), Data safety form
+    (docs/play-data-safety.md), account-deletion section
+[ ] Internal-testing track with a few friends for a week; watch Supabase logs for
+    RLS denials and RPC errors; then production
 ```

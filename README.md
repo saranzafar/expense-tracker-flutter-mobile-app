@@ -1,8 +1,8 @@
 <h1 align="center">Xpense Tracker</h1>
 
 <p align="center">
-  An offline-first personal finance app for Android — expenses, income, loans and
-  project budgets, with optional private Google&nbsp;Drive backup.
+  An offline-first personal finance app for Android — expenses, income, loans,
+  project budgets and shared groups, with optional private Google&nbsp;Drive backup.
 </p>
 
 <p align="center">
@@ -53,6 +53,14 @@ they raise your balance and appear in Recent Activity. Completion is an explicit
 than a calculation: a project can be delivered while money is owed, or fully paid while work
 continues.
 
+**Groups** — split costs with friends, a trip or a household. Create a group, invite people with a
+code, QR code or link (or add someone by name before they install the app), and add expenses split
+equally, by exact amounts, by percentage or by shares. The app keeps a running balance per member,
+suggests the fewest payments to settle up, and can simplify debts across the group. Only your own
+share of a group expense lands in your personal spending, so your ledger and balance stay honest.
+Groups are local-first: you can add expenses offline and they sync when you reconnect. They need an
+optional account, which is the only thing sign-in is used for.
+
 **Search** — one global field across records, loans, projects and categories, plus a scoped search
 on each list that stacks with the active filters and keeps the totals in agreement. Category names
 match too, so "groceries" finds everything filed under it even when the word appears in no
@@ -72,24 +80,38 @@ category names.
 
 ## Privacy
 
-Everything is local by default. Records live in a SQLite database on the device and settings in
-`SharedPreferences`; the app is fully usable with no account and no network. Google Sign-In exists
-only to enable Drive backup, and the backup goes to a folder scoped to this app that no other
-application can read.
+Everything personal is local by default. Records live in a SQLite database on the device and
+settings in `SharedPreferences`; the app is fully usable with no account and no network. There is
+no analytics or advertising.
+
+Two optional features move data off the device, and they are independent of each other. **Drive
+backup** uploads a single file to a folder scoped to this app in your own Google Drive, which no
+other application can read. **Groups** require signing in (Google or a 6-digit email code) and store
+the group's name, members, expenses and settlements on a Supabase server so other members can see
+them; your personal records are never uploaded. Signing in does not turn on backup, and connecting
+backup does not sign you in. You can delete your account in the app under Settings → Account. See
+the [privacy policy](docs/privacy-policy.md).
 
 ## Architecture
 
-Flutter · Riverpod 2 · Drift (SQLite) · fl_chart · `google_sign_in` · `googleapis` · Material 3
+Flutter · Riverpod 2 · Drift (SQLite) · fl_chart · Supabase (auth, Postgres, Edge Function) ·
+`google_sign_in` · `googleapis` · Material 3
+
+The app is offline-first. Drift is the source of truth for the UI. Group writes are applied locally
+and queued in an outbox that drains to Supabase RPCs; pulls and realtime nudges bring other members'
+changes back. Row-level security and RPCs on the server enforce who can see and change what, and
+are covered by pgTAP tests.
 
 ```text
 lib/
   main.dart      # loads persisted settings before the first frame
   app.dart       # MaterialApp + onboarding gate
-  shell/         # 5-tab PageView, floating nav bar, auto-backup triggers
+  shell/         # 5-tab PageView, floating nav bar, auto-backup and sync triggers
   core/          # theme, glass, motion, currency, date-range and formatting
-  data/          # drift database (schema v7), providers, settings repos
-  features/      # home · records · loans · projects · search · settings · backup
-                 # about · onboarding · shared widgets
+  data/          # drift database (schema v8), providers, settings repos
+  features/      # home · records · loans · projects · groups · account · search
+                 # settings · backup · about · onboarding · shared widgets
+supabase/        # migrations, RPCs, pgTAP tests, delete-account Edge Function
 ```
 
 ## Build from source
@@ -110,7 +132,9 @@ maintained platform.
 | | |
 |---|---|
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
-| [SETUP.md](SETUP.md) | Google Drive backup setup, release signing, keystore recovery |
+| [SETUP.md](SETUP.md) | Drive backup, Supabase and Google sign-in setup, release signing, keystore recovery |
+| [docs/privacy-policy.md](docs/privacy-policy.md) | What leaves the device, and how to delete it |
+| [docs/play-data-safety.md](docs/play-data-safety.md) | Answers for the Play Data safety form |
 | [CLAUDE.md](CLAUDE.md) | Architecture, invariants and conventions for contributors |
 
 ## License
