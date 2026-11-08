@@ -59,7 +59,7 @@ class EmptyState extends StatelessWidget {
             height: compact ? 72 : 88,
             decoration: BoxDecoration(color: p.bgCard, shape: BoxShape.circle),
             child: Icon(icon,
-                size: compact ? 32 : AppIconSize.empty,
+                size: compact ? AppIconSize.xl : AppIconSize.empty,
                 color: p.labelSecondary),
           );
 
@@ -74,7 +74,7 @@ class EmptyState extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.title.copyWith(color: p.label)),
         if (message != null) ...[
-          const SizedBox(height: AppSpacing.xs + 2),
+          const SizedBox(height: AppSpacing.tight),
           Text(message!,
               textAlign: TextAlign.center,
               style: AppTextStyles.caption.copyWith(color: p.labelSecondary)),
@@ -85,7 +85,7 @@ class EmptyState extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: p.accent,
               foregroundColor: p.onAccent,
-              minimumSize: const Size(0, 46),
+              minimumSize: const Size(0, AppSpacing.tapTarget),
               padding:
                   const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
             ),

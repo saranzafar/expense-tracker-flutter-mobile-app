@@ -52,11 +52,9 @@ class TimelineStep extends StatelessWidget {
             child: Center(
               child: Text(
                 '$number',
-                style: TextStyle(
+                style: AppTextStyles.micro.copyWith(
                   color: p.onAccent,
-                  fontSize: 9,
                   fontWeight: FontWeight.w800,
-                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),

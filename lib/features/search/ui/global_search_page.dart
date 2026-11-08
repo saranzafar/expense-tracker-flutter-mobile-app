@@ -17,6 +17,7 @@ import '../../projects/ui/project_detail_page.dart';
 import '../../records/widgets/record_tile.dart';
 import '../../shared/empty_state.dart';
 import '../../../core/icons.dart';
+import '../../../core/widgets/tap_target.dart';
 import '../../shared/section_header.dart';
 import '../data/search_providers.dart';
 import 'widgets/search_result_row.dart';
@@ -95,7 +96,7 @@ class _GlobalSearchPageState extends ConsumerState<GlobalSearchPage> {
   /// shrink animation fight each other.
   Future<void> _close() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    await Future<void>.delayed(const Duration(milliseconds: 80));
+    await Future<void>.delayed(AppMotion.instant);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -189,12 +190,12 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, AppSpacing.sm, 8, AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, AppSpacing.sm, AppSpacing.sm),
       child: Row(
         children: [
           IconButton(
             tooltip: 'Close search',
-            icon: const Icon(Icons.arrow_back_rounded),
+            icon: const Icon(AppIcons.back),
             onPressed: onBack,
           ),
           Expanded(
@@ -222,10 +223,10 @@ class _SearchField extends StatelessWidget {
                 ? IconButton(
                     key: const ValueKey('clear'),
                     tooltip: 'Clear search',
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(AppIcons.close),
                     onPressed: onClear,
                   )
-                : const SizedBox(width: 48, key: ValueKey('no-clear')),
+                : const SizedBox(width: AppSpacing.tapTarget, key: ValueKey('no-clear')),
           ),
         ],
       ),
@@ -246,7 +247,7 @@ class _InitialState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.search_rounded, size: 40, color: context.inkSubtle),
+            Icon(AppIcons.search, size: AppIconSize.empty, color: context.inkSubtle),
             const SizedBox(height: AppSpacing.lg),
             Text(
               'Search records, loans,\nprojects and categories',
@@ -348,7 +349,7 @@ class _Results extends ConsumerWidget {
           children: [
             for (final p in projects.take(show))
               SearchResultRow(
-                icon: Icons.folder_rounded,
+                icon: AppIcons.projects,
                 title: p.name,
                 subtitle: p.description,
                 trailing: formatMoney(p.totalAmountMinor, currency),
@@ -374,7 +375,7 @@ class _Results extends ConsumerWidget {
           children: [
             for (final c in categories.take(show))
               SearchResultRow(
-                icon: Icons.sell_rounded,
+                icon: AppIcons.category,
                 title: c.name,
                 subtitle: 'Category',
                 highlight: query,
@@ -393,7 +394,7 @@ class _Results extends ConsumerWidget {
       // added here or the last results sit underneath it.
       padding: EdgeInsets.only(
         top: AppSpacing.sm,
-        bottom: 120 + MediaQuery.viewInsetsOf(context).bottom,
+        bottom: AppSpacing.navClearance + MediaQuery.viewInsetsOf(context).bottom,
       ),
       itemCount: sections.length,
       itemBuilder: (_, i) => FadeIn(
@@ -433,8 +434,9 @@ class _Section extends StatelessWidget {
           child: SectionHeader(
             label,
             trailing: (hasMore && onSeeAll != null)
-                ? GestureDetector(
+                ? TapTarget(
                     onTap: onSeeAll,
+                    alignment: Alignment.centerRight,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -442,8 +444,8 @@ class _Section extends StatelessWidget {
                             style: AppTextStyles.caption.copyWith(
                                 color: context.ink,
                                 fontWeight: FontWeight.w700)),
-                        Icon(Icons.chevron_right_rounded,
-                            size: 16, color: context.inkSubtle),
+                        Icon(AppIcons.chevron,
+                            size: AppIconSize.sm, color: context.inkSubtle),
                       ],
                     ),
                   )

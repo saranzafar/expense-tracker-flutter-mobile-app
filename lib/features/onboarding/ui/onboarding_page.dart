@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/motion.dart';
+import '../../../core/routes.dart';
 import '../../../core/theme.dart';
 import '../../../data/onboarding_repo.dart';
 import '../../../shell/home_shell.dart';
@@ -50,9 +51,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     await ref.read(onboardingRepoProvider).markSeen();
     ref.invalidate(onboardingSeenProvider);
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(MaterialPageRoute(
-      builder: (_) => const HomeShell(),
-    ));
+    AppRoute.replace<void>(context, const HomeShell());
   }
 
   @override
@@ -62,7 +61,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, 0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -87,7 +86,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, AppSpacing.xxl),
               child: Column(
                 children: [
                   Row(
@@ -97,19 +96,19 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                         AnimatedContainer(
                           duration: AppMotion.med,
                           curve: AppMotion.enter,
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                           height: 6,
                           width: i == _page ? 22 : 6,
                           decoration: BoxDecoration(
                             color: i == _page
                                 ? context.palette.accent
                                 : context.hairline,
-                            borderRadius: BorderRadius.circular(100),
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
                           ),
                         ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: AppSpacing.xl),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
@@ -137,7 +136,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                     ),
                   ),
                   if (_isLast) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: AppSpacing.snug),
                     Text(
                       'Optional: back up to Google Drive anytime in Settings.',
                       textAlign: TextAlign.center,
@@ -169,7 +168,7 @@ class _SlideView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.jumbo, AppSpacing.xxl, AppSpacing.jumbo, AppSpacing.xxl),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -186,16 +185,15 @@ class _SlideView extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.xxl),
           FadeIn(
             key: ValueKey('title-${slide.title}'),
             delay: AppMotion.staggerDelay(1),
             child: Text(slide.title,
-                style: AppTextStyles.headline
-                    .copyWith(fontSize: 26, color: context.ink),
+                style: AppTextStyles.headlineLg.copyWith(color: context.ink),
                 textAlign: TextAlign.center),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.snug),
           FadeIn(
             key: ValueKey('body-${slide.body}'),
             delay: AppMotion.staggerDelay(2),

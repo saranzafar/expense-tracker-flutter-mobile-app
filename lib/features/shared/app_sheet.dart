@@ -86,12 +86,12 @@ class SheetHandle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
         child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 12),
+          margin: const EdgeInsets.symmetric(vertical: AppSpacing.md),
           width: 36,
           height: 4,
           decoration: BoxDecoration(
             color: context.hairline,
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: BorderRadius.circular(AppRadii.handle),
           ),
         ),
       );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme.dart';
 import 'highlight.dart';
+import '../../../../core/icons.dart';
 
 /// A result row for sections that have no existing tile (projects,
 /// categories).
@@ -57,9 +58,9 @@ class SearchResultRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadii.chip),
                 border: Border.all(color: context.hairline),
               ),
-              child: Icon(icon, size: 20, color: context.ink),
+              child: Icon(icon, size: AppIconSize.md, color: context.ink),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: AppSpacing.cozy),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,7 +73,7 @@ class SearchResultRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (subtitle != null) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text.rich(
                       highlightSpan(subtitle!, highlight,
                           base: subStyle,
