@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
 
@@ -77,11 +76,12 @@ class RemoteBackupInfo {
 }
 
 class DriveClient {
-  DriveClient(this._account);
-  final GoogleSignInAccount _account;
+  /// [headers] is called per request so a refreshed token is always used.
+  DriveClient(this._headers);
+  final Future<Map<String, String>> Function() _headers;
 
   Future<drive.DriveApi> _api() async {
-    final headers = await _account.authHeaders;
+    final headers = await _headers();
     final client = _AuthedClient(http.Client(), headers);
     return drive.DriveApi(client);
   }
