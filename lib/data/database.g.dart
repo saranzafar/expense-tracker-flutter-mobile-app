@@ -4355,6 +4355,11 @@ class $PendingOpsTable extends PendingOps
   late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
       'group_id', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+      'user_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -4364,7 +4369,8 @@ class $PendingOpsTable extends PendingOps
         attempts,
         lastError,
         entityId,
-        groupId
+        groupId,
+        userId
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4413,6 +4419,10 @@ class $PendingOpsTable extends PendingOps
       context.handle(_groupIdMeta,
           groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta));
     }
+    if (data.containsKey('user_id')) {
+      context.handle(_userIdMeta,
+          userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta));
+    }
     return context;
   }
 
@@ -4438,6 +4448,8 @@ class $PendingOpsTable extends PendingOps
           .read(DriftSqlType.string, data['${effectivePrefix}entity_id']),
       groupId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}group_id']),
+      userId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}user_id']),
     );
   }
 
@@ -4464,6 +4476,12 @@ class PendingOpRow extends DataClass implements Insertable<PendingOpRow> {
   /// a pull skip a row whose newer local edit is still queued.
   final String? entityId;
   final String? groupId;
+
+  /// The Supabase user that was signed in when the op was queued. Drain only
+  /// sends ops whose [userId] is the signed-in user, so a second account on the
+  /// same device can never push the first one's queue. Null = queued with no
+  /// known user; such an op is never sent.
+  final String? userId;
   const PendingOpRow(
       {required this.id,
       required this.kind,
@@ -4472,7 +4490,8 @@ class PendingOpRow extends DataClass implements Insertable<PendingOpRow> {
       required this.attempts,
       this.lastError,
       this.entityId,
-      this.groupId});
+      this.groupId,
+      this.userId});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -4489,6 +4508,9 @@ class PendingOpRow extends DataClass implements Insertable<PendingOpRow> {
     }
     if (!nullToAbsent || groupId != null) {
       map['group_id'] = Variable<String>(groupId);
+    }
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<String>(userId);
     }
     return map;
   }
@@ -4509,6 +4531,8 @@ class PendingOpRow extends DataClass implements Insertable<PendingOpRow> {
       groupId: groupId == null && nullToAbsent
           ? const Value.absent()
           : Value(groupId),
+      userId:
+          userId == null && nullToAbsent ? const Value.absent() : Value(userId),
     );
   }
 
@@ -4524,6 +4548,7 @@ class PendingOpRow extends DataClass implements Insertable<PendingOpRow> {
       lastError: serializer.fromJson<String?>(json['lastError']),
       entityId: serializer.fromJson<String?>(json['entityId']),
       groupId: serializer.fromJson<String?>(json['groupId']),
+      userId: serializer.fromJson<String?>(json['userId']),
     );
   }
   @override
@@ -4538,6 +4563,7 @@ class PendingOpRow extends DataClass implements Insertable<PendingOpRow> {
       'lastError': serializer.toJson<String?>(lastError),
       'entityId': serializer.toJson<String?>(entityId),
       'groupId': serializer.toJson<String?>(groupId),
+      'userId': serializer.toJson<String?>(userId),
     };
   }
 
@@ -4549,7 +4575,8 @@ class PendingOpRow extends DataClass implements Insertable<PendingOpRow> {
           int? attempts,
           Value<String?> lastError = const Value.absent(),
           Value<String?> entityId = const Value.absent(),
-          Value<String?> groupId = const Value.absent()}) =>
+          Value<String?> groupId = const Value.absent(),
+          Value<String?> userId = const Value.absent()}) =>
       PendingOpRow(
         id: id ?? this.id,
         kind: kind ?? this.kind,
@@ -4559,6 +4586,7 @@ class PendingOpRow extends DataClass implements Insertable<PendingOpRow> {
         lastError: lastError.present ? lastError.value : this.lastError,
         entityId: entityId.present ? entityId.value : this.entityId,
         groupId: groupId.present ? groupId.value : this.groupId,
+        userId: userId.present ? userId.value : this.userId,
       );
   PendingOpRow copyWithCompanion(PendingOpsCompanion data) {
     return PendingOpRow(
@@ -4571,6 +4599,7 @@ class PendingOpRow extends DataClass implements Insertable<PendingOpRow> {
       lastError: data.lastError.present ? data.lastError.value : this.lastError,
       entityId: data.entityId.present ? data.entityId.value : this.entityId,
       groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      userId: data.userId.present ? data.userId.value : this.userId,
     );
   }
 
@@ -4584,14 +4613,15 @@ class PendingOpRow extends DataClass implements Insertable<PendingOpRow> {
           ..write('attempts: $attempts, ')
           ..write('lastError: $lastError, ')
           ..write('entityId: $entityId, ')
-          ..write('groupId: $groupId')
+          ..write('groupId: $groupId, ')
+          ..write('userId: $userId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-      id, kind, payloadJson, createdAt, attempts, lastError, entityId, groupId);
+  int get hashCode => Object.hash(id, kind, payloadJson, createdAt, attempts,
+      lastError, entityId, groupId, userId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4603,7 +4633,8 @@ class PendingOpRow extends DataClass implements Insertable<PendingOpRow> {
           other.attempts == this.attempts &&
           other.lastError == this.lastError &&
           other.entityId == this.entityId &&
-          other.groupId == this.groupId);
+          other.groupId == this.groupId &&
+          other.userId == this.userId);
 }
 
 class PendingOpsCompanion extends UpdateCompanion<PendingOpRow> {
@@ -4615,6 +4646,7 @@ class PendingOpsCompanion extends UpdateCompanion<PendingOpRow> {
   final Value<String?> lastError;
   final Value<String?> entityId;
   final Value<String?> groupId;
+  final Value<String?> userId;
   const PendingOpsCompanion({
     this.id = const Value.absent(),
     this.kind = const Value.absent(),
@@ -4624,6 +4656,7 @@ class PendingOpsCompanion extends UpdateCompanion<PendingOpRow> {
     this.lastError = const Value.absent(),
     this.entityId = const Value.absent(),
     this.groupId = const Value.absent(),
+    this.userId = const Value.absent(),
   });
   PendingOpsCompanion.insert({
     this.id = const Value.absent(),
@@ -4634,6 +4667,7 @@ class PendingOpsCompanion extends UpdateCompanion<PendingOpRow> {
     this.lastError = const Value.absent(),
     this.entityId = const Value.absent(),
     this.groupId = const Value.absent(),
+    this.userId = const Value.absent(),
   })  : kind = Value(kind),
         payloadJson = Value(payloadJson);
   static Insertable<PendingOpRow> custom({
@@ -4645,6 +4679,7 @@ class PendingOpsCompanion extends UpdateCompanion<PendingOpRow> {
     Expression<String>? lastError,
     Expression<String>? entityId,
     Expression<String>? groupId,
+    Expression<String>? userId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4655,6 +4690,7 @@ class PendingOpsCompanion extends UpdateCompanion<PendingOpRow> {
       if (lastError != null) 'last_error': lastError,
       if (entityId != null) 'entity_id': entityId,
       if (groupId != null) 'group_id': groupId,
+      if (userId != null) 'user_id': userId,
     });
   }
 
@@ -4666,7 +4702,8 @@ class PendingOpsCompanion extends UpdateCompanion<PendingOpRow> {
       Value<int>? attempts,
       Value<String?>? lastError,
       Value<String?>? entityId,
-      Value<String?>? groupId}) {
+      Value<String?>? groupId,
+      Value<String?>? userId}) {
     return PendingOpsCompanion(
       id: id ?? this.id,
       kind: kind ?? this.kind,
@@ -4676,6 +4713,7 @@ class PendingOpsCompanion extends UpdateCompanion<PendingOpRow> {
       lastError: lastError ?? this.lastError,
       entityId: entityId ?? this.entityId,
       groupId: groupId ?? this.groupId,
+      userId: userId ?? this.userId,
     );
   }
 
@@ -4706,6 +4744,9 @@ class PendingOpsCompanion extends UpdateCompanion<PendingOpRow> {
     if (groupId.present) {
       map['group_id'] = Variable<String>(groupId.value);
     }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
     return map;
   }
 
@@ -4719,7 +4760,8 @@ class PendingOpsCompanion extends UpdateCompanion<PendingOpRow> {
           ..write('attempts: $attempts, ')
           ..write('lastError: $lastError, ')
           ..write('entityId: $entityId, ')
-          ..write('groupId: $groupId')
+          ..write('groupId: $groupId, ')
+          ..write('userId: $userId')
           ..write(')'))
         .toString();
   }
@@ -7097,6 +7139,7 @@ typedef $$PendingOpsTableCreateCompanionBuilder = PendingOpsCompanion Function({
   Value<String?> lastError,
   Value<String?> entityId,
   Value<String?> groupId,
+  Value<String?> userId,
 });
 typedef $$PendingOpsTableUpdateCompanionBuilder = PendingOpsCompanion Function({
   Value<int> id,
@@ -7107,6 +7150,7 @@ typedef $$PendingOpsTableUpdateCompanionBuilder = PendingOpsCompanion Function({
   Value<String?> lastError,
   Value<String?> entityId,
   Value<String?> groupId,
+  Value<String?> userId,
 });
 
 class $$PendingOpsTableFilterComposer
@@ -7141,6 +7185,9 @@ class $$PendingOpsTableFilterComposer
 
   ColumnFilters<String> get groupId => $composableBuilder(
       column: $table.groupId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnFilters(column));
 }
 
 class $$PendingOpsTableOrderingComposer
@@ -7175,6 +7222,9 @@ class $$PendingOpsTableOrderingComposer
 
   ColumnOrderings<String> get groupId => $composableBuilder(
       column: $table.groupId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnOrderings(column));
 }
 
 class $$PendingOpsTableAnnotationComposer
@@ -7209,6 +7259,9 @@ class $$PendingOpsTableAnnotationComposer
 
   GeneratedColumn<String> get groupId =>
       $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
 }
 
 class $$PendingOpsTableTableManager extends RootTableManager<
@@ -7245,6 +7298,7 @@ class $$PendingOpsTableTableManager extends RootTableManager<
             Value<String?> lastError = const Value.absent(),
             Value<String?> entityId = const Value.absent(),
             Value<String?> groupId = const Value.absent(),
+            Value<String?> userId = const Value.absent(),
           }) =>
               PendingOpsCompanion(
             id: id,
@@ -7255,6 +7309,7 @@ class $$PendingOpsTableTableManager extends RootTableManager<
             lastError: lastError,
             entityId: entityId,
             groupId: groupId,
+            userId: userId,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -7265,6 +7320,7 @@ class $$PendingOpsTableTableManager extends RootTableManager<
             Value<String?> lastError = const Value.absent(),
             Value<String?> entityId = const Value.absent(),
             Value<String?> groupId = const Value.absent(),
+            Value<String?> userId = const Value.absent(),
           }) =>
               PendingOpsCompanion.insert(
             id: id,
@@ -7275,6 +7331,7 @@ class $$PendingOpsTableTableManager extends RootTableManager<
             lastError: lastError,
             entityId: entityId,
             groupId: groupId,
+            userId: userId,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

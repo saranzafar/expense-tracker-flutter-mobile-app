@@ -85,11 +85,20 @@ class GroupSyncService {
     required AppDatabase db,
     required GroupRemote? remote,
     required String? Function() currentUserId,
+    String? Function()? appCurrency,
     DateTime Function()? now,
   }) : _db = db,
        _remote = remote,
        _userId = currentUserId,
-       _now = now ?? DateTime.now;
+       _appCurrency = appCurrency,
+       _now = now ?? DateTime.now {
+    // Every op queued from here on is stamped with the signed-in user.
+    db.opUserId = currentUserId;
+  }
+
+  /// The app's display currency code, or null to skip the mirror currency
+  /// check. A pulled expense in a different currency gets no mirror.
+  final String? Function()? _appCurrency;
 
   final AppDatabase _db;
   final GroupRemote? _remote;
@@ -142,7 +151,9 @@ class GroupSyncService {
     if (!force && blocked != null && _now().isBefore(blocked)) return 0;
 
     var sent = 0;
-    for (final op in await _db.sendableOps()) {
+    final user = _userId();
+    if (user == null) return 0;
+    for (final op in await _db.sendableOpsFor(user)) {
       final fn = _rpcFor[op.kind];
       if (fn == null) {
         await _db.markOpFailed(op.id, 'unknown op kind ${op.kind}');
@@ -330,6 +341,7 @@ class GroupSyncService {
           _expense(e),
           shares,
           weights: weightsByExpense[id],
+          appCurrencyCode: _appCurrency?.call(),
         );
       }
       for (final s in data.settlements) {

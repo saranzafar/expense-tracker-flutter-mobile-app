@@ -61,6 +61,10 @@ void main() {
     // New tables are usable and empty.
     expect(await db.select(db.groups).get(), isEmpty);
     expect(await db.sendableOps(), isEmpty);
+    final cols = (await db.customSelect('PRAGMA table_info(pending_ops)').get())
+        .map((r) => r.read<String>('name'))
+        .toSet();
+    expect(cols, contains('user_id'));
     final v = await db.customSelect('PRAGMA user_version').getSingle();
     expect(v.read<int>('user_version'), 8);
   });
