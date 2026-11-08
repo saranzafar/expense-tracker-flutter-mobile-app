@@ -4,6 +4,7 @@ import '../../../core/glass.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme.dart';
 import 'search_expand.dart';
+import '../../../core/icons.dart';
 
 /// An [AppBar] whose search field grows out of the search icon, using the same
 /// [ExpandReveal] as the full-screen search route — only at bar scale, so both
@@ -125,7 +126,7 @@ class SearchableAppBar extends StatelessWidget implements PreferredSizeWidget {
                         IconButton(
                           key: iconKey,
                           tooltip: 'Search',
-                          icon: const Icon(Icons.search_rounded),
+                          icon: const Icon(AppIcons.search),
                           onPressed: onOpen,
                         ),
                       ...actions,
@@ -181,7 +182,7 @@ class _FieldRow extends StatelessWidget {
     return Row(
       children: [
         const SizedBox(width: AppSpacing.md),
-        Icon(Icons.search_rounded, size: 18, color: context.inkMuted),
+        Icon(AppIcons.search, size: AppIconSize.dense, color: context.inkMuted),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: TextField(
@@ -204,8 +205,8 @@ class _FieldRow extends StatelessWidget {
         ),
         IconButton(
           tooltip: 'Close search',
-          iconSize: 20,
-          icon: const Icon(Icons.close_rounded),
+          iconSize: AppIconSize.md,
+          icon: const Icon(AppIcons.close),
           onPressed: onClose,
         ),
       ],
@@ -230,45 +231,84 @@ class _ActiveSearchChip extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onClear;
 
+  // Visual height of the chip. The hit layer is [AppSpacing.tapTarget] tall.
+  static const double _chipHeight = 32;
+
   @override
   Widget build(BuildContext context) {
+    // Two layers: the chip as drawn (32dp), and a transparent 48dp layer on top
+    // that owns the gestures, so both "open" and "clear" meet the tap-target
+    // minimum without making the chip look bigger.
     return Semantics(
-      button: true,
-      label: 'Search: $query',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.pill),
-        child: Container(
-          height: 32,
-          constraints: const BoxConstraints(maxWidth: 132),
-          padding: const EdgeInsets.only(left: 10, right: 4),
-          decoration: BoxDecoration(
-            color: context.palette.accentSoft,
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+      container: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 132),
+        child: SizedBox(
+          height: AppSpacing.tapTarget,
+          child: Stack(
             children: [
-              Icon(Icons.search_rounded, size: 14, color: context.ink),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  query,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.caption.copyWith(
-                      color: context.ink, fontWeight: FontWeight.w600),
+              Center(
+                widthFactor: 1,
+                child: Container(
+                  height: _chipHeight,
+                  padding: const EdgeInsets.only(
+                      left: AppSpacing.snug, right: AppSpacing.xs),
+                  decoration: BoxDecoration(
+                    color: context.palette.accentSoft,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(AppIcons.search,
+                          size: AppIconSize.xs, color: context.ink),
+                      const SizedBox(width: AppSpacing.tight),
+                      Flexible(
+                        child: Text(
+                          query,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.caption.copyWith(
+                              color: context.ink,
+                              fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      SizedBox.square(
+                        dimension: AppSpacing.jumbo,
+                        child: Icon(AppIcons.close,
+                            size: AppIconSize.xs, color: context.ink),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Clear search',
-                iconSize: 14,
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints:
-                    const BoxConstraints(minWidth: 28, minHeight: 28),
-                icon: const Icon(Icons.close_rounded),
-                onPressed: onClear,
+              Positioned.fill(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        label: 'Search: $query',
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onTap,
+                        ),
+                      ),
+                    ),
+                    Semantics(
+                      button: true,
+                      label: 'Clear search',
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: onClear,
+                        child: const SizedBox(
+                          width: AppSpacing.tapTarget,
+                          height: AppSpacing.tapTarget,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

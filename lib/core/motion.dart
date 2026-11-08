@@ -13,6 +13,13 @@ class AppMotion {
   /// quicker than arriving.
   static const Duration expand = Duration(milliseconds: 420);
 
+  /// One frame-or-two settle, e.g. letting the keyboard finish dismissing
+  /// before a pop. Not an animation duration.
+  static const Duration instant = Duration(milliseconds: 80);
+
+  /// One breath of the skeleton shimmer (reverses, so a full cycle is 2x).
+  static const Duration pulse = Duration(milliseconds: 900);
+
   static const Curve enter = Curves.easeOutCubic;
   static const Curve exit = Curves.easeIn;
 

@@ -10,7 +10,12 @@ import '../../../core/theme.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
 import '../../shared/pill_chip.dart';
+import '../../../core/icons.dart';
+import '../../../core/widgets/tap_target.dart';
 
+
+/// Plot area height of the Home chart card.
+const double _kChartHeight = 160;
 
 class HomeChartCard extends ConsumerStatefulWidget {
   const HomeChartCard({super.key});
@@ -96,7 +101,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
         chartAsync.hasValue && (totalIncome > 0 || totalExpense > 0);
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
         color: context.cardSurface,
         border: Border.all(color: context.hairline),
@@ -109,7 +114,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
           // ── Header: title row ────────────────────────────────────────
           Text('OVERVIEW',
               style: AppTextStyles.overline.copyWith(color: context.inkSubtle)),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           // ── Period chips (scrollable to handle long custom label) ────
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -123,7 +128,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
                     _customRange = null;
                   }),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.tight),
                 PillChip(size: PillSize.tiny, 
                   label: '1M',
                   selected: _period == ChartPeriod.month,
@@ -132,7 +137,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
                     _customRange = null;
                   }),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.tight),
                 PillChip(size: PillSize.tiny, 
                   label: '1Y',
                   selected: _period == ChartPeriod.year,
@@ -141,7 +146,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
                     _customRange = null;
                   }),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.tight),
                 PillChip(size: PillSize.tiny, 
                   label: _isCustom && _customRange != null
                       ? '${formatShortDate(_customRange!.start)} – ${formatShortDate(_customRange!.end)}'
@@ -160,7 +165,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
             alignment: Alignment.topCenter,
             child: hasTotals
                 ? Padding(
-                    padding: const EdgeInsets.only(top: 16),
+                    padding: const EdgeInsets.only(top: AppSpacing.lg),
                     child: Row(
                       children: [
                         _TotalStat(
@@ -168,39 +173,34 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
                           minor: totalIncome,
                           currency: currency,
                           color: context.palette.accent,
-                          icon: Icons.arrow_downward_rounded,
+                          icon: AppIcons.income,
                         ),
                         Container(
                           width: 1,
                           height: 32,
                           color: context.hairline,
                           margin:
-                              const EdgeInsets.symmetric(horizontal: 14),
+                              const EdgeInsets.symmetric(horizontal: AppSpacing.cozy),
                         ),
                         _TotalStat(
                           label: 'Expense',
                           minor: totalExpense,
                           currency: currency,
                           color: context.palette.dangerContent,
-                          icon: Icons.arrow_upward_rounded,
+                          icon: AppIcons.expense,
                         ),
                         const Spacer(),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text('Net',
-                                style: AppTextStyles.caption
-                                    .copyWith(color: context.inkSubtle, fontSize: 11)),
-                            const SizedBox(height: 2),
+                                style: AppTextStyles.micro.copyWith(color: context.inkSubtle)),
+                            const SizedBox(height: AppSpacing.xxs),
                             Text(
                               '${net >= 0 ? '+' : '−'} ${formatMoney(net.abs(), currency)}',
-                              style: AppTextStyles.caption.copyWith(
-                                color: net >= 0
+                              style: AppTextStyles.metric.copyWith(color: net >= 0
                                     ? context.palette.accent
-                                    : context.palette.dangerContent,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
+                                    : context.palette.dangerContent),
                             ),
                           ],
                         ),
@@ -211,9 +211,9 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
           ),
 
           // ── Chart ────────────────────────────────────────────────────
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.xl),
           SizedBox(
-            height: 160,
+            height: _kChartHeight,
             child: chartAsync.when(
               skipLoadingOnReload: true,
               loading: () => Center(
@@ -243,7 +243,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
           ),
 
           // ── Legend ───────────────────────────────────────────────────
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           Row(
             children: [
               _Legend(
@@ -252,7 +252,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
                 enabled: _showIncome,
                 onTap: () => _toggleSeries(income: true),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppSpacing.lg),
               _Legend(
                 color: context.palette.dangerContent,
                 label: 'Expense',
@@ -288,18 +288,16 @@ class _TotalStat extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon, size: 10, color: color),
-            const SizedBox(width: 3),
+            Icon(icon, size: AppIconSize.xxs, color: color),
+            const SizedBox(width: AppSpacing.xs),
             Text(label,
-                style: AppTextStyles.caption
-                    .copyWith(color: context.inkSubtle, fontSize: 11)),
+                style: AppTextStyles.micro.copyWith(color: context.inkSubtle)),
           ],
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: AppSpacing.xxs),
         Text(
           formatMoney(minor, currency),
-          style: AppTextStyles.caption.copyWith(
-              color: color, fontWeight: FontWeight.w700, fontSize: 13),
+          style: AppTextStyles.metric.copyWith(color: color),
         ),
       ],
     );
@@ -320,9 +318,9 @@ class _Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return TapTarget(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
+      alignment: Alignment.centerLeft,
       child: AnimatedOpacity(
         duration: AppMotion.med,
         opacity: enabled ? 1.0 : 0.4,
@@ -338,7 +336,7 @@ class _Legend extends StatelessWidget {
                 border: Border.all(color: color, width: 1.5),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.tight),
             Text(label,
                 style: AppTextStyles.caption
                     .copyWith(color: context.inkMuted)),
@@ -477,11 +475,10 @@ class _LineChart extends StatelessWidget {
                 final label = bottomLabel(value.toInt());
                 if (label.isEmpty) return const SizedBox.shrink();
                 return Padding(
-                  padding: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.only(top: AppSpacing.tight),
                   child: Text(
                     label,
-                    style: AppTextStyles.caption
-                        .copyWith(color: inkMuted, fontSize: 10),
+                    style: AppTextStyles.micro.copyWith(color: inkMuted),
                   ),
                 );
               },

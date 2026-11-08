@@ -50,7 +50,8 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
         title: const Text('Categories'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_rounded),
+            tooltip: 'Add category',
+            icon: const Icon(AppIcons.add),
             onPressed: _addCategory,
           ),
         ],
@@ -69,9 +70,9 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
                 )
               : ListView.separated(
                   key: const ValueKey('cats-list'),
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.md, AppSpacing.xl, (AppSpacing.xxxl + AppSpacing.sm)),
                   itemCount: cats.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 1),
+                  separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xxs),
                   itemBuilder: (_, i) {
                     final cat = cats[i];
                     return FadeIn(
@@ -79,13 +80,13 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
                       child: Container(
                         decoration: BoxDecoration(
                           border: Border.all(color: context.hairline),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(AppRadii.inner),
                           color: context.cardSurface,
                         ),
-                        margin: const EdgeInsets.only(bottom: 8),
+                        margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                         child: ListTile(
                           contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 4),
+                              horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
                           leading: IconBadge(iconForCategory(cat.name),
                               size: 40, tinted: true),
                           title: Text(cat.name,
@@ -96,16 +97,16 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: Icon(Icons.edit_rounded,
-                                    size: 20, color: context.inkMuted),
+                                tooltip: 'Rename ${cat.name}',
+                                icon: Icon(AppIcons.edit,
+                                    size: AppIconSize.md, color: context.inkMuted),
                                 onPressed: () => _renameCategory(cat),
-                                visualDensity: VisualDensity.compact,
                               ),
                               IconButton(
-                                icon: Icon(Icons.delete_outline_rounded,
-                                    size: 20, color: context.palette.dangerContent),
+                                tooltip: 'Delete ${cat.name}',
+                                icon: Icon(AppIcons.delete,
+                                    size: AppIconSize.md, color: context.palette.dangerContent),
                                 onPressed: () => _deleteCategory(cat),
-                                visualDensity: VisualDensity.compact,
                               ),
                             ],
                           ),

@@ -61,4 +61,31 @@ void main() {
         reason: '_outlined outside a selected/unselected pair:\n'
             '${offenders.join('\n')}');
   });
+
+  test('Icons.* is only referenced from lib/core/icons.dart', () {
+    // Every other file goes through AppIcons, so the family, the names and the
+    // call sites have one owner.
+    //
+    // `category_icons.dart` is the one allowed second owner: a ~40 entry
+    // category-name -> glyph lookup table, kept apart so icons.dart stays a
+    // list of named UI icons.
+    const owners = {'lib/core/icons.dart', 'lib/core/category_icons.dart'};
+    final offenders = <String>[];
+    final pattern = RegExp(r'(?<![A-Za-z])Icons\.[a-zA-Z0-9_]+');
+
+    for (final entity in Directory('lib').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      if (owners.contains(entity.path.replaceAll(r'\', '/'))) continue;
+      final lines = entity.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        for (final m in pattern.allMatches(lines[i])) {
+          offenders.add('${entity.path}:${i + 1}  ${m.group(0)}');
+        }
+      }
+    }
+
+    expect(offenders, isEmpty,
+        reason: 'Raw Icons.* outside ${owners.join(', ')}:\n${offenders.join('\n')}\n\n'
+            'Add the icon to AppIcons and reference it from there.');
+  });
 }

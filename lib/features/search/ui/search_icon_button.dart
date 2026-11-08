@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme.dart';
 import 'search_expand.dart';
+import '../../../core/icons.dart';
 
 /// The search affordance. Owns a [GlobalKey] and hands its on-screen rect to
 /// [onTap] so the expansion can start from exactly where it sits.
@@ -43,7 +44,7 @@ class _SearchIconButtonState extends State<SearchIconButton> {
       return IconButton(
         key: key,
         tooltip: 'Search',
-        icon: const Icon(Icons.search_rounded),
+        icon: const Icon(AppIcons.search),
         onPressed: handle,
       );
     }
@@ -59,8 +60,8 @@ class _SearchIconButtonState extends State<SearchIconButton> {
           onTap: handle,
           child: SizedBox(
             key: key,
-            height: 40,
-            width: 40,
+            height: AppSpacing.tapTarget,
+            width: AppSpacing.tapTarget,
             child: Center(
               child: Container(
                 height: 36,
@@ -70,8 +71,8 @@ class _SearchIconButtonState extends State<SearchIconButton> {
                   color: context.surface,
                   border: Border.all(color: context.hairline),
                 ),
-                child: Icon(Icons.search_rounded,
-                    size: 18, color: context.ink),
+                child: Icon(AppIcons.search,
+                    size: AppIconSize.dense, color: context.ink),
               ),
             ),
           ),

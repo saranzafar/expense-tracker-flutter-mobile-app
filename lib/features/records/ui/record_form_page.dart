@@ -98,7 +98,8 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
         actions: [
           if (_isEdit)
             IconButton(
-              icon: const Icon(Icons.delete_outline_rounded),
+              tooltip: 'Delete record',
+              icon: const Icon(AppIcons.delete),
               onPressed: _confirmDelete,
             ),
         ],
@@ -106,7 +107,7 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, AppSpacing.xxxl),
           children: [
             if (widget.heroTag != null) ...[
               Center(
@@ -121,12 +122,11 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
               const SizedBox(height: AppSpacing.xl),
             ],
             Text('Amount (${currency.code})', style: captionMuted),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             TextFormField(
               controller: _amount,
               autofocus: !_isEdit,
-              style: AppTextStyles.display
-                  .copyWith(fontSize: 32, color: context.ink),
+              style: AppTextStyles.amountInput.copyWith(color: context.ink),
               decoration: InputDecoration(
                 prefixText: '${currency.symbol}  ',
                 hintText: '0',
@@ -142,7 +142,7 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
                 return null;
               },
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
             AnimatedSize(
               duration: AppMotion.med,
               curve: AppMotion.enter,
@@ -158,7 +158,7 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
                               : 'To whom',
                           style: captionMuted,
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.sm),
                         TextFormField(
                           controller: _counterparty,
                           decoration: const InputDecoration(hintText: 'Name'),
@@ -168,12 +168,12 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
                             return null;
                           },
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.xl),
                       ],
                     ),
             ),
             Text('Description', style: captionMuted),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             TextFormField(
               controller: _description,
               decoration: const InputDecoration(
@@ -190,9 +190,9 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.xl),
                         Text('Category', style: captionMuted),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.sm),
                         _CategoryPicker(
                           selected: _selectedCategoryId,
                           onChanged: (id) =>
@@ -202,9 +202,9 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
                       ],
                     ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
             Text('Date', style: captionMuted),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             _DateField(
               value: _occurredAt,
               onPick: (d) => setState(() => _occurredAt = d),
@@ -218,14 +218,14 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.xl),
                         Text(
                           _type == RecordType.loanTaken
                               ? 'Expected repayment date'
                               : 'Expected return date',
                           style: captionMuted,
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.sm),
                         _DateField(
                           value: _expectedReturnAt,
                           placeholder: 'Pick a date',
@@ -237,7 +237,7 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
                       ],
                     ),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: AppSpacing.xxxl),
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: context.palette.accent,
@@ -352,7 +352,7 @@ class _CategoryPicker extends ConsumerWidget {
               selected: selected == cat.id,
               onTap: () => onChanged(selected == cat.id ? null : cat.id),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
           ],
           AddPillChip(size: PillSize.compact, onTap: onAdd),
         ],
@@ -385,19 +385,19 @@ class _DateField extends StatelessWidget {
         );
         if (picked != null) onPick(picked);
       },
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadii.inner),
       child: Container(
         height: 56,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         decoration: BoxDecoration(
           border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadii.inner),
         ),
         child: Row(
           children: [
-            Icon(Icons.calendar_today_rounded,
-                size: 18, color: context.ink),
-            const SizedBox(width: 12),
+            Icon(AppIcons.calendar,
+                size: AppIconSize.dense, color: context.ink),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
                 value != null
@@ -411,7 +411,8 @@ class _DateField extends StatelessWidget {
             ),
             if (value != null && onClear != null)
               IconButton(
-                icon: const Icon(Icons.close_rounded, size: 18),
+                tooltip: 'Clear date',
+                icon: const Icon(AppIcons.close, size: AppIconSize.dense),
                 onPressed: onClear,
               ),
           ],

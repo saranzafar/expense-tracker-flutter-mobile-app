@@ -11,6 +11,8 @@ import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
 import '../../shared/pill_chip.dart';
 import '../../shared/app_dialogs.dart';
+import '../../../core/icons.dart';
+import '../../../core/widgets/tap_target.dart';
 
 const _uuid = Uuid();
 
@@ -144,10 +146,10 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, AppSpacing.xxxl),
           children: [
             Text('Project name', style: captionMuted),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             TextFormField(
               controller: _name,
               autofocus: !_isEdit,
@@ -156,21 +158,20 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
               validator: (v) =>
                   v == null || v.trim().isEmpty ? 'Required' : null,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
             Text('Description (optional)', style: captionMuted),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             TextFormField(
               controller: _description,
               decoration: const InputDecoration(hintText: 'Short note'),
               maxLines: 2,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
             Text('Total amount (${currency.code})', style: captionMuted),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             TextFormField(
               controller: _totalAmount,
-              style: AppTextStyles.display
-                  .copyWith(fontSize: 32, color: context.ink),
+              style: AppTextStyles.amountInput.copyWith(color: context.ink),
               decoration: InputDecoration(
                 prefixText: '${currency.symbol}  ',
                 hintText: '0',
@@ -184,10 +185,10 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
               },
             ),
             if (!_isEdit) ...[
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
               Text('Advance payment (optional, ${currency.code})',
                   style: captionMuted),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               TextFormField(
                 controller: _advance,
                 decoration: InputDecoration(
@@ -199,12 +200,12 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
             Text('Category (optional)', style: captionMuted),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
               children: [
                 for (final cat in cats)
                   PillChip(
@@ -217,16 +218,16 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
                 AddPillChip(size: PillSize.compact, onTap: _addCategory),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
             Text('Start date', style: captionMuted),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             _DateTile(
               value: _startDate,
               onTap: () => _pickDate(isStart: true),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
             Text('End date (optional)', style: captionMuted),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             _DateTile(
               value: _endDate,
               placeholder: 'No end date',
@@ -235,7 +236,7 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
                   ? () => setState(() => _endDate = null)
                   : null,
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: AppSpacing.xxxl),
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: context.palette.accent,
@@ -267,19 +268,19 @@ class _DateTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadii.inner),
       child: Container(
         height: 56,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         decoration: BoxDecoration(
           border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadii.inner),
         ),
         child: Row(
           children: [
-            Icon(Icons.calendar_today_rounded,
-                size: 18, color: context.inkSubtle),
-            const SizedBox(width: 12),
+            Icon(AppIcons.calendar,
+                size: AppIconSize.dense, color: context.inkSubtle),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
                 value != null
@@ -291,9 +292,11 @@ class _DateTile extends StatelessWidget {
               ),
             ),
             if (onClear != null)
-              GestureDetector(
+              TapTarget(
                 onTap: onClear,
-                child: Icon(Icons.close_rounded, size: 18, color: context.inkSubtle),
+                label: 'Clear date',
+                child: Icon(AppIcons.close,
+                    size: AppIconSize.dense, color: context.inkSubtle),
               ),
           ],
         ),

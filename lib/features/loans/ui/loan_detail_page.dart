@@ -63,8 +63,8 @@ class LoanDetailPage extends ConsumerWidget {
           IconButton(
             tooltip: loan.returned ? 'Re-open' : 'Mark settled',
             icon: Icon(loan.returned
-                ? Icons.lock_open_rounded
-                : Icons.check_circle_outline_rounded),
+                ? AppIcons.lockOpen
+                : AppIcons.checkCircleOutline),
             onPressed: () => _toggleSettled(context, ref, loan),
           ),
         ],
@@ -126,7 +126,7 @@ class LoanDetailPage extends ConsumerWidget {
           ),
           SliverPadding(
             padding:
-                const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 96),
+                const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, (AppSpacing.navClearance - AppSpacing.xxl)),
             sliver: SliverToBoxAdapter(
               child: payments.isNotEmpty && remaining > 0
                   ? _RemainingStep(
@@ -208,7 +208,7 @@ class _SummaryCard extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md, vertical: 6),
+                    horizontal: AppSpacing.md, vertical: AppSpacing.tight),
                 decoration: BoxDecoration(
                   color: p.accentSoft,
                   borderRadius: BorderRadius.circular(AppRadii.chip),
@@ -223,7 +223,7 @@ class _SummaryCard extends StatelessWidget {
               if (loan.returned)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md, vertical: 6),
+                      horizontal: AppSpacing.md, vertical: AppSpacing.tight),
                   decoration: BoxDecoration(
                     color: p.accentSoft,
                     borderRadius: BorderRadius.circular(AppRadii.chip),
@@ -240,12 +240,12 @@ class _SummaryCard extends StatelessWidget {
             style: AppTextStyles.headline.copyWith(color: p.label),
           ),
           if (loan.description?.isNotEmpty == true) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(loan.description!,
                 style:
                     AppTextStyles.body.copyWith(color: p.labelSecondary)),
           ],
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.tight),
           Text(
             loan.expectedReturnAt == null
                 ? formatShortDate(loan.occurredAt)
@@ -312,7 +312,7 @@ class _Stat extends StatelessWidget {
             Text(label,
                 style: AppTextStyles.caption
                     .copyWith(color: context.palette.labelSecondary)),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpacing.xxs),
             Text(
               formatMoney(value, currency),
               style: AppTextStyles.title
@@ -344,7 +344,7 @@ class _NoPaymentsYet extends StatelessWidget {
               style: AppTextStyles.body.copyWith(color: context.inkMuted),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               lent
                   ? 'Add each amount as it comes back.'
@@ -376,10 +376,10 @@ class _PaymentCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(AppSpacing.cozy),
         decoration: BoxDecoration(
           border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadii.inner),
         ),
         child: Row(
           children: [
@@ -389,12 +389,12 @@ class _PaymentCard extends StatelessWidget {
                 children: [
                   Text(formatMoney(payment.amountMinor, currency),
                       style: AppTextStyles.title.copyWith(color: p.label)),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppSpacing.xxs),
                   Text(formatShortDate(payment.paidAt),
                       style: AppTextStyles.caption
                           .copyWith(color: p.labelSecondary)),
                   if (payment.note?.isNotEmpty == true) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(payment.note!,
                         style: AppTextStyles.caption
                             .copyWith(color: p.labelTertiary)),
@@ -407,7 +407,6 @@ class _PaymentCard extends StatelessWidget {
               icon: Icon(AppIcons.delete,
                   size: AppIconSize.sm, color: context.inkSubtle),
               onPressed: onDelete,
-              visualDensity: VisualDensity.compact,
             ),
           ],
         ),
@@ -432,7 +431,7 @@ class _RemainingStep extends StatelessWidget {
     final p = context.palette;
     return TimelineStep(
       child: Padding(
-        padding: const EdgeInsets.only(top: 2),
+        padding: const EdgeInsets.only(top: AppSpacing.xxs),
         child: Text(
           '${formatMoney(remaining, currency)} '
           '${lent ? 'still to come back' : 'still to pay'}',
@@ -500,18 +499,18 @@ class _AddLoanPaymentSheetState extends ConsumerState<_AddLoanPaymentSheet> {
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxxl),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
                   child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 12),
+                    margin: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                     width: 36,
                     height: 4,
                     decoration: BoxDecoration(
                       color: context.hairline,
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: BorderRadius.circular(AppRadii.handle),
                     ),
                   ),
                 ),
@@ -522,12 +521,11 @@ class _AddLoanPaymentSheetState extends ConsumerState<_AddLoanPaymentSheet> {
                 Text('Amount (${currency.code})',
                     style: AppTextStyles.caption
                         .copyWith(color: context.inkMuted)),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 TextFormField(
                   controller: _amount,
                   autofocus: true,
-                  style: AppTextStyles.display
-                      .copyWith(fontSize: 32, color: context.ink),
+                  style: AppTextStyles.amountInput.copyWith(color: context.ink),
                   decoration: InputDecoration(
                     prefixText: '${currency.symbol}  ',
                     hintText: '0',
@@ -545,7 +543,7 @@ class _AddLoanPaymentSheetState extends ConsumerState<_AddLoanPaymentSheet> {
                 Text('Note (optional)',
                     style: AppTextStyles.caption
                         .copyWith(color: context.inkMuted)),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 TextFormField(
                   controller: _note,
                   decoration: const InputDecoration(
@@ -555,7 +553,7 @@ class _AddLoanPaymentSheetState extends ConsumerState<_AddLoanPaymentSheet> {
                 Text('Date',
                     style: AppTextStyles.caption
                         .copyWith(color: context.inkMuted)),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 InkWell(
                   onTap: () async {
                     final picked = await showDatePicker(
@@ -568,19 +566,19 @@ class _AddLoanPaymentSheetState extends ConsumerState<_AddLoanPaymentSheet> {
                       setState(() => _paidAt = picked);
                     }
                   },
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadii.inner),
                   child: Container(
                     height: 56,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                     decoration: BoxDecoration(
                       border: Border.all(color: context.hairline),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(AppRadii.inner),
                     ),
                     child: Row(
                       children: [
                         Icon(AppIcons.calendar,
                             size: AppIconSize.sm, color: context.inkSubtle),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.md),
                         Text(formatShortDate(_paidAt),
                             style: AppTextStyles.body
                                 .copyWith(color: context.ink)),
@@ -588,7 +586,7 @@ class _AddLoanPaymentSheetState extends ConsumerState<_AddLoanPaymentSheet> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: AppSpacing.jumbo),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: context.palette.accent,

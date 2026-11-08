@@ -19,6 +19,7 @@ import '../features/projects/ui/projects_page.dart';
 import '../features/records/ui/records_list_page.dart';
 import '../features/search/data/search_providers.dart';
 import '../features/settings/ui/settings_page.dart';
+import '../core/icons.dart';
 
 /// State for the bottom-nav: current tab + history stack of previously
 /// visited tabs (most recent at the end; does NOT include `current`).
@@ -48,6 +49,10 @@ class ShellNavController extends Notifier<ShellNavState> {
     return true;
   }
 }
+
+/// Height of the floating nav bar. Bottom padding on scroll views
+/// ([AppSpacing.navClearance]) is sized against this.
+const double _kNavBarHeight = 64;
 
 final shellNavProvider =
     NotifierProvider<ShellNavController, ShellNavState>(
@@ -142,11 +147,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
   ];
 
   static const _items = <_NavItem>[
-    _NavItem('Home', Icons.home_outlined, Icons.home_rounded),
-    _NavItem('Records', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
-    _NavItem('Loans', Icons.handshake_outlined, Icons.handshake_rounded),
-    _NavItem('Projects', Icons.folder_outlined, Icons.folder_rounded),
-    _NavItem('Settings', Icons.settings_outlined, Icons.settings_rounded),
+    _NavItem('Home', AppIcons.homeOff, AppIcons.home),
+    _NavItem('Records', AppIcons.recordsOff, AppIcons.records),
+    _NavItem('Loans', AppIcons.loansOff, AppIcons.loans),
+    _NavItem('Projects', AppIcons.projectsOff, AppIcons.projects),
+    _NavItem('Settings', AppIcons.settingsOff, AppIcons.settings),
   ];
 
   @override
@@ -354,7 +359,7 @@ class _FloatingNavBarState extends State<_FloatingNavBar>
     const radius = BorderRadius.all(Radius.circular(100));
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 12 + safePad),
+      padding: EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.md + safePad),
       child: DecoratedBox(
         // Shadow lives outside the clip: a BoxShadow painted inside a
         // ClipRRect is clipped away entirely.
@@ -374,9 +379,9 @@ class _FloatingNavBarState extends State<_FloatingNavBar>
           prominence: GlassProminence.bar,
           disabled: noGlass,
           child: SizedBox(
-            height: 64,
+            height: _kNavBarHeight,
             child: Padding(
-              padding: const EdgeInsets.all(6),
+              padding: const EdgeInsets.all(AppSpacing.tight),
               child: Row(
               children: [
                   for (int i = 0; i < widget.items.length; i++)
@@ -430,13 +435,19 @@ class _NavPill extends StatelessWidget {
     return Flexible(
       flex: (100 + (expansion * 110)).round(),
       fit: FlexFit.tight,
-      child: GestureDetector(
+      child: Semantics(
+        button: true,
+        selected: expansion > 0.5,
+        label: item.label,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
           decoration: BoxDecoration(
             color: pillColor,
-            borderRadius: BorderRadius.circular(100),
+            borderRadius: BorderRadius.circular(AppRadii.pill),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -444,24 +455,19 @@ class _NavPill extends StatelessWidget {
               Icon(
                 expansion > 0.5 ? item.iconSelected : item.icon,
                 color: iconColor,
-                size: 20,
+                size: AppIconSize.md,
               ),
               ClipRect(
                 child: Align(
                   widthFactor: expansion,
                   alignment: Alignment.centerLeft,
                   child: Padding(
-                    padding: const EdgeInsets.only(left: 7),
+                    padding: const EdgeInsets.only(left: AppSpacing.sm),
                     child: Opacity(
                       opacity: labelOpacity,
                       child: Text(
                         item.label,
-                        style: TextStyle(
-                          color: labelColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                          height: 1,
-                        ),
+                        style: AppTextStyles.navLabel.copyWith(color: labelColor),
                         maxLines: 1,
                       ),
                     ),
@@ -471,6 +477,7 @@ class _NavPill extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

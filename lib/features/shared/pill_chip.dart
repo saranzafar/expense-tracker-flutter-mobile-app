@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/motion.dart';
 import '../../core/theme.dart';
+import '../../core/icons.dart';
 
 /// How dense a [PillChip] is. The app had seven hand-copied chips in three
 /// sizes; the sizes survive, the copies don't.
@@ -18,18 +19,22 @@ enum PillSize {
 }
 
 class _PillSpec {
-  const _PillSpec(this.h, this.v, this.border, this.fontSize, this.minHeight);
+  const _PillSpec(this.h, this.v, this.border, this.text, this.minHeight);
   final double h;
   final double v;
   final double border;
-  final double? fontSize;
+  final TextStyle text;
   final double minHeight;
 }
 
-const _specs = {
-  PillSize.regular: _PillSpec(18, 10, 1.5, 13, 48),
-  PillSize.compact: _PillSpec(14, 8, 1, null, 48),
-  PillSize.tiny: _PillSpec(12, 5, 1, 12, 0),
+// Not const: [AppTextStyles] are built from GoogleFonts at runtime.
+final _specs = {
+  PillSize.regular: _PillSpec(AppSpacing.roomy, AppSpacing.snug, 1.5,
+      AppTextStyles.small, AppSpacing.tapTarget),
+  PillSize.compact: _PillSpec(AppSpacing.cozy, AppSpacing.sm, 1,
+      AppTextStyles.caption, AppSpacing.tapTarget),
+  PillSize.tiny: _PillSpec(
+      AppSpacing.md, AppSpacing.tight, 1, AppTextStyles.caption, 0),
 };
 
 /// A selectable pill. Selected = ink fill with surface text, so it inverts
@@ -67,12 +72,11 @@ class PillChip extends StatelessWidget {
       ),
       child: AnimatedDefaultTextStyle(
         duration: AppMotion.fast,
-        style: AppTextStyles.caption.copyWith(
+        style: spec.text.copyWith(
           color: selected ? context.surface : context.ink,
           fontWeight: regular
               ? (selected ? FontWeight.w700 : FontWeight.w500)
               : FontWeight.w600,
-          fontSize: spec.fontSize,
         ),
         child: Text(label),
       ),
@@ -113,7 +117,7 @@ class AddPillChip extends StatelessWidget {
     final color = regular ? context.inkSubtle : context.inkMuted;
 
     final pill = Container(
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: spec.v),
+      padding: EdgeInsets.symmetric(horizontal: AppSpacing.cozy, vertical: spec.v),
       decoration: BoxDecoration(
         border: Border.all(color: context.hairline, width: spec.border),
         borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -121,15 +125,11 @@ class AddPillChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.add_rounded, size: 14, color: color),
-          const SizedBox(width: 4),
+          Icon(AppIcons.add, size: AppIconSize.xs, color: color),
+          const SizedBox(width: AppSpacing.xs),
           Text(
             'Add',
-            style: AppTextStyles.caption.copyWith(
-              color: color,
-              fontWeight: regular ? FontWeight.w500 : null,
-              fontSize: regular ? 13 : null,
-            ),
+            style: spec.text.copyWith(color: color),
           ),
         ],
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../../core/icons.dart';
 
 /// One labeled figure inside a [SummaryBoard] — an icon, a caption and a value,
 /// all tinted with [color].
@@ -31,7 +32,7 @@ class SummaryBoard extends StatelessWidget {
     required this.rightLabel,
     required this.rightValue,
     required this.rightColor,
-    this.padding = const EdgeInsets.fromLTRB(20, 8, 20, 4),
+    this.padding = const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, AppSpacing.xs),
   });
 
   final BoardStat left;
@@ -46,7 +47,7 @@ class SummaryBoard extends StatelessWidget {
     return Padding(
       padding: padding,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
         decoration: BoxDecoration(
           color: context.cardSurface,
           border: Border.all(color: context.hairline),
@@ -60,7 +61,7 @@ class SummaryBoard extends StatelessWidget {
               width: 1,
               height: 32,
               color: context.hairline,
-              margin: const EdgeInsets.symmetric(horizontal: 14),
+              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.cozy),
             ),
             _StatItem(stat: middle),
             const Spacer(),
@@ -68,16 +69,11 @@ class SummaryBoard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(rightLabel,
-                    style: AppTextStyles.caption
-                        .copyWith(color: context.inkSubtle, fontSize: 11)),
-                const SizedBox(height: 2),
+                    style: AppTextStyles.micro.copyWith(color: context.inkSubtle)),
+                const SizedBox(height: AppSpacing.xxs),
                 Text(
                   rightValue,
-                  style: AppTextStyles.caption.copyWith(
-                    color: rightColor,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                  ),
+                  style: AppTextStyles.metric.copyWith(color: rightColor),
                 ),
               ],
             ),
@@ -99,17 +95,15 @@ class _StatItem extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(stat.icon, size: 10, color: stat.color),
-            const SizedBox(width: 3),
+            Icon(stat.icon, size: AppIconSize.xxs, color: stat.color),
+            const SizedBox(width: AppSpacing.xs),
             Text(stat.label,
-                style: AppTextStyles.caption
-                    .copyWith(color: context.inkSubtle, fontSize: 11)),
+                style: AppTextStyles.micro.copyWith(color: context.inkSubtle)),
           ],
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: AppSpacing.xxs),
         Text(stat.value,
-            style: AppTextStyles.caption.copyWith(
-                color: stat.color, fontWeight: FontWeight.w700, fontSize: 13)),
+            style: AppTextStyles.metric.copyWith(color: stat.color)),
       ],
     );
   }
