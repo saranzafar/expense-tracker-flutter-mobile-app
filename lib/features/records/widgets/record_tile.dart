@@ -32,7 +32,6 @@ class RecordTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cats = ref.watch(categoriesProvider).valueOrNull ?? [];
     final isExpense = record.type == RecordType.expense;
     final isIncome = record.type == RecordType.income;
     final isLoanGiven = record.type == RecordType.loanGiven;
@@ -44,15 +43,16 @@ class RecordTile extends ConsumerWidget {
     // a long list scannable at a glance.
     final heroTag = HeroTags.record(HeroScope.maybeOf(context), record.id);
     final catId = record.categoryId;
-    final String? catNameForIcon = (isLoan || catId == null)
+    // O(1) lookup that rebuilds this row only when *its* category changes.
+    final catName = (isLoan || catId == null)
         ? null
-        : cats.where((c) => c.id == catId).map((c) => c.name).firstOrNull;
+        : ref.watch(categoryMapProvider.select((m) => m[catId]))?.name;
     final IconData icon = isLoanTaken
         ? AppIcons.loanTaken
         : isLoanGiven
             ? AppIcons.loanGiven
-            : catNameForIcon != null
-                ? iconForCategory(catNameForIcon)
+            : catName != null
+                ? iconForCategory(catName)
                 : (isExpense ? AppIcons.expense : AppIcons.income);
 
     final String title = isLoan
@@ -76,15 +76,6 @@ class RecordTile extends ConsumerWidget {
         : formatMoneySigned(record.amountMinor, currency, negative: true);
 
     // Category name (expenses/income only) folded into the subline.
-    String? catName;
-    if (!isLoan && record.categoryId != null) {
-      for (final c in cats) {
-        if (c.id == record.categoryId) {
-          catName = c.name;
-          break;
-        }
-      }
-    }
     final String subline =
         catName != null ? '$catName · $subtitle' : subtitle;
 
