@@ -12,6 +12,7 @@ import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import '../../shared/app_dialogs.dart';
 import '../../shared/app_sheet.dart';
 import '../../shared/empty_state.dart';
 import '../../shared/loading.dart';
@@ -557,33 +558,11 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
       _quickRange != DateRangeFilter.month;
 
   Future<void> _addCategory(List<CategoryRow> cats) async {
-    String inputText = '';
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New category'),
-        content: TextField(
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration:
-              const InputDecoration(hintText: 'e.g. Food, Transport'),
-          onChanged: (v) => inputText = v,
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: ctx.palette.accent,
-              foregroundColor: ctx.palette.onAccent,
-            ),
-            onPressed: () => Navigator.pop(ctx, inputText.trim()),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+    final name = await promptForText(
+      context,
+      title: 'New category',
+      hint: 'e.g. Food, Transport',
+      confirmLabel: 'Add',
     );
     if (name == null || name.isEmpty || !mounted) return;
     final existing =

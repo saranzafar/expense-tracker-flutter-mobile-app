@@ -19,6 +19,7 @@ import '../../../core/debounce.dart';
 import '../../../core/search_text.dart';
 import '../../search/data/search_providers.dart';
 import '../../search/ui/searchable_app_bar.dart';
+import '../../shared/app_dialogs.dart';
 import '../../shared/app_sheet.dart';
 import '../../shared/loading.dart';
 import '../../shared/empty_state.dart';
@@ -643,33 +644,11 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
   }
 
   Future<void> _addCategory(List<CategoryRow> cats) async {
-    String inputText = '';
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New category'),
-        content: TextField(
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration:
-              const InputDecoration(hintText: 'e.g. Family, Work'),
-          onChanged: (v) => inputText = v,
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: ctx.palette.accent,
-              foregroundColor: ctx.palette.onAccent,
-            ),
-            onPressed: () => Navigator.pop(ctx, inputText.trim()),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+    final name = await promptForText(
+      context,
+      title: 'New category',
+      hint: 'e.g. Family, Work',
+      confirmLabel: 'Add',
     );
     if (name == null || name.isEmpty || !mounted) return;
     final existing =
