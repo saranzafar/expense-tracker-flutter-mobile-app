@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/haptics.dart';
 import '../../../core/icons.dart';
 import '../../../core/hero.dart';
 import '../../../core/currency.dart';
@@ -431,35 +430,14 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                               child: Icon(Icons.delete_outline_rounded,
                                   color: context.palette.dangerContent),
                             ),
-                            confirmDismiss: (_) async =>
-                                await showDialog<bool>(
-                                  context: context,
-                                  builder: (ctx) => AlertDialog(
-                                    title: const Text('Delete record?'),
-                                    content: const Text(
-                                        'This action cannot be undone.'),
-                                    actions: [
-                                      TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(ctx, false),
-                                          child: const Text('Cancel')),
-                                      FilledButton(
-                                          style: FilledButton.styleFrom(
-                                              backgroundColor: ctx.palette.danger,
-                                              foregroundColor:
-                                                  ctx.palette.onDanger),
-                                          onPressed: () =>
-                                              Navigator.pop(ctx, true),
-                                          child: const Text('Delete')),
-                                    ],
-                                  ),
-                                ) ??
-                                false,
+                            confirmDismiss: (_) => confirmDestructive(
+                              context,
+                              title: 'Delete record?',
+                              message: 'This action cannot be undone.',
+                            ),
+                            // confirmDestructive already fired the haptic.
                             onDismissed: (_) =>
-                                {
-                              AppHaptics.warning(),
-                              ref.read(databaseProvider).deleteRecord(r.id),
-                            },
+                                ref.read(databaseProvider).deleteRecord(r.id),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 14),

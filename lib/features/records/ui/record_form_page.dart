@@ -320,24 +320,8 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
   }
 
   Future<void> _confirmDelete() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete record?'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          FilledButton(
-              style: FilledButton.styleFrom(
-                  backgroundColor: ctx.palette.danger,
-                  foregroundColor: ctx.palette.onDanger),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (ok != true) return;
+    final ok = await confirmDestructive(context, title: 'Delete record?');
+    if (!ok) return;
     await ref.read(databaseProvider).deleteRecord(widget.existing!.id);
     if (mounted) Navigator.of(context).pop();
   }
