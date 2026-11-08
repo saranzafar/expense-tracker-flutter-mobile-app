@@ -13,7 +13,7 @@ account and no network; Google Sign-In exists *only* for backup.
   baked into the Android `applicationId` `com.example.xpense_traker`, which is
   the install identity of every shipped release and the package name registered
   on the OAuth clients. **Do not rename it.**)
-- Version lives in `pubspec.yaml` (`version: 1.0.4+5`). The UI never hardcodes
+- Version lives in `pubspec.yaml` (`version: 1.0.5+6`). The UI never hardcodes
   it — `appVersionProvider` reads it via `package_info_plus` at runtime.
 - **Signing identity changed at v1.0.3.** The original release keystore was lost
   in a laptop migration, so v1.0.3 onward is signed with a new key and cannot
@@ -337,10 +337,17 @@ list behind it scrolls.
 
 ## Testing
 
-`test/widget_test.dart` is a single smoke test (fresh install → onboarding
-appears). There is no wider suite — if you change boot, onboarding, or provider
-overrides, run it; if you add data logic, prefer testing it against
-`AppDatabase.forTesting(...)` with an in-memory executor.
+`flutter test` runs everything under `test/`:
+
+- `widget_test.dart` — smoke test (fresh install → onboarding appears). Run it
+  if you change boot, onboarding, or provider overrides.
+- Data logic, against `AppDatabase.forTesting(NativeDatabase.memory())`:
+  `loan_payments_test`, `project_completion_test`, `record_search_test`,
+  `category_filter_test` (also locks family-key equality), `date_range_test`.
+- Design-system guards: `palette_contrast_test`, `glass_contrast_test`,
+  `icon_convention_test`, `hero_tag_test`.
+
+New data logic gets a test against the in-memory database, not a widget test.
 
 ## Skills
 

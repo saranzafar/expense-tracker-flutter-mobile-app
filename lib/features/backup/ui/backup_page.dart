@@ -296,7 +296,7 @@ class _AccountCard extends StatelessWidget {
                   child: (account!.photoUrl != null)
                       ? Image.network(account!.photoUrl!,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Center(
+                          errorBuilder: (_, _, _) => Center(
                               child: Icon(Icons.person_rounded, color: context.ink)))
                       : Center(child: Icon(Icons.person_rounded, color: context.ink)),
                 ),

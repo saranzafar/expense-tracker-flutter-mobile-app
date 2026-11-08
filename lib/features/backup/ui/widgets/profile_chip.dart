@@ -94,7 +94,7 @@ class _AvatarInner extends StatelessWidget {
     return Image.network(
       photo,
       fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => Container(
+      errorBuilder: (_, _, _) => Container(
         color: context.palette.accentSoft,
         alignment: Alignment.center,
         child: Icon(Icons.person_rounded, size: 18, color: context.ink),

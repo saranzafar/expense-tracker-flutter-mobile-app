@@ -163,6 +163,17 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     );
   }
 
+  /// The one key for the list on screen. Pull-to-refresh awaits the same
+  /// key: building it twice let the refresh drop `query` and wait on a
+  /// throwaway provider while a search was active.
+  RecordsQuery _currentQuery() => RecordsQuery(
+        type: _filter,
+        range: _range,
+        categoryIds: categoryKey(_selectedCategoryIds),
+        limit: _limit,
+        query: _query,
+      );
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -192,13 +203,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
       });
     }
 
-    final records = ref.watch(filteredRecordsProvider(RecordsQuery(
-      type: _filter,
-      range: _range,
-      categoryIds: categoryKey(_selectedCategoryIds),
-      limit: _limit,
-      query: _query,
-    )));
+    final records = ref.watch(filteredRecordsProvider(_currentQuery()));
     final currency = ref.watch(currencyProvider);
     // Unlimited, so the board stays exact regardless of pagination — and it
     // carries the same query so list and totals can never disagree.
@@ -284,12 +289,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
           onRefresh: () async {
             ref.invalidate(filteredRecordsProvider);
             ref.invalidate(filteredTotalsProvider);
-            await ref.read(filteredRecordsProvider(RecordsQuery(
-              type: _filter,
-              range: _range,
-              categoryIds: categoryKey(_selectedCategoryIds),
-              limit: _limit,
-            )).future);
+            await ref.read(filteredRecordsProvider(_currentQuery()).future);
           },
           child: AnimatedOpacity(
             opacity: isStale ? 0.55 : 1,
@@ -444,9 +444,9 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                                           child: const Text('Cancel')),
                                       FilledButton(
                                           style: FilledButton.styleFrom(
-                                              backgroundColor: context.palette.danger,
+                                              backgroundColor: ctx.palette.danger,
                                               foregroundColor:
-                                                  context.palette.onDanger),
+                                                  ctx.palette.onDanger),
                                           onPressed: () =>
                                               Navigator.pop(ctx, true),
                                           child: const Text('Delete')),
@@ -576,8 +576,8 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
               child: const Text('Cancel')),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: context.palette.accent,
-              foregroundColor: context.palette.onAccent,
+              backgroundColor: ctx.palette.accent,
+              foregroundColor: ctx.palette.onAccent,
             ),
             onPressed: () => Navigator.pop(ctx, inputText.trim()),
             child: const Text('Add'),

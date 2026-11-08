@@ -324,8 +324,8 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
               child: const Text('Cancel')),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: context.palette.accent,
-              foregroundColor: context.palette.onAccent,
+              backgroundColor: ctx.palette.accent,
+              foregroundColor: ctx.palette.onAccent,
             ),
             onPressed: () => Navigator.pop(ctx, inputText.trim()),
             child: const Text('Add'),
@@ -356,8 +356,8 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
               child: const Text('Cancel')),
           FilledButton(
               style: FilledButton.styleFrom(
-                  backgroundColor: context.palette.danger,
-                  foregroundColor: context.palette.onDanger),
+                  backgroundColor: ctx.palette.danger,
+                  foregroundColor: ctx.palette.onDanger),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Delete')),
         ],

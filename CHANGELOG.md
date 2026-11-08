@@ -3,6 +3,14 @@
 All notable changes to Xpense Tracker. Each version links to its GitHub release,
 where the signed APKs are attached.
 
+## Unreleased
+
+### Fixed
+- Pulling to refresh Records while a search is active now finishes when the
+  searched list has reloaded, instead of waiting on the unfiltered list
+- Dialogs for new categories and deletes no longer read colours from the page
+  behind them, a known source of crashes when that page goes away first
+
 ## [v1.0.5](https://github.com/saranzafar/expense-tracker-flutter-mobile-app/releases/tag/v1.0.5)
 
 > Installs straight over v1.0.4 — no uninstall, nothing to back up first.

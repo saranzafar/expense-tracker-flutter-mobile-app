@@ -203,7 +203,7 @@ Future<bool> _confirm(
           child: Text(
             action,
             style: destructive
-                ? TextStyle(color: context.palette.dangerContent)
+                ? TextStyle(color: ctx.palette.dangerContent)
                 : null,
           ),
         ),
@@ -237,7 +237,7 @@ Future<void> _openThemeSheet(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Theme',
-                style: AppTextStyles.headline.copyWith(color: context.ink)),
+                style: AppTextStyles.headline.copyWith(color: ctx.ink)),
             const SizedBox(height: 16),
             for (int i = 0;
                 i < const [
@@ -298,11 +298,11 @@ Future<void> _openCurrencySheet(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Currency',
-                style: AppTextStyles.headline.copyWith(color: context.ink)),
+                style: AppTextStyles.headline.copyWith(color: ctx.ink)),
             const SizedBox(height: 4),
             Text('Display-only — your records stay the same.',
                 style: AppTextStyles.caption
-                    .copyWith(color: context.inkMuted)),
+                    .copyWith(color: ctx.inkMuted)),
             const SizedBox(height: 16),
             ConstrainedBox(
               constraints: BoxConstraints(
@@ -311,7 +311,7 @@ Future<void> _openCurrencySheet(
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: kCurrencies.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (_, i) {
                   final c = kCurrencies[i];
                   return FadeIn(
@@ -411,7 +411,7 @@ class _Tile extends StatelessWidget {
                 ],
               ),
             ),
-            if (trailing != null) trailing!,
+            ?trailing,
             if (trailing == null && onTap != null)
               Icon(Icons.chevron_right_rounded, color: context.inkSubtle),
           ],
