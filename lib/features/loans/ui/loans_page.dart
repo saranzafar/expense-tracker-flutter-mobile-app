@@ -19,6 +19,8 @@ import '../../../core/debounce.dart';
 import '../../../core/search_text.dart';
 import '../../search/data/search_providers.dart';
 import '../../search/ui/searchable_app_bar.dart';
+import '../../shared/category_filter_sheet.dart';
+import '../../shared/pill_chip.dart';
 import '../../shared/app_sheet.dart';
 import '../../shared/loading.dart';
 import '../../shared/empty_state.dart';
@@ -374,8 +376,8 @@ class _LoanCard extends ConsumerWidget {
 
     // Repaid-to-date comes from one grouped query shared by the whole list,
     // not a per-card watch — see loanRepaidTotalsProvider.
-    final repaid =
-        ref.watch(loanRepaidTotalsProvider).valueOrNull?[loan.id] ?? 0;
+    final repaid = ref.watch(loanRepaidTotalsProvider
+        .select((a) => a.valueOrNull?[loan.id] ?? 0));
     final remaining = loan.amountMinor - repaid;
 
     return InkWell(
@@ -642,49 +644,6 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
     widget.onReset();
   }
 
-  Future<void> _addCategory(List<CategoryRow> cats) async {
-    String inputText = '';
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New category'),
-        content: TextField(
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration:
-              const InputDecoration(hintText: 'e.g. Family, Work'),
-          onChanged: (v) => inputText = v,
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: ctx.palette.accent,
-              foregroundColor: ctx.palette.onAccent,
-            ),
-            onPressed: () => Navigator.pop(ctx, inputText.trim()),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-    if (name == null || name.isEmpty || !mounted) return;
-    final existing =
-        cats.where((c) => c.name.toLowerCase() == name.toLowerCase());
-    if (existing.isNotEmpty) {
-      setState(() => _categoryIds = {..._categoryIds, existing.first.id});
-      _notify();
-      return;
-    }
-    final row = await ref.read(databaseProvider).addCategory(name);
-    if (!mounted) return;
-    setState(() => _categoryIds = {..._categoryIds, row.id});
-    _notify();
-  }
-
   Future<void> _pickDate({required bool isStart}) async {
     final now = DateTime.now();
     final initial = isStart
@@ -715,7 +674,6 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final cats = ref.watch(categoriesProvider).valueOrNull ?? [];
 
     return GlassSheet(
       padding:
@@ -771,7 +729,7 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _Chip(
+                  PillChip(
                     label: 'All',
                     selected: _type == LoanTypeFilter.all,
                     onTap: () {
@@ -779,7 +737,7 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: 'Lent out',
                     selected: _type == LoanTypeFilter.lent,
                     onTap: () {
@@ -787,7 +745,7 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: 'Borrowed',
                     selected: _type == LoanTypeFilter.borrowed,
                     onTap: () {
@@ -800,34 +758,13 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
 
               // ── Category ──────────────────────────────────────────────────
               const SizedBox(height: 20),
-              _sectionLabel('Category'),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (cats.isNotEmpty)
-                    _Chip(
-                      label: 'All',
-                      selected: _categoryIds.isEmpty,
-                      onTap: () {
-                        setState(_categoryIds.clear);
-                        _notify();
-                      },
-                    ),
-                  for (final cat in cats)
-                    _Chip(
-                      label: cat.name,
-                      selected: _categoryIds.contains(cat.id),
-                      onTap: () {
-                        setState(() => _categoryIds.contains(cat.id)
-                            ? _categoryIds.remove(cat.id)
-                            : _categoryIds.add(cat.id));
-                        _notify();
-                      },
-                    ),
-                  _AddChip(onTap: () => _addCategory(cats)),
-                ],
+              CategoryFilterSection(
+                selected: _categoryIds,
+                hint: 'e.g. Family, Work',
+                onChanged: (ids) {
+                  setState(() => _categoryIds = ids);
+                  _notify();
+                },
               ),
 
               // ── Date range ────────────────────────────────────────────────
@@ -838,7 +775,7 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _Chip(
+                  PillChip(
                     label: 'All',
                     selected: !_isCustom && _quickRange == DateRangeFilter.all,
                     onTap: () {
@@ -849,7 +786,7 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: '1W',
                     selected:
                         !_isCustom && _quickRange == DateRangeFilter.week,
@@ -861,7 +798,7 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: '1M',
                     selected:
                         !_isCustom && _quickRange == DateRangeFilter.month,
@@ -873,7 +810,7 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: '1Y',
                     selected:
                         !_isCustom && _quickRange == DateRangeFilter.year,
@@ -885,7 +822,7 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: 'Custom',
                     selected: _isCustom,
                     onTap: () {
@@ -940,76 +877,6 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
 }
 
 // ── Chips / date tile (local copies, matching Records/Projects) ────────────────
-
-class _Chip extends StatelessWidget {
-  const _Chip(
-      {required this.label, required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.enter,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? context.ink : Colors.transparent,
-          border: Border.all(
-            color: selected ? context.ink : context.hairline,
-            width: 1.5,
-          ),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Text(
-          label,
-          style: AppTextStyles.caption.copyWith(
-            color: selected ? context.surface : context.ink,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            fontSize: 13,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AddChip extends StatelessWidget {
-  const _AddChip({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          border: Border.all(color: context.hairline, width: 1.5),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.add_rounded, size: 14, color: context.inkSubtle),
-            const SizedBox(width: 4),
-            Text(
-              'Add',
-              style: AppTextStyles.caption.copyWith(
-                color: context.inkSubtle,
-                fontWeight: FontWeight.w500,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class _DateTile extends StatelessWidget {
   const _DateTile(

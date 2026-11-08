@@ -184,6 +184,14 @@ final earliestRecordYearProvider = FutureProvider<int>((ref) async {
 final categoriesProvider = StreamProvider<List<CategoryRow>>((ref) =>
     ref.watch(databaseProvider).watchCategories());
 
+/// id → category, derived from [categoriesProvider]. Rows `select` their own
+/// entry, so a row rebuilds only when its category changes and the lookup is
+/// O(1) instead of a list scan per row.
+final categoryMapProvider = Provider<Map<String, CategoryRow>>((ref) {
+  final cats = ref.watch(categoriesProvider).valueOrNull ?? const [];
+  return {for (final c in cats) c.id: c};
+});
+
 /// Ids of categories whose *name* contains [query], resolved in Dart because
 /// records store only a category id and the codebase has no SQL joins. Folded
 /// into the record WHERE so searching "groceries" finds rows categorised

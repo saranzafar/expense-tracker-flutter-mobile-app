@@ -5,11 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/formatters.dart';
-import '../../../core/motion.dart';
 import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import '../../shared/pill_chip.dart';
+import '../../shared/app_dialogs.dart';
 
 const _uuid = Uuid();
 
@@ -76,32 +77,11 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
 
   Future<void> _addCategory() async {
     final cats = ref.read(categoriesProvider).valueOrNull ?? [];
-    String inputText = '';
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New category'),
-        content: TextField(
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'e.g. Construction, IT'),
-          onChanged: (v) => inputText = v,
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: ctx.palette.accent,
-              foregroundColor: ctx.palette.onAccent,
-            ),
-            onPressed: () => Navigator.pop(ctx, inputText.trim()),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+    final name = await promptForText(
+      context,
+      title: 'New category',
+      hint: 'e.g. Construction, IT',
+      confirmLabel: 'Add',
     );
     if (name == null || name.isEmpty || !mounted) return;
     final existing =
@@ -227,18 +207,14 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
               runSpacing: 8,
               children: [
                 for (final cat in cats)
-                  _CatChip(
+                  PillChip(
+                    size: PillSize.compact,
                     label: cat.name,
                     selected: _selectedCategoryId == cat.id,
                     onTap: () => setState(() => _selectedCategoryId =
                         _selectedCategoryId == cat.id ? null : cat.id),
                   ),
-                _CatChip(
-                  label: '+ Add',
-                  selected: false,
-                  onTap: _addCategory,
-                  isAdd: true,
-                ),
+                AddPillChip(size: PillSize.compact, onTap: _addCategory),
               ],
             ),
             const SizedBox(height: 20),
@@ -270,45 +246,6 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _CatChip extends StatelessWidget {
-  const _CatChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.isAdd = false,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final bool isAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.enter,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? context.ink : Colors.transparent,
-          border: Border.all(
-              color: selected ? context.ink : context.hairline, width: 1.5),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Text(label,
-            style: AppTextStyles.caption.copyWith(
-              color: selected
-                  ? context.surface
-                  : context.inkSubtle,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              fontSize: 13,
-            )),
       ),
     );
   }

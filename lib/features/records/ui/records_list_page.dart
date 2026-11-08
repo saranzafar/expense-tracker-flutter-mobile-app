@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/haptics.dart';
 import '../../../core/icons.dart';
 import '../../../core/hero.dart';
 import '../../../core/currency.dart';
@@ -12,6 +11,9 @@ import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import '../../shared/category_filter_sheet.dart';
+import '../../shared/pill_chip.dart';
+import '../../shared/app_dialogs.dart';
 import '../../shared/app_sheet.dart';
 import '../../shared/empty_state.dart';
 import '../../shared/loading.dart';
@@ -430,35 +432,14 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                               child: Icon(Icons.delete_outline_rounded,
                                   color: context.palette.dangerContent),
                             ),
-                            confirmDismiss: (_) async =>
-                                await showDialog<bool>(
-                                  context: context,
-                                  builder: (ctx) => AlertDialog(
-                                    title: const Text('Delete record?'),
-                                    content: const Text(
-                                        'This action cannot be undone.'),
-                                    actions: [
-                                      TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(ctx, false),
-                                          child: const Text('Cancel')),
-                                      FilledButton(
-                                          style: FilledButton.styleFrom(
-                                              backgroundColor: ctx.palette.danger,
-                                              foregroundColor:
-                                                  ctx.palette.onDanger),
-                                          onPressed: () =>
-                                              Navigator.pop(ctx, true),
-                                          child: const Text('Delete')),
-                                    ],
-                                  ),
-                                ) ??
-                                false,
+                            confirmDismiss: (_) => confirmDestructive(
+                              context,
+                              title: 'Delete record?',
+                              message: 'This action cannot be undone.',
+                            ),
+                            // confirmDestructive already fired the haptic.
                             onDismissed: (_) =>
-                                {
-                              AppHaptics.warning(),
-                              ref.read(databaseProvider).deleteRecord(r.id),
-                            },
+                                ref.read(databaseProvider).deleteRecord(r.id),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 14),
@@ -556,49 +537,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
       _isCustom ||
       _quickRange != DateRangeFilter.month;
 
-  Future<void> _addCategory(List<CategoryRow> cats) async {
-    String inputText = '';
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New category'),
-        content: TextField(
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration:
-              const InputDecoration(hintText: 'e.g. Food, Transport'),
-          onChanged: (v) => inputText = v,
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: ctx.palette.accent,
-              foregroundColor: ctx.palette.onAccent,
-            ),
-            onPressed: () => Navigator.pop(ctx, inputText.trim()),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-    if (name == null || name.isEmpty || !mounted) return;
-    final existing =
-        cats.where((c) => c.name.toLowerCase() == name.toLowerCase());
-    if (existing.isNotEmpty) {
-      setState(() => _categoryIds = {..._categoryIds, existing.first.id});
-      widget.onChanged(_type, _categoryIds, _effectiveRange);
-      return;
-    }
-    final row = await ref.read(databaseProvider).addCategory(name);
-    if (!mounted) return;
-    setState(() => _categoryIds = {..._categoryIds, row.id});
-    widget.onChanged(_type, _categoryIds, _effectiveRange);
-  }
-
   void _notify() =>
       widget.onChanged(_type, _categoryIds, _effectiveRange);
 
@@ -644,7 +582,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final cats = ref.watch(categoriesProvider).valueOrNull ?? [];
 
     return GlassSheet(
       padding:
@@ -703,7 +640,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _Chip(
+                  PillChip(
                     label: 'All',
                     selected: _type == RecordsFilter.all,
                     onTap: () {
@@ -711,7 +648,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: 'Income',
                     selected: _type == RecordsFilter.incomeOnly,
                     onTap: () {
@@ -719,7 +656,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: 'Expense',
                     selected: _type == RecordsFilter.expenseOnly,
                     onTap: () {
@@ -732,34 +669,13 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
 
               // ── Category ──────────────────────────────────────────────────
               const SizedBox(height: 20),
-              _sectionLabel('Category'),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (cats.isNotEmpty)
-                    _Chip(
-                      label: 'All',
-                      selected: _categoryIds.isEmpty,
-                      onTap: () {
-                        setState(_categoryIds.clear);
-                        _notify();
-                      },
-                    ),
-                  for (final cat in cats)
-                    _Chip(
-                      label: cat.name,
-                      selected: _categoryIds.contains(cat.id),
-                      onTap: () {
-                        setState(() => _categoryIds.contains(cat.id)
-                            ? _categoryIds.remove(cat.id)
-                            : _categoryIds.add(cat.id));
-                        _notify();
-                      },
-                    ),
-                  _AddChip(onTap: () => _addCategory(cats)),
-                ],
+              CategoryFilterSection(
+                selected: _categoryIds,
+                hint: 'e.g. Food, Transport',
+                onChanged: (ids) {
+                  setState(() => _categoryIds = ids);
+                  _notify();
+                },
               ),
 
               // ── Date range ────────────────────────────────────────────────
@@ -770,7 +686,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _Chip(
+                  PillChip(
                     label: '1W',
                     selected:
                         !_isCustom && _quickRange == DateRangeFilter.week,
@@ -782,7 +698,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: '1M',
                     selected:
                         !_isCustom && _quickRange == DateRangeFilter.month,
@@ -794,7 +710,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: '1Y',
                     selected:
                         !_isCustom && _quickRange == DateRangeFilter.year,
@@ -806,7 +722,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                       _notify();
                     },
                   ),
-                  _Chip(
+                  PillChip(
                     label: 'Custom',
                     selected: _isCustom,
                     onTap: () {
@@ -860,84 +776,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
         text,
         style: AppTextStyles.title.copyWith(color: context.ink),
       );
-}
-
-// ── Chip ──────────────────────────────────────────────────────────────────────
-
-class _Chip extends StatelessWidget {
-  const _Chip(
-      {required this.label, required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.enter,
-        padding:
-            const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        decoration: BoxDecoration(
-          // Selected = ink (black in light, white in dark), unselected = transparent
-          color: selected ? context.ink : Colors.transparent,
-          border: Border.all(
-            color: selected ? context.ink : context.hairline,
-            width: 1.5,
-          ),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Text(
-          label,
-          style: AppTextStyles.caption.copyWith(
-            // Flip: selected text = surface (white in light, dark in dark)
-            color: selected ? context.surface : context.ink,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            fontSize: 13,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Add-category chip ─────────────────────────────────────────────────────────
-
-class _AddChip extends StatelessWidget {
-  const _AddChip({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          border: Border.all(color: context.hairline, width: 1.5),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.add_rounded, size: 14, color: context.inkSubtle),
-            const SizedBox(width: 4),
-            Text(
-              'Add',
-              style: AppTextStyles.caption.copyWith(
-                color: context.inkSubtle,
-                fontWeight: FontWeight.w500,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 // ── Date picker tile ──────────────────────────────────────────────────────────

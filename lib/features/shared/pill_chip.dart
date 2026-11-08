@@ -1,0 +1,152 @@
+import 'package:flutter/material.dart';
+
+import '../../core/motion.dart';
+import '../../core/theme.dart';
+
+/// How dense a [PillChip] is. The app had seven hand-copied chips in three
+/// sizes; the sizes survive, the copies don't.
+enum PillSize {
+  /// Filter sheets: roomy, bold when selected.
+  regular,
+
+  /// Form category pickers and the date-range bar.
+  compact,
+
+  /// Inline chart period switcher. Dense by design, so it does not get the
+  /// 48dp minimum height the others do (that would grow the card header).
+  tiny,
+}
+
+class _PillSpec {
+  const _PillSpec(this.h, this.v, this.border, this.fontSize, this.minHeight);
+  final double h;
+  final double v;
+  final double border;
+  final double? fontSize;
+  final double minHeight;
+}
+
+const _specs = {
+  PillSize.regular: _PillSpec(18, 10, 1.5, 13, 48),
+  PillSize.compact: _PillSpec(14, 8, 1, null, 48),
+  PillSize.tiny: _PillSpec(12, 5, 1, 12, 0),
+};
+
+/// A selectable pill. Selected = ink fill with surface text, so it inverts
+/// with the theme.
+class PillChip extends StatelessWidget {
+  const PillChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.size = PillSize.regular,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final PillSize size;
+
+  @override
+  Widget build(BuildContext context) {
+    final spec = _specs[size]!;
+    final regular = size == PillSize.regular;
+
+    final pill = AnimatedContainer(
+      duration: AppMotion.fast,
+      curve: AppMotion.enter,
+      padding: EdgeInsets.symmetric(horizontal: spec.h, vertical: spec.v),
+      decoration: BoxDecoration(
+        color: selected ? context.ink : Colors.transparent,
+        border: Border.all(
+          color: selected ? context.ink : context.hairline,
+          width: spec.border,
+        ),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+      ),
+      child: AnimatedDefaultTextStyle(
+        duration: AppMotion.fast,
+        style: AppTextStyles.caption.copyWith(
+          color: selected ? context.surface : context.ink,
+          fontWeight: regular
+              ? (selected ? FontWeight.w700 : FontWeight.w500)
+              : FontWeight.w600,
+          fontSize: spec.fontSize,
+        ),
+        child: Text(label),
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: spec.minHeight > 0
+            ? ConstrainedBox(
+                constraints: BoxConstraints(minHeight: spec.minHeight),
+                child: Center(widthFactor: 1, child: pill),
+              )
+            : pill,
+      ),
+    );
+  }
+}
+
+/// The dashed-feeling "+ Add" companion to a row of [PillChip]s.
+class AddPillChip extends StatelessWidget {
+  const AddPillChip({
+    super.key,
+    required this.onTap,
+    this.size = PillSize.regular,
+  });
+
+  final VoidCallback onTap;
+  final PillSize size;
+
+  @override
+  Widget build(BuildContext context) {
+    final spec = _specs[size]!;
+    final regular = size == PillSize.regular;
+    final color = regular ? context.inkSubtle : context.inkMuted;
+
+    final pill = Container(
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: spec.v),
+      decoration: BoxDecoration(
+        border: Border.all(color: context.hairline, width: spec.border),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.add_rounded, size: 14, color: color),
+          const SizedBox(width: 4),
+          Text(
+            'Add',
+            style: AppTextStyles.caption.copyWith(
+              color: color,
+              fontWeight: regular ? FontWeight.w500 : null,
+              fontSize: regular ? 13 : null,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      label: 'Add category',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: spec.minHeight),
+          child: Center(widthFactor: 1, child: pill),
+        ),
+      ),
+    );
+  }
+}

@@ -14,6 +14,8 @@ import '../../../core/widgets/icon_badge.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import '../../shared/pill_chip.dart';
+import '../../shared/app_dialogs.dart';
 
 class RecordFormPage extends ConsumerStatefulWidget {
   const RecordFormPage({
@@ -300,38 +302,11 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
 
   Future<void> _addCategory() async {
     final cats = ref.read(categoriesProvider).valueOrNull ?? [];
-    // Capture text via onChanged — no TextEditingController needed.
-    // Using a controller + ctrl.dispose() right after showDialog resolves
-    // causes a crash because the dialog close animation still renders the
-    // TextField for ~200ms after the Future completes, and addListener on a
-    // disposed controller throws '_dependents.isEmpty is not true'.
-    String inputText = '';
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New category'),
-        content: TextField(
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration:
-              const InputDecoration(hintText: 'e.g. Food, Transport'),
-          onChanged: (v) => inputText = v,
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: ctx.palette.accent,
-              foregroundColor: ctx.palette.onAccent,
-            ),
-            onPressed: () => Navigator.pop(ctx, inputText.trim()),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+    final name = await promptForText(
+      context,
+      title: 'New category',
+      hint: 'e.g. Food, Transport',
+      confirmLabel: 'Add',
     );
     if (name == null || name.isEmpty || !mounted) return;
     final existing =
@@ -346,24 +321,8 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
   }
 
   Future<void> _confirmDelete() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete record?'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          FilledButton(
-              style: FilledButton.styleFrom(
-                  backgroundColor: ctx.palette.danger,
-                  foregroundColor: ctx.palette.onDanger),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (ok != true) return;
+    final ok = await confirmDestructive(context, title: 'Delete record?');
+    if (!ok) return;
     await ref.read(databaseProvider).deleteRecord(widget.existing!.id);
     if (mounted) Navigator.of(context).pop();
   }
@@ -387,82 +346,16 @@ class _CategoryPicker extends ConsumerWidget {
       child: Row(
         children: [
           for (final cat in cats) ...[
-            _CategoryChip(
+            PillChip(
+              size: PillSize.compact,
               label: cat.name,
-              isSelected: selected == cat.id,
+              selected: selected == cat.id,
               onTap: () => onChanged(selected == cat.id ? null : cat.id),
             ),
             const SizedBox(width: 8),
           ],
-          _AddCategoryChip(onAdd: onAdd),
+          AddPillChip(size: PillSize.compact, onTap: onAdd),
         ],
-      ),
-    );
-  }
-}
-
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.enter,
-        padding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? context.ink : Colors.transparent,
-          border: Border.all(
-              color: isSelected ? context.ink : context.hairline),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: AnimatedDefaultTextStyle(
-          duration: AppMotion.fast,
-          style: AppTextStyles.caption.copyWith(
-            color: isSelected ? context.surface : context.ink,
-            fontWeight: FontWeight.w600,
-          ),
-          child: Text(label),
-        ),
-      ),
-    );
-  }
-}
-
-class _AddCategoryChip extends StatelessWidget {
-  const _AddCategoryChip({required this.onAdd});
-  final VoidCallback onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onAdd,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.add_rounded, size: 14, color: context.inkMuted),
-            const SizedBox(width: 4),
-            Text('Add',
-                style: AppTextStyles.caption
-                    .copyWith(color: context.inkMuted)),
-          ],
-        ),
       ),
     );
   }
