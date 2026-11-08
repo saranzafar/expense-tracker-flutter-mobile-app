@@ -50,6 +50,10 @@ class ShellNavController extends Notifier<ShellNavState> {
   }
 }
 
+/// Height of the floating nav bar. Bottom padding on scroll views
+/// ([AppSpacing.navClearance]) is sized against this.
+const double _kNavBarHeight = 64;
+
 final shellNavProvider =
     NotifierProvider<ShellNavController, ShellNavState>(
   ShellNavController.new,
@@ -375,7 +379,7 @@ class _FloatingNavBarState extends State<_FloatingNavBar>
           prominence: GlassProminence.bar,
           disabled: noGlass,
           child: SizedBox(
-            height: 64,
+            height: _kNavBarHeight,
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.tight),
               child: Row(
