@@ -70,7 +70,7 @@ class _CodeBoxesState extends State<CodeBoxes> {
           Row(
             children: [
               for (var i = 0; i < kCodeLength; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
+                if (i > 0) const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: _Box(
                     key: ValueKey(i == active ? 'code-box-active' : 'code-box-$i'),

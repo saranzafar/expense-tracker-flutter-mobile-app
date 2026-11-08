@@ -87,6 +87,8 @@ abstract final class AppIcons {
   static const cameraAlt = Icons.camera_alt_rounded;
   static const public = Icons.public_rounded;
   static const mailOutline = Icons.mail_outline_rounded;
+  static const mail = Icons.mail_rounded;
+  static const accountCircle = Icons.account_circle_rounded;
   static const terminal = Icons.terminal_rounded;
 }
 

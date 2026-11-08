@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/icons.dart';
+import '../../../core/routes.dart';
 import '../../../core/theme.dart';
 import '../../backup/data/backup_prefs.dart';
 import '../../backup/data/google_auth.dart';
@@ -28,12 +29,12 @@ class AccountTile extends ConsumerWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.cozy),
           child: Row(
             children: [
               Icon(signedIn ? AppIcons.person : AppIcons.personOff,
                   size: AppIconSize.md, color: context.ink),
-              const SizedBox(width: 14),
+              const SizedBox(width: AppSpacing.cozy),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -41,7 +42,7 @@ class AccountTile extends ConsumerWidget {
                     Text(signedIn ? 'Account' : 'Sign in',
                         style: AppTextStyles.body.copyWith(
                             color: context.ink, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       signedIn
                           ? (user.email ?? 'Signed in')
@@ -76,7 +77,7 @@ class AccountTile extends ConsumerWidget {
           action: SnackBarAction(
             label: 'Set up',
             onPressed: () => navigator.push(
-              MaterialPageRoute(builder: (_) => const BackupPage()),
+              AppRoute.page<void>(const BackupPage()),
             ),
           ),
         ));
@@ -127,14 +128,14 @@ class _SignedInSheetState extends ConsumerState<_SignedInSheet> {
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Account',
                 style: AppTextStyles.headline.copyWith(color: context.ink)),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             _Line(label: 'Groups', value: email ?? 'Signed in'),
             if (backup != null)
               _Line(
@@ -143,17 +144,17 @@ class _SignedInSheetState extends ConsumerState<_SignedInSheet> {
                       ? '${backup.email} (different account)'
                       : backup.email),
             if (_error != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Text(_error!,
                   style: AppTextStyles.caption
                       .copyWith(color: context.palette.dangerContent)),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             OutlinedButton(
               onPressed: _busy ? null : _signOut,
               child: const Text('Sign out of Groups'),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text('Drive backup stays connected. Manage it under Backup.',
                 textAlign: TextAlign.center,
                 style:
@@ -172,11 +173,11 @@ class _Line extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.tight),
         child: Row(
           children: [
             SizedBox(
-              width: 104,
+              width: _kLabelWidth,
               child: Text(label,
                   style:
                       AppTextStyles.caption.copyWith(color: context.inkMuted)),
@@ -189,3 +190,6 @@ class _Line extends StatelessWidget {
         ),
       );
 }
+
+/// Fixed label column in the account sheet, so values line up.
+const double _kLabelWidth = 104;

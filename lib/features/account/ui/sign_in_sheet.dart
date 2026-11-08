@@ -111,7 +111,7 @@ class _SignInSheetState extends ConsumerState<SignInSheet> {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + bottom),
+        padding: EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxl + bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -124,7 +124,7 @@ class _SignInSheetState extends ConsumerState<SignInSheet> {
               },
               style: AppTextStyles.headline.copyWith(color: context.ink),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               switch (_step) {
                 _Step.choose =>
@@ -134,14 +134,14 @@ class _SignInSheetState extends ConsumerState<SignInSheet> {
               },
               style: AppTextStyles.caption.copyWith(color: context.inkMuted),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
             ...switch (_step) {
               _Step.choose => _chooseStep(),
               _Step.email => _emailStep(),
               _Step.code => _codeStep(),
             },
             if (_error != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               Semantics(
                 liveRegion: true,
                 child: Row(
@@ -150,7 +150,7 @@ class _SignInSheetState extends ConsumerState<SignInSheet> {
                     Icon(AppIcons.error,
                         size: AppIconSize.sm,
                         color: context.palette.dangerContent),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(_error!,
                           style: AppTextStyles.caption.copyWith(
@@ -169,10 +169,10 @@ class _SignInSheetState extends ConsumerState<SignInSheet> {
   List<Widget> _chooseStep() => [
         FilledButton.icon(
           onPressed: _busy ? null : _google,
-          icon: const Icon(Icons.account_circle_rounded),
+          icon: const Icon(AppIcons.accountCircle),
           label: const Text('Continue with Google'),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         OutlinedButton.icon(
           onPressed: _busy
               ? null
@@ -180,7 +180,7 @@ class _SignInSheetState extends ConsumerState<SignInSheet> {
                     _step = _Step.email;
                     _error = null;
                   }),
-          icon: const Icon(Icons.mail_rounded),
+          icon: const Icon(AppIcons.mail),
           label: const Text('Continue with email'),
         ),
       ];
@@ -199,14 +199,14 @@ class _SignInSheetState extends ConsumerState<SignInSheet> {
             if (AccountRepo.isValidEmail(_email.text)) _sendCode();
           },
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
         FilledButton(
           onPressed: _busy || !AccountRepo.isValidEmail(_email.text)
               ? null
               : _sendCode,
           child: const Text('Send code'),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xs),
         _backButton(_Step.choose),
       ];
 
@@ -219,17 +219,16 @@ class _SignInSheetState extends ConsumerState<SignInSheet> {
             _error = null;
           }),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
         FilledButton(
           onPressed: _busy || _code.length != kCodeLength ? null : _verify,
           child: _busy
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
+              ? const SizedBox.square(
+                  dimension: AppIconSize.md,
                   child: CircularProgressIndicator(strokeWidth: 2))
               : const Text('Verify'),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xs),
         Row(
           children: [
             Expanded(child: _backButton(_Step.email, label: 'Change email')),
