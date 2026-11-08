@@ -3,31 +3,64 @@
 All notable changes to Xpense Tracker. Each version links to its GitHub release,
 where the signed APKs are attached.
 
-## Unreleased
+## [v1.1.0](https://github.com/saranzafar/expense-tracker-flutter-mobile-app/releases/tag/v1.1.0)
+
+> Installs straight over v1.0.5 — no uninstall, nothing to back up first. Your
+> records, loans, projects and balance are unchanged. Everything still works with
+> no account.
 
 ### Added
+- **Groups.** Split costs with friends, a trip or a household. Create a group,
+  invite people with a code, a QR code or a share link, or add someone by name
+  who hasn't installed the app. Everyone sees the same expenses and balances
+- **Balances and settle up.** See who owes whom, record a payment between
+  members, and optionally simplify debts so a group settles in fewer payments
 - **Split an expense with a group.** The expense form has a "Split with group"
   switch: pick the group, who paid and how to divide it (equally, exact amounts,
   percentages or shares). Only your share counts in your spending. Editing a
   shared expense opens the same form, and "Delete for everyone" removes it for
   the whole group
+- **Groups on Home and in the nav bar.** A new Groups tab, and a Home card
+  showing what you are owed and what you owe
+- **Optional sign-in** with Google or a 6-digit code sent to your email. It only
+  unlocks Groups. It never turns on Drive backup, and Drive backup never signs
+  you in
+- **Delete account** under Settings → Account. Your sign-in and profile are
+  removed and you show as "Former member" in your groups so everyone else's
+  balances stay correct. Data on your phone is not touched
+- Groups work offline: changes are saved on the phone and sync when you are back
+  online
 
 ### Changed
+- **Settings moved behind your avatar on Home.** The nav bar is now Home,
+  Records, Groups, Loans, Projects. Without sign-in configured nothing else
+  changes
 - **Amounts accept decimals** in every amount field for currencies that have
   cents (for example 12.50). Currencies without minor units, such as PKR and
   JPY, still take whole numbers
+- **Your balance now accounts for group money**: what a group owes you raises
+  it and what you owe lowers it, so it stays a figure you can spend
+- Larger tap targets and a smoother Home screen, with the same look across
+  sheets, dialogs and lists
 
 ### Removed
 - **Xpy**, the pixel cat on Home. It animated on every frame for as long as
-  Home was open, and the space goes to a groups summary in a later release
+  Home was open, and the space now holds the groups summary
 
 ### Fixed
+- **New records now show up in Records straight away.** With a rolling date
+  range (for example "last 30 days") a record added today could stay hidden
+  until you changed the filter. This has been the case since v1.0
+- The expanded Add button on a group's page no longer gets clipped
 - Swiping a shared (group) expense in Records no longer risks deleting it from
   your side only; it now points you to the form
+- Snackbars with an action, such as "Set up" after signing in, now dismiss
+  themselves instead of staying on screen
 - Pulling to refresh Records while a search is active now finishes when the
   searched list has reloaded, instead of waiting on the unfiltered list
 - Dialogs for new categories and deletes no longer read colours from the page
   behind them, a known source of crashes when that page goes away first
+- The code boxes in the sign-in sheet keep focus after you resend a code
 
 ## [v1.0.5](https://github.com/saranzafar/expense-tracker-flutter-mobile-app/releases/tag/v1.0.5)
 

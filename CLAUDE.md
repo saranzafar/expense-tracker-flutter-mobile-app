@@ -15,7 +15,7 @@ its own opt-in. Neither ever turns the other on.
   baked into the Android `applicationId` `com.example.xpense_traker`, which is
   the install identity of every shipped release and the package name registered
   on the OAuth clients. **Do not rename it.**)
-- Version lives in `pubspec.yaml` (`version: 1.0.5+6`). The UI never hardcodes
+- Version lives in `pubspec.yaml` (`version: 1.1.0+7`). The UI never hardcodes
   it — `appVersionProvider` reads it via `package_info_plus` at runtime.
 - **Signing identity changed at v1.0.3.** The original release keystore was lost
   in a laptop migration, so v1.0.3 onward is signed with a new key and cannot
@@ -35,7 +35,9 @@ dart run build_runner build --delete-conflicting-outputs   # after ANY drift sch
 flutter run                                                # debug on a connected device
 flutter analyze
 flutter test
-flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols/<version>
+tool/build_release.sh [env/prod.json]   # guarded release build: refuses if SUPABASE_URL, SUPABASE_ANON_KEY
+                                         # or GOOGLE_SERVER_CLIENT_ID is empty, then runs flutter build apk
+                                         # --release --split-per-abi --obfuscate --dart-define-from-file=...
 ```
 
 Release signing, Google Cloud OAuth setup, and the release checklist live in
@@ -216,6 +218,16 @@ on `GroupSyncService`. Rules:
 - `test/integration/group_sync_integration_test.dart` runs two real users
   against the local stack when `SUPABASE_URL`/`SUPABASE_ANON_KEY` are passed
   as `--dart-define`s; otherwise it is skipped.
+
+**Account deletion (`features/account/`).** Settings → Account → Delete account
+calls `AccountRepo.deleteAccount`, which invokes the `delete-account` Edge
+Function (`supabase/functions/delete-account`): it verifies the JWT, runs
+`delete_my_account()` as the caller, then deletes the `auth.users` row with the
+service role. The app then signs out locally and **leaves all local data alone**
+(records, backup, cached groups stay readable, nothing syncs). The function must
+be deployed by hand (`supabase functions deploy delete-account`); local
+`config.toml` keeps the edge runtime off. Policy docs: `docs/privacy-policy.md`,
+`docs/play-data-safety.md`. Release builds go through `tool/build_release.sh`.
 
 **The project-payment ↔ income invariant.** Every `ProjectPayments` row has a
 mirrored `Records` row of type `income` whose `projectPaymentId` points back at

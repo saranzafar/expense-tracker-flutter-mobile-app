@@ -39,6 +39,7 @@ final accountRepoProvider = Provider<AccountRepo?>((ref) {
   return AccountRepo(
     auth: client.auth,
     profiles: SupabaseProfileStore(client),
+    deleter: EdgeFunctionAccountDeleter(client),
     google: ref.watch(googleIdentityProvider),
   );
 });

@@ -1,0 +1,99 @@
+# Privacy Policy — Xpense Tracker
+
+_Last updated: 2026-11-09 · App version 1.1.0_
+
+Xpense Tracker is an offline-first personal finance app. This page says what
+leaves your device, when, and how to get it deleted.
+
+> Before publishing: fill in the contact email and the Supabase region below,
+> and host this page at a public URL for the Play Console privacy-policy field.
+
+## The short version
+
+- Your records, loans and projects stay on your phone. They are never uploaded
+  unless you turn on Drive backup, and then only to your own Google Drive.
+- If you use **Groups**, the group data you create is stored on a server so the
+  other members can see it.
+- There is no analytics, advertising or tracking in the app.
+- You can delete your account inside the app: **Settings → Account → Delete
+  account**.
+
+## What stays on your device
+
+Records (expenses, income, loans), categories, projects and payments, loan
+instalments, settings and the cached copy of your groups live in a SQLite
+database and preferences on your phone. The app works fully with no account and
+no network. We do not receive this data.
+
+## Google Drive backup (optional)
+
+If you connect Drive backup, the app uploads one file, `xpense-backup.sqlite`,
+to the **app data folder** of your own Google Drive. That folder is private to
+this app and invisible in the Drive interface. The backup contains your records
+and settings. It goes to your Google account, not to us. You can disconnect at
+any time under Settings → Backup. Delete the backup from your Google account
+settings (Manage third-party apps) if you want it gone.
+
+## Account and Groups (optional)
+
+Signing in is only needed for Groups. You sign in with Google or with a 6-digit
+code sent to your email. Signing in does not enable Drive backup.
+
+When you use Groups, this is stored on our server (a Supabase project hosted in
+**[region]**):
+
+| Data | Why |
+| --- | --- |
+| Email address | Sign-in |
+| Display name | Shown to other members of your groups |
+| Account identifier | Linking you to your memberships |
+| Group names, currency and member list (including placeholder members you add by name) | Running the group |
+| Group expenses (amount, description, category name, date, who paid, how it was split) | Computing balances for the group |
+| Settlements between members | Computing balances for the group |
+
+Only members of a group can read that group's data. Your personal records are
+**not** uploaded; a group expense creates a record on your device for your own
+share only.
+
+Data is used only to provide Groups. It is not sold, not shared with third
+parties for their own use, and not used for advertising. Our hosting provider
+(Supabase) and, for sign-in, Google process it on our behalf. Email codes are
+sent through our email provider.
+
+## Deleting your data
+
+Open **Settings → Account → Delete account**. This:
+
+- removes your profile and your sign-in from the server;
+- turns your membership in each group into "Former member" so the other
+  members' balances stay correct. Your name and account link are removed;
+- leaves everything on your phone untouched, including cached groups, which
+  stay readable offline but no longer sync.
+
+Group expenses you entered remain in the group history, attributed to "Former
+member", because other members' balances depend on them. To have specific
+expenses removed, delete them in the group before deleting your account.
+
+If you cannot open the app, email **[contact email]** from the address on the
+account and we will delete it.
+
+Drive backups and local data are yours to delete: remove the backup from your
+Google account, and clear app data or uninstall to wipe the phone copy.
+
+## Retention
+
+Server data is kept while your account exists and removed or anonymised when you
+delete it. Server logs kept by our hosting provider are retained for a short
+period for security and debugging.
+
+## Children
+
+The app is not directed at children under 13.
+
+## Changes
+
+Changes to this policy are listed here with a new "last updated" date.
+
+## Contact
+
+**[contact email]**

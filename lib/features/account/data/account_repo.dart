@@ -42,6 +42,26 @@ class SupabaseProfileStore implements ProfileStore {
   }
 }
 
+/// Server-side account removal. Behind an interface for the same reason as
+/// [ProfileStore].
+abstract interface class AccountDeleter {
+  /// Deletes the caller's server data and auth user. Throws on failure.
+  Future<void> deleteMyAccount();
+}
+
+/// Calls the `delete-account` Edge Function, which verifies the caller's JWT,
+/// runs `delete_my_account()` and removes the auth user with the service role.
+class EdgeFunctionAccountDeleter implements AccountDeleter {
+  EdgeFunctionAccountDeleter(this._client);
+  final SupabaseClient _client;
+
+  @override
+  Future<void> deleteMyAccount() async {
+    // invoke() throws FunctionException on non-2xx responses.
+    await _client.functions.invoke('delete-account');
+  }
+}
+
 /// Sign-in for Groups. Knows nothing about Drive backup: signing in here never
 /// enables it, and [signOut] leaves the Google/Drive connection alone.
 class AccountRepo {
@@ -49,13 +69,16 @@ class AccountRepo {
     required GoTrueClient auth,
     required ProfileStore profiles,
     required GoogleIdentity google,
+    AccountDeleter? deleter,
   })  : _auth = auth,
         _profiles = profiles,
-        _google = google;
+        _google = google,
+        _deleter = deleter;
 
   final GoTrueClient _auth;
   final ProfileStore _profiles;
   final GoogleIdentity _google;
+  final AccountDeleter? _deleter;
 
   static final _emailRe = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
   static final _codeRe = RegExp(r'^\d{6}$');
@@ -109,6 +132,29 @@ class AccountRepo {
 
   /// Ends the Supabase session only.
   Future<void> signOut() => _guard(() => _auth.signOut());
+
+  /// Deletes the server account, then ends the session locally. Local data
+  /// (records, backup, cached groups) is left untouched; the cached groups stay
+  /// readable but nothing syncs without a session.
+  Future<void> deleteAccount() async {
+    final deleter = _deleter;
+    if (deleter == null) {
+      throw const AccountException('Account deletion is not available.');
+    }
+    try {
+      await _guard(deleter.deleteMyAccount);
+    } on FunctionException catch (e) {
+      throw AccountException(e.status == 401
+          ? 'Your session has expired. Sign in again, then retry.'
+          : 'Could not delete the account. Try again.');
+    }
+    try {
+      // The user no longer exists server-side, so a global sign-out would 401.
+      await _auth.signOut(scope: SignOutScope.local);
+    } catch (e) {
+      debugPrint('[account] local sign-out after delete failed: $e');
+    }
+  }
 
   Future<void> _ensureProfile(User? user,
       {String? preferredName, required String email}) async {

@@ -7,6 +7,7 @@ import '../../../core/theme.dart';
 import '../../backup/data/backup_prefs.dart';
 import '../../backup/data/google_auth.dart';
 import '../../backup/ui/backup_page.dart';
+import '../../shared/app_dialogs.dart';
 import '../../shared/app_sheet.dart';
 import '../data/account_providers.dart';
 import '../data/account_repo.dart';
@@ -121,6 +122,31 @@ class _SignedInSheetState extends ConsumerState<_SignedInSheet> {
     }
   }
 
+  Future<void> _delete() async {
+    final ok = await confirmDestructive(
+      context,
+      title: 'Delete account?',
+      message: 'This removes your Groups account from the server. You will '
+          'show as "Former member" in your groups and other members keep '
+          'their balances. Your records, loans, projects and Drive backup on '
+          'this device are not touched.',
+      confirmLabel: 'Delete account',
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(accountRepoProvider)!.deleteAccount();
+      if (mounted) Navigator.pop(context);
+    } on AccountException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authSessionProvider).valueOrNull?.user;
@@ -156,6 +182,11 @@ class _SignedInSheetState extends ConsumerState<_SignedInSheet> {
             OutlinedButton(
               onPressed: _busy ? null : _signOut,
               child: const Text('Sign out of Groups'),
+            ),
+            TextButton(
+              onPressed: _busy ? null : _delete,
+              child: Text('Delete account',
+                  style: TextStyle(color: context.palette.dangerContent)),
             ),
             const SizedBox(height: AppSpacing.sm),
             Text('Drive backup stays connected. Manage it under Backup.',
