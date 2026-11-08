@@ -11,18 +11,45 @@ class AppRadii {
   static const double inner = 14;
   static const double chip = 12;
   static const double pill = 100;
+
+  /// Settings / backup tiles and grouped panels — between [inner] and [card].
+  static const double tile = 16;
+
+  /// Large rounded panels (the about-page hero). Sits between [card] and [hero].
+  static const double panel = 24;
+
+  /// Drag handles and thin bars (2dp radius = fully round at 4dp tall).
+  static const double handle = 2;
 }
 
 /// 8pt spacing scale. Use these instead of ad-hoc gaps so vertical rhythm is
 /// consistent everywhere.
 class AppSpacing {
+  /// Hairline gap between a label and its value.
+  static const double xxs = 2;
   static const double xs = 4;
+
+  /// Off the 4pt grid on purpose: icon-to-label gaps and dense chip padding
+  /// that read too tight at [xs] and too loose at [sm].
+  static const double tight = 6;
   static const double sm = 8;
+  static const double snug = 10;
   static const double md = 12;
+  static const double cozy = 14;
   static const double lg = 16;
+  static const double roomy = 18;
   static const double xl = 20;
   static const double xxl = 24;
+  static const double jumbo = 28;
   static const double xxxl = 32;
+
+  /// Minimum interactive size (Material / WCAG 2.5.5). Grow the hit area to
+  /// this, not the visual.
+  static const double tapTarget = 48;
+
+  /// Bottom padding for scroll views, so the last row clears the floating
+  /// nav bar.
+  static const double navClearance = 120;
 }
 
 /// Tabular figures — makes digits equal-width so animated money doesn't jitter
@@ -671,4 +698,38 @@ class AppTextStyles {
     letterSpacing: 1.2,
     fontFeatures: _kTabular,
   );
+
+  /// 11pt caption — chart axis labels, stat captions, badges. Same weight and
+  /// tracking as [caption], one point smaller. Nothing in the app is below this.
+  static TextStyle micro = caption.copyWith(fontSize: 11);
+
+  /// 13pt caption — compact buttons and chips.
+  static TextStyle small = caption.copyWith(fontSize: 13);
+
+  /// [small] at bold weight — figures under a stat caption.
+  static TextStyle metric = small.copyWith(fontWeight: FontWeight.w700);
+
+  /// Headline sized up for onboarding slide titles.
+  static TextStyle headlineLg = headline.copyWith(fontSize: 26);
+
+  /// Initials in a circular avatar.
+  static TextStyle avatarInitials = headline.copyWith(fontSize: 20);
+
+  /// The big amount field on record / loan / project forms.
+  static TextStyle amountInput = display.copyWith(fontSize: 32);
+
+  /// The Home balance.
+  static TextStyle heroAmount = display.copyWith(fontSize: 44);
+
+  /// Bottom-nav label.
+  static TextStyle navLabel = GoogleFonts.plusJakartaSans(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1,
+    fontFeatures: _kTabular,
+  );
+
+  /// A single emoji glyph. Deliberately no tabular figures or custom family:
+  /// it is a pictograph, not text.
+  static const TextStyle emoji = TextStyle(fontSize: 22);
 }
