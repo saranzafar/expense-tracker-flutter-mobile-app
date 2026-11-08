@@ -63,6 +63,9 @@ abstract final class AppIcons {
   static const lock = Icons.lock_rounded;
   static const visible = Icons.visibility_rounded;
   static const hidden = Icons.visibility_off_rounded;
+  // ── Added by the token pass ─────────────────────────────────────────────
+  static const lockOpen = Icons.lock_open_rounded;
+  static const checkCircleOutline = Icons.check_circle_outline_rounded;
 }
 
 /// Icon size scale. Nothing outside this list.
