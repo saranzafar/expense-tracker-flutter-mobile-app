@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -6,6 +7,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:uuid/uuid.dart';
+
+import '../core/balances.dart';
 
 part 'database.g.dart';
 
@@ -44,6 +47,11 @@ class Records extends Table {
   /// (see [ProjectPayments]). Used to keep the two in sync on edit/delete.
   TextColumn get projectPaymentId => text().nullable()();
 
+  /// When set, this expense record is **my share** of a group expense (see
+  /// [GroupExpenses]). Amount and date are owned by the group; only the local
+  /// category may be edited. See `applyGroupExpense`.
+  TextColumn get groupExpenseId => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -58,6 +66,15 @@ class DashboardStats {
   final int outstandingLoanCount;
   final int outstandingBorrowedCount;
 
+  /// Σ over groups (in the app currency) of positive net positions: what
+  /// others owe you. Cash is not counted in [availableBalance] separately,
+  /// see there.
+  final int groupOwedToYou;
+
+  /// Σ over groups (in the app currency) of negative net positions, as a
+  /// positive number: what you owe others.
+  final int groupYouOwe;
+
   const DashboardStats({
     required this.incomeMinor,
     required this.expenseMinor,
@@ -67,6 +84,8 @@ class DashboardStats {
     required this.monthExpenseMinor,
     required this.outstandingLoanCount,
     required this.outstandingBorrowedCount,
+    this.groupOwedToYou = 0,
+    this.groupYouOwe = 0,
   });
 
   /// Cash you can actually spend right now.
@@ -80,8 +99,18 @@ class DashboardStats {
   /// deducted on top. It stayed invisible while the number could only move
   /// once. Instalments make it obvious — every repayment you made would have
   /// *raised* your balance, which is backwards — so the sign is fixed here.
+  ///
+  /// Groups: the ledger only holds **your share** of a group expense, but if
+  /// you paid for everyone the whole amount left your pocket. Subtracting your
+  /// net group position (owed to you minus what you owe) makes the number
+  /// cash-correct: paying 1000 for five takes 200 (share) + 800 (owed to you)
+  /// off. Settlements are not ledger records, so they move only the position.
   int get availableBalance =>
-      incomeMinor - expenseMinor - outstandingLoanMinor + outstandingBorrowedMinor;
+      incomeMinor -
+      expenseMinor -
+      outstandingLoanMinor +
+      outstandingBorrowedMinor -
+      (groupOwedToYou - groupYouOwe);
 
   static const empty = DashboardStats(
     incomeMinor: 0,
@@ -156,14 +185,170 @@ class LoanPayments extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+// ── Groups (local cache of the Supabase schema, v8) ───────────────────────────
+// Column names mirror the server (see supabase/migrations). Timestamps from the
+// server are stored as drift DateTime (second precision); `updatedAt` is the
+// server stamp once synced and the device clock for a not-yet-synced local edit.
+
+@DataClassName('GroupRow')
+class Groups extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get currency => text()();
+
+  /// Null until the server has confirmed the group (the code is server-made).
+  TextColumn get joinCode => text().nullable()();
+  BoolColumn get simplifyDebts =>
+      boolean().withDefault(const Constant(false))();
+  TextColumn get createdBy => text().nullable()();
+  DateTimeColumn get updatedAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  /// LOCAL ONLY. My `GroupMembers.id` in this group. Stored rather than derived
+  /// from the signed-in user so the balance stays correct while signed out or
+  /// signed in as a different account. Never overwritten by a pull.
+  TextColumn get myMemberId => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('GroupMemberRow')
+class GroupMembers extends Table {
+  TextColumn get id => text()();
+  TextColumn get groupId => text()();
+
+  /// Null = placeholder (a person without the app).
+  TextColumn get userId => text().nullable()();
+  TextColumn get displayName => text()();
+  TextColumn get role => text().withDefault(const Constant('member'))();
+  DateTimeColumn get updatedAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get leftAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('GroupExpenseRow')
+class GroupExpenses extends Table {
+  TextColumn get id => text()();
+  TextColumn get groupId => text()();
+  TextColumn get paidByMemberId => text()();
+  IntColumn get amountMinor => integer()();
+  TextColumn get description => text().nullable()();
+
+  /// A name, not an id: categories are per-device.
+  TextColumn get categoryName => text().nullable()();
+  DateTimeColumn get occurredAt => dateTime()();
+  TextColumn get splitMode => text()();
+  TextColumn get createdByMemberId => text()();
+  TextColumn get updatedByMemberId => text()();
+  DateTimeColumn get updatedAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('ExpenseShareRow')
+class ExpenseShares extends Table {
+  TextColumn get expenseId => text()();
+  TextColumn get memberId => text()();
+  IntColumn get owedMinor => integer()();
+
+  /// Percent / shares input, kept only so the split can be re-edited.
+  RealColumn get weight => real().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {expenseId, memberId};
+}
+
+@DataClassName('SettlementRow')
+class Settlements extends Table {
+  TextColumn get id => text()();
+  TextColumn get groupId => text()();
+  TextColumn get fromMemberId => text()();
+  TextColumn get toMemberId => text()();
+  IntColumn get amountMinor => integer()();
+  DateTimeColumn get occurredAt => dateTime()();
+  DateTimeColumn get updatedAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// The outbox. One row per queued RPC, drained in `id` order.
+///
+/// [lastError] is set **only** for a permanent (validation / permission /
+/// conflict) rejection: such a row is parked, never retried, and does not block
+/// the ones behind it. A transient failure only bumps [attempts].
+@DataClassName('PendingOpRow')
+class PendingOps extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// `createGroup`, `addPlaceholder`, `claimPlaceholder`, `leaveGroup`,
+  /// `upsertExpense`, `deleteExpense`, `upsertSettlement`, `deleteSettlement`.
+  TextColumn get kind => text()();
+
+  /// The RPC arguments, as the PostgREST named-param map.
+  TextColumn get payloadJson => text()();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+  TextColumn get lastError => text().nullable()();
+
+  /// The row this op is about (expense / settlement / member / group id). Lets
+  /// a pull skip a row whose newer local edit is still queued.
+  TextColumn get entityId => text().nullable()();
+  TextColumn get groupId => text().nullable()();
+}
+
+@DataClassName('SyncStateRow')
+class SyncState extends Table {
+  TextColumn get groupId => text()();
+  DateTimeColumn get lastPulledAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {groupId};
+}
+
+/// Thrown when something tries to delete a group-mirrored record, or change its
+/// amount / date, from the personal side. The group owns those facts.
+class GroupMirrorLockedException implements Exception {
+  GroupMirrorLockedException(this.groupExpenseId, this.recordId);
+  final String groupExpenseId;
+  final String recordId;
+  @override
+  String toString() =>
+      'GroupMirrorLockedException(record $recordId mirrors group expense $groupExpenseId)';
+}
+
 @DriftDatabase(
-    tables: [Records, Categories, Projects, ProjectPayments, LoanPayments])
+    tables: [
+      Records,
+      Categories,
+      Projects,
+      ProjectPayments,
+      LoanPayments,
+      Groups,
+      GroupMembers,
+      GroupExpenses,
+      ExpenseShares,
+      Settlements,
+      PendingOps,
+      SyncState,
+    ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -216,6 +401,19 @@ class AppDatabase extends _$AppDatabase {
             // simply starts with no instalments, which reads as "nothing
             // repaid yet" — exactly what it meant before this table existed.
             await m.createTable(loanPayments);
+          }
+          if (from < 8) {
+            // Groups cache + outbox. No backfill: there were no groups before
+            // v8. Existing records are untouched; groupExpenseId is NULL for
+            // all of them, which is exactly "not a group mirror".
+            await m.createTable(groups);
+            await m.createTable(groupMembers);
+            await m.createTable(groupExpenses);
+            await m.createTable(expenseShares);
+            await m.createTable(settlements);
+            await m.createTable(pendingOps);
+            await m.createTable(syncState);
+            await m.addColumn(records, records.groupExpenseId);
           }
         },
       );
@@ -317,13 +515,53 @@ class AppDatabase extends _$AppDatabase {
     return v?.year;
   }
 
-  Future<void> upsertRecord(RecordsCompanion data) =>
-      into(records).insertOnConflictUpdate(data);
+  /// Insert or update a record.
+  ///
+  /// A group-mirrored record (my share of a group expense) may only change its
+  /// category: amount, date, type and description belong to the group, so a
+  /// personal edit of them would silently diverge from what everyone else
+  /// sees. Throws [GroupMirrorLockedException]; the form should route to the
+  /// group instead.
+  Future<void> upsertRecord(RecordsCompanion data) async {
+    if (data.id.present) {
+      final existing = await (select(records)
+            ..where((r) => r.id.equals(data.id.value)))
+          .getSingleOrNull();
+      final gid = existing?.groupExpenseId;
+      if (existing != null && gid != null) {
+        final changesLocked =
+            (data.amountMinor.present &&
+                data.amountMinor.value != existing.amountMinor) ||
+            (data.occurredAt.present &&
+                !data.occurredAt.value.isAtSameMomentAs(existing.occurredAt)) ||
+            (data.type.present && data.type.value != existing.type) ||
+            (data.description.present &&
+                data.description.value != existing.description) ||
+            (data.groupExpenseId.present && data.groupExpenseId.value != gid);
+        if (changesLocked) throw GroupMirrorLockedException(gid, existing.id);
+        // Only the local category is editable.
+        await (update(records)..where((r) => r.id.equals(existing.id))).write(
+          RecordsCompanion(
+            categoryId: data.categoryId.present
+                ? data.categoryId
+                : const Value.absent(),
+          ),
+        );
+        return;
+      }
+    }
+    await into(records).insertOnConflictUpdate(data);
+  }
 
   Future<int> deleteRecord(String id) async {
     return transaction(() async {
       final row =
           await (select(records)..where((r) => r.id.equals(id))).getSingleOrNull();
+      final groupExpenseId = row?.groupExpenseId;
+      if (groupExpenseId != null) {
+        // A personal delete must not secretly remove a shared expense.
+        throw GroupMirrorLockedException(groupExpenseId, id);
+      }
       // If this record is the money side of a project payment, drop the
       // payment too so the project's "Paid" total stays consistent.
       final paymentId = row?.projectPaymentId;
@@ -472,12 +710,24 @@ class AppDatabase extends _$AppDatabase {
     await (delete(categories)..where((c) => c.id.equals(id))).go();
   }
 
-  Stream<DashboardStats> watchStats() {
-    // Two streams because outstanding is now `principal - repaid`: the numbers
-    // have to recompute when either side moves, and a record-only watch would
-    // leave the dashboard stale after an instalment.
-    return Rx.combineLatest2<List<RecordRow>, Map<String, int>, DashboardStats>(
-        select(records).watch(), watchRepaidTotals(), (rows, repaidBy) {
+  /// [currencyCode] limits the group position to groups in the app currency
+  /// (there is no FX conversion; other-currency groups are shown separately).
+  /// Null includes every group.
+  Stream<DashboardStats> watchStats({String? currencyCode}) {
+    // Three streams: records, loan repaid totals (outstanding is `principal -
+    // repaid`) and the group position (settlements are not ledger records, so
+    // a records-only watch would go stale after one).
+    return Rx.combineLatest3<List<RecordRow>, Map<String, int>,
+            Map<String, int>, DashboardStats>(
+        select(records).watch(),
+        watchRepaidTotals(),
+        watchGroupPositions(currencyCode: currencyCode),
+        (rows, repaidBy, positions) {
+      int owedToYou = 0, youOwe = 0;
+      for (final v in positions.values) {
+        if (v > 0) owedToYou += v;
+        if (v < 0) youOwe += -v;
+      }
       final now = DateTime.now();
       final monthStart = DateTime(now.year, now.month, 1);
       final nextMonth = DateTime(now.year, now.month + 1, 1);
@@ -533,9 +783,610 @@ class AppDatabase extends _$AppDatabase {
         monthExpenseMinor: monthExp,
         outstandingLoanCount: outCount,
         outstandingBorrowedCount: outBorrowedCount,
+        groupOwedToYou: owedToYou,
+        groupYouOwe: youOwe,
       );
     });
   }
+
+  // ── Groups ──────────────────────────────────────────────────────────────────
+  //
+  // Local-first: every write is ONE transaction that changes the local cache,
+  // maintains the share record (the mirror invariant) and enqueues the RPC in
+  // `pending_ops`. Callers then kick `GroupSyncService.drain()`.
+
+  Stream<List<GroupRow>> watchGroups() => (select(groups)
+        ..where((g) => g.deletedAt.isNull())
+        ..orderBy([(g) => OrderingTerm.asc(g.name)]))
+      .watch();
+
+  Stream<GroupRow?> watchGroup(String id) =>
+      (select(groups)..where((g) => g.id.equals(id))).watchSingleOrNull();
+
+  Stream<List<GroupMemberRow>> watchGroupMembers(String groupId) =>
+      (select(groupMembers)
+            ..where((m) => m.groupId.equals(groupId))
+            ..orderBy([(m) => OrderingTerm.asc(m.displayName)]))
+          .watch();
+
+  /// Live (non-deleted) expenses, newest first. [limit] paginates like Records.
+  Stream<List<GroupExpenseRow>> watchGroupExpenses(String groupId,
+      {int? limit}) {
+    final q = select(groupExpenses)
+      ..where((e) => e.groupId.equals(groupId) & e.deletedAt.isNull())
+      ..orderBy([
+        (e) => OrderingTerm.desc(e.occurredAt),
+        (e) => OrderingTerm.desc(e.updatedAt),
+      ]);
+    if (limit != null) q.limit(limit);
+    return q.watch();
+  }
+
+  Stream<List<ExpenseShareRow>> watchSharesForExpense(String expenseId) =>
+      (select(expenseShares)..where((s) => s.expenseId.equals(expenseId)))
+          .watch();
+
+  Stream<List<SettlementRow>> watchGroupSettlements(String groupId) =>
+      (select(settlements)
+            ..where((s) => s.groupId.equals(groupId) & s.deletedAt.isNull())
+            ..orderBy([(s) => OrderingTerm.desc(s.occurredAt)]))
+          .watch();
+
+  /// My member id in [groupId], or null if unknown (not yet synced).
+  Stream<String?> watchMyMemberId(String groupId) => (selectOnly(groups)
+        ..addColumns([groups.myMemberId])
+        ..where(groups.id.equals(groupId)))
+      .watchSingleOrNull()
+      .map((r) => r?.read(groups.myMemberId));
+
+  /// Inputs for `netBalances` / `simplifyDebts` for one group.
+  Stream<({List<GroupExpenseLite> expenses, List<SettlementLite> settlements})>
+      watchGroupBalanceInputs(String groupId) {
+    final exp = (select(groupExpenses)
+          ..where((e) => e.groupId.equals(groupId) & e.deletedAt.isNull()))
+        .watch();
+    final shares = (select(expenseShares)).watch();
+    final sett = (select(settlements)
+          ..where((s) => s.groupId.equals(groupId) & s.deletedAt.isNull()))
+        .watch();
+    return Rx.combineLatest3(exp, shares, sett, (e, sh, st) {
+      final byExpense = <String, Map<String, int>>{};
+      for (final s in sh) {
+        (byExpense[s.expenseId] ??= {})[s.memberId] = s.owedMinor;
+      }
+      return (
+        expenses: [
+          for (final x in e)
+            GroupExpenseLite(
+                paidBy: x.paidByMemberId, shares: byExpense[x.id] ?? const {}),
+        ],
+        settlements: [
+          for (final x in st)
+            SettlementLite(
+                from: x.fromMemberId, to: x.toMemberId, amountMinor: x.amountMinor),
+        ],
+      );
+    });
+  }
+
+  /// groupId → my net position, for groups with a known `myMemberId` whose
+  /// currency equals [currencyCode] (null = every currency).
+  ///
+  /// `Σ(expenses I paid) − Σ(my shares) + Σ(settlements I paid out) −
+  /// Σ(settlements paid to me)`. Positive = others owe me.
+  Stream<Map<String, int>> watchGroupPositions({String? currencyCode}) {
+    return Rx.combineLatest4<List<GroupRow>, List<GroupExpenseRow>,
+        List<ExpenseShareRow>, List<SettlementRow>, Map<String, int>>(
+      (select(groups)..where((g) => g.deletedAt.isNull())).watch(),
+      (select(groupExpenses)..where((e) => e.deletedAt.isNull())).watch(),
+      select(expenseShares).watch(),
+      (select(settlements)..where((s) => s.deletedAt.isNull())).watch(),
+      (gs, es, shares, ss) {
+        final want = currencyCode?.toUpperCase();
+        final mine = <String, String>{}; // groupId -> my member id
+        for (final g in gs) {
+          final m = g.myMemberId;
+          if (m == null) continue;
+          if (want != null && g.currency.toUpperCase() != want) continue;
+          mine[g.id] = m;
+        }
+        final pos = <String, int>{for (final id in mine.keys) id: 0};
+        final groupOf = <String, String>{};
+        for (final e in es) {
+          final me = mine[e.groupId];
+          if (me == null) continue;
+          groupOf[e.id] = e.groupId;
+          if (e.paidByMemberId == me) {
+            pos[e.groupId] = pos[e.groupId]! + e.amountMinor;
+          }
+        }
+        for (final s in shares) {
+          final gid = groupOf[s.expenseId];
+          if (gid == null || s.memberId != mine[gid]) continue;
+          pos[gid] = pos[gid]! - s.owedMinor;
+        }
+        for (final s in ss) {
+          final me = mine[s.groupId];
+          if (me == null) continue;
+          if (s.fromMemberId == me) pos[s.groupId] = pos[s.groupId]! + s.amountMinor;
+          if (s.toMemberId == me) pos[s.groupId] = pos[s.groupId]! - s.amountMinor;
+        }
+        return pos;
+      },
+    );
+  }
+
+  // ── Outbox ──
+
+  /// Ops still waiting to be sent (excludes parked, permanently-failed ones).
+  Stream<int> watchPendingOpsCount() {
+    final c = pendingOps.id.count();
+    return (selectOnly(pendingOps)
+          ..addColumns([c])
+          ..where(pendingOps.lastError.isNull()))
+        .watchSingle()
+        .map((r) => r.read(c) ?? 0);
+  }
+
+  Stream<List<PendingOpRow>> watchFailedOps() => (select(pendingOps)
+        ..where((o) => o.lastError.isNotNull())
+        ..orderBy([(o) => OrderingTerm.asc(o.id)]))
+      .watch();
+
+  /// Sendable ops in enqueue order.
+  Future<List<PendingOpRow>> sendableOps() => (select(pendingOps)
+        ..where((o) => o.lastError.isNull())
+        ..orderBy([(o) => OrderingTerm.asc(o.id)]))
+      .get();
+
+  Future<Set<String>> pendingEntityIds() async {
+    final rows = await sendableOps();
+    return {
+      for (final o in rows)
+        if (o.entityId != null) o.entityId!,
+    };
+  }
+
+  Future<void> deleteOp(int id) =>
+      (delete(pendingOps)..where((o) => o.id.equals(id))).go();
+
+  Future<void> markOpFailed(int id, String error) =>
+      (update(pendingOps)..where((o) => o.id.equals(id))).write(
+        PendingOpsCompanion(
+          lastError: Value(error),
+          attempts: const Value.absent(),
+        ),
+      );
+
+  Future<void> bumpOpAttempts(int id) => customStatement(
+      'UPDATE pending_ops SET attempts = attempts + 1 WHERE id = ?', [id]);
+
+  /// Un-park permanently failed ops so the next drain tries them again.
+  Future<void> retryFailedOps() =>
+      (update(pendingOps)..where((o) => o.lastError.isNotNull()))
+          .write(const PendingOpsCompanion(lastError: Value(null)));
+
+  Future<void> discardOp(int id) => deleteOp(id);
+
+  Future<void> _enqueue(
+    String kind,
+    Map<String, dynamic> payload, {
+    String? entityId,
+    String? groupId,
+  }) =>
+      into(pendingOps).insert(PendingOpsCompanion.insert(
+        kind: kind,
+        payloadJson: jsonEncode(payload),
+        entityId: Value(entityId),
+        groupId: Value(groupId),
+      ));
+
+  // ── Local-first writes ──
+
+  /// Creates a group locally (owner + placeholders, all ids client-made so the
+  /// server rows match the cache) and queues `create_group`. Returns the id.
+  Future<String> createGroupLocal({
+    String? id,
+    required String name,
+    required String currency,
+    required String ownerUserId,
+    required String ownerDisplayName,
+    List<String> placeholderNames = const [],
+  }) async {
+    final gid = id ?? _uuid.v4();
+    final ownerMemberId = _uuid.v4();
+    final names = [for (final n in placeholderNames) n.trim()];
+    final placeholderIds = [for (final _ in names) _uuid.v4()];
+    final cleanName = name.trim();
+    final cleanCurrency = currency.trim();
+    await transaction(() async {
+      await into(groups).insert(GroupsCompanion.insert(
+        id: gid,
+        name: cleanName,
+        currency: cleanCurrency,
+        createdBy: Value(ownerUserId),
+        myMemberId: Value(ownerMemberId),
+      ));
+      await into(groupMembers).insert(GroupMembersCompanion.insert(
+        id: ownerMemberId,
+        groupId: gid,
+        userId: Value(ownerUserId),
+        displayName: ownerDisplayName,
+        role: const Value('owner'),
+      ));
+      for (var i = 0; i < names.length; i++) {
+        await into(groupMembers).insert(GroupMembersCompanion.insert(
+          id: placeholderIds[i],
+          groupId: gid,
+          displayName: names[i],
+        ));
+      }
+      await _enqueue(
+        'createGroup',
+        {
+          'p_id': gid,
+          'p_name': cleanName,
+          'p_currency': cleanCurrency,
+          'p_placeholder_names': names,
+          'p_owner_member_id': ownerMemberId,
+          'p_placeholder_ids': placeholderIds,
+        },
+        entityId: gid,
+        groupId: gid,
+      );
+    });
+    return gid;
+  }
+
+  /// Adds a placeholder person to a group. Returns the new member id.
+  Future<String> addPlaceholder(String groupId, String name) async {
+    final mid = _uuid.v4();
+    final clean = name.trim();
+    await transaction(() async {
+      await into(groupMembers).insert(GroupMembersCompanion.insert(
+        id: mid,
+        groupId: groupId,
+        displayName: clean,
+      ));
+      await _enqueue(
+        'addPlaceholder',
+        {'p_group_id': groupId, 'p_name': clean, 'p_id': mid},
+        entityId: mid,
+        groupId: groupId,
+      );
+    });
+    return mid;
+  }
+
+  /// "That placeholder is me." Binds the placeholder to [myUserId], drops my
+  /// fresh membership row (the server deletes it too) and points `myMemberId`
+  /// at the placeholder so its expense history is mine. Requires that I already
+  /// joined the group (the server rejects a claim from a non-member).
+  Future<void> claimPlaceholder({
+    required String placeholderId,
+    required String myUserId,
+  }) async {
+    await transaction(() async {
+      final target = await (select(groupMembers)
+            ..where((m) => m.id.equals(placeholderId)))
+          .getSingle();
+      final g = await (select(groups)..where((g) => g.id.equals(target.groupId)))
+          .getSingleOrNull();
+      final oldMe = g?.myMemberId;
+      await (update(groupMembers)..where((m) => m.id.equals(placeholderId)))
+          .write(GroupMembersCompanion(
+        userId: Value(myUserId),
+        updatedAt: Value(DateTime.now()),
+      ));
+      if (oldMe != null && oldMe != placeholderId) {
+        await (delete(groupMembers)..where((m) => m.id.equals(oldMe))).go();
+      }
+      await (update(groups)..where((x) => x.id.equals(target.groupId)))
+          .write(GroupsCompanion(myMemberId: Value(placeholderId)));
+      await _enqueue(
+        'claimPlaceholder',
+        {'p_member_id': placeholderId},
+        entityId: placeholderId,
+        groupId: target.groupId,
+      );
+    });
+  }
+
+  /// Saves (creates or edits) a group expense. ONE transaction: upsert the
+  /// expense, replace its shares, write/update/remove **my** mirror record,
+  /// enqueue `upsert_expense`. [shares] is memberId → owed minor units and must
+  /// sum to the amount (the server rejects anything else permanently).
+  Future<void> saveGroupExpense({
+    required GroupExpensesCompanion expense,
+    required Map<String, int> shares,
+    required String myMemberId,
+    String? localCategoryId,
+    Map<String, double>? weights,
+  }) async {
+    if (!expense.id.present || !expense.amountMinor.present) {
+      throw ArgumentError('expense needs id and amountMinor');
+    }
+    if (shares.isEmpty) throw ArgumentError('shares must not be empty');
+    if (shares.values.fold(0, (a, b) => a + b) != expense.amountMinor.value) {
+      throw ArgumentError('shares must sum to the expense amount');
+    }
+    await transaction(() async {
+      final id = expense.id.value;
+      final existing = await (select(groupExpenses)
+            ..where((e) => e.id.equals(id)))
+          .getSingleOrNull();
+      var c = expense.copyWith(updatedAt: Value(DateTime.now()));
+      if (existing != null) {
+        c = c.copyWith(createdByMemberId: const Value.absent());
+      } else if (!c.createdByMemberId.present) {
+        c = c.copyWith(createdByMemberId: Value(myMemberId));
+      }
+      if (!c.updatedByMemberId.present) {
+        c = c.copyWith(updatedByMemberId: Value(myMemberId));
+      }
+      await applyGroupExpense(c, shares,
+          weights: weights,
+          myMemberId: myMemberId,
+          localCategoryId: localCategoryId);
+      final row =
+          await (select(groupExpenses)..where((e) => e.id.equals(id))).getSingle();
+      await _enqueue(
+        'upsertExpense',
+        {
+          'p_expense': {
+            'id': row.id,
+            'group_id': row.groupId,
+            'paid_by_member_id': row.paidByMemberId,
+            'amount_minor': row.amountMinor,
+            'description': row.description,
+            'category_name': row.categoryName,
+            'occurred_at': row.occurredAt.toUtc().toIso8601String(),
+            'split_mode': row.splitMode,
+          },
+          'p_shares': [
+            for (final e in shares.entries)
+              {
+                'member_id': e.key,
+                'owed_minor': e.value,
+                if (weights?[e.key] != null) 'weight': weights![e.key],
+              },
+          ],
+        },
+        entityId: row.id,
+        groupId: row.groupId,
+      );
+    });
+  }
+
+  /// Soft-deletes a group expense locally (tombstone), drops my mirror and
+  /// queues `delete_expense`.
+  Future<void> deleteGroupExpense(String id) async {
+    await transaction(() async {
+      final row = await (select(groupExpenses)..where((e) => e.id.equals(id)))
+          .getSingleOrNull();
+      if (row == null) return;
+      await applyGroupExpenseDeleted(id);
+      await _enqueue('deleteExpense', {'p_id': id},
+          entityId: id, groupId: row.groupId);
+    });
+  }
+
+  /// Records "from paid to" locally and queues `record_settlement`.
+  Future<String> recordSettlement({
+    String? id,
+    required String groupId,
+    required String fromMemberId,
+    required String toMemberId,
+    required int amountMinor,
+    DateTime? occurredAt,
+  }) async {
+    final sid = id ?? _uuid.v4();
+    final when = occurredAt ?? DateTime.now();
+    await transaction(() async {
+      await into(settlements).insertOnConflictUpdate(SettlementsCompanion.insert(
+        id: sid,
+        groupId: groupId,
+        fromMemberId: fromMemberId,
+        toMemberId: toMemberId,
+        amountMinor: amountMinor,
+        occurredAt: when,
+        updatedAt: Value(DateTime.now()),
+      ));
+      await _enqueue(
+        'upsertSettlement',
+        {
+          'p_row': {
+            'id': sid,
+            'group_id': groupId,
+            'from_member_id': fromMemberId,
+            'to_member_id': toMemberId,
+            'amount_minor': amountMinor,
+            'occurred_at': when.toUtc().toIso8601String(),
+          },
+        },
+        entityId: sid,
+        groupId: groupId,
+      );
+    });
+    return sid;
+  }
+
+  Future<void> deleteSettlement(String id) async {
+    await transaction(() async {
+      final row = await (select(settlements)..where((s) => s.id.equals(id)))
+          .getSingleOrNull();
+      if (row == null) return;
+      final now = DateTime.now();
+      await (update(settlements)..where((s) => s.id.equals(id))).write(
+          SettlementsCompanion(deletedAt: Value(now), updatedAt: Value(now)));
+      await _enqueue('deleteSettlement', {'p_id': id},
+          entityId: id, groupId: row.groupId);
+    });
+  }
+
+  /// Marks me as having left (mirrors stay: they are my history) and queues
+  /// `leave_group`. The server refuses while my balance is non-zero; the sync
+  /// service then re-pulls so this local mark is reverted.
+  Future<void> leaveGroup(String groupId) async {
+    await transaction(() async {
+      final g = await (select(groups)..where((g) => g.id.equals(groupId)))
+          .getSingleOrNull();
+      final me = g?.myMemberId;
+      if (me != null) {
+        final now = DateTime.now();
+        await (update(groupMembers)..where((m) => m.id.equals(me))).write(
+            GroupMembersCompanion(leftAt: Value(now), updatedAt: Value(now)));
+      }
+      await _enqueue('leaveGroup', {'p_group_id': groupId},
+          entityId: groupId, groupId: groupId);
+    });
+  }
+
+  // ── The mirror invariant ──
+
+  /// Writes an expense + its shares and brings **my** mirror record in line.
+  /// Used by local saves and sync pulls alike.
+  ///
+  /// Every non-deleted expense with a share for me where `owedMinor > 0` has
+  /// exactly one expense [Records] row pointing back at it; otherwise none.
+  /// [myMemberId] defaults to the group's stored `myMemberId`.
+  /// [localCategoryId] wins; otherwise an existing mirror keeps its category
+  /// (the category is local-only); otherwise it is resolved from `categoryName`.
+  Future<void> applyGroupExpense(
+    GroupExpensesCompanion expense,
+    Map<String, int> shares, {
+    Map<String, double>? weights,
+    String? myMemberId,
+    String? localCategoryId,
+  }) {
+    return transaction(() async {
+      final id = expense.id.value;
+      final had = await (select(groupExpenses)..where((x) => x.id.equals(id)))
+          .getSingleOrNull();
+      if (had == null) {
+        await into(groupExpenses).insert(expense);
+      } else {
+        // Partial companions are fine for an edit (e.g. createdBy is kept).
+        await (update(groupExpenses)..where((x) => x.id.equals(id)))
+            .write(expense);
+      }
+      await (delete(expenseShares)..where((s) => s.expenseId.equals(id))).go();
+      for (final e in shares.entries) {
+        await into(expenseShares).insert(ExpenseSharesCompanion.insert(
+          expenseId: id,
+          memberId: e.key,
+          owedMinor: e.value,
+          weight: Value(weights?[e.key]),
+        ));
+      }
+      final row =
+          await (select(groupExpenses)..where((x) => x.id.equals(id))).getSingle();
+      await _syncMirror(row, shares, myMemberId, localCategoryId);
+    });
+  }
+
+  /// Tombstones an expense and removes my mirror. [deletedAt]/[updatedAt]
+  /// default to now (local delete); a sync pull passes the server's.
+  Future<void> applyGroupExpenseDeleted(String id,
+      {DateTime? deletedAt, DateTime? updatedAt}) {
+    return transaction(() async {
+      final now = DateTime.now();
+      await (update(groupExpenses)..where((e) => e.id.equals(id))).write(
+        GroupExpensesCompanion(
+          deletedAt: Value(deletedAt ?? now),
+          updatedAt: Value(updatedAt ?? now),
+        ),
+      );
+      await (delete(records)..where((r) => r.groupExpenseId.equals(id))).go();
+    });
+  }
+
+  Future<void> _syncMirror(GroupExpenseRow row, Map<String, int> shares,
+      String? myMemberId, String? localCategoryId) async {
+    final existing = await (select(records)
+          ..where((r) => r.groupExpenseId.equals(row.id))
+          ..orderBy([(r) => OrderingTerm.asc(r.createdAt)]))
+        .get();
+    var me = myMemberId;
+    me ??= (await (select(groups)..where((g) => g.id.equals(row.groupId)))
+            .getSingleOrNull())
+        ?.myMemberId;
+    final mine = (row.deletedAt == null && me != null) ? (shares[me] ?? 0) : 0;
+    if (mine <= 0) {
+      if (existing.isNotEmpty) {
+        await (delete(records)..where((r) => r.groupExpenseId.equals(row.id)))
+            .go();
+      }
+      return;
+    }
+    final categoryId = localCategoryId ??
+        (existing.isEmpty ? null : existing.first.categoryId) ??
+        await _categoryIdByName(row.categoryName);
+    if (existing.isEmpty) {
+      await into(records).insert(RecordsCompanion.insert(
+        amountMinor: mine,
+        type: RecordType.expense,
+        description: Value(row.description),
+        occurredAt: row.occurredAt,
+        categoryId: Value(categoryId),
+        groupExpenseId: Value(row.id),
+      ));
+      return;
+    }
+    await (update(records)..where((r) => r.id.equals(existing.first.id))).write(
+      RecordsCompanion(
+        amountMinor: Value(mine),
+        description: Value(row.description),
+        occurredAt: Value(row.occurredAt),
+        categoryId: Value(categoryId),
+      ),
+    );
+    for (final extra in existing.skip(1)) {
+      await (delete(records)..where((r) => r.id.equals(extra.id))).go();
+    }
+  }
+
+  Future<String?> _categoryIdByName(String? name) async {
+    final n = name?.trim().toLowerCase();
+    if (n == null || n.isEmpty) return null;
+    final rows = await (select(categories)
+          ..where((c) => c.name.lower().equals(n))
+          ..orderBy([(c) => OrderingTerm.asc(c.createdAt)])
+          ..limit(1))
+        .get();
+    return rows.isEmpty ? null : rows.first.id;
+  }
+
+  // ── Applying server rows (sync) ──
+
+  Future<void> upsertGroupFromServer(GroupsCompanion g) =>
+      into(groups).insertOnConflictUpdate(g); // myMemberId left absent
+
+  Future<void> upsertMemberFromServer(GroupMembersCompanion m) =>
+      into(groupMembers).insertOnConflictUpdate(m);
+
+  Future<void> upsertSettlementFromServer(SettlementsCompanion s) =>
+      into(settlements).insertOnConflictUpdate(s);
+
+  Future<void> setMyMemberId(String groupId, String? memberId) =>
+      (update(groups)..where((g) => g.id.equals(groupId)))
+          .write(GroupsCompanion(myMemberId: Value(memberId)));
+
+  Future<List<GroupRow>> allGroups() =>
+      (select(groups)..where((g) => g.deletedAt.isNull())).get();
+
+  Future<GroupRow?> groupById(String id) =>
+      (select(groups)..where((g) => g.id.equals(id))).getSingleOrNull();
+
+  Future<DateTime?> lastPulledAt(String groupId) async {
+    final r = await (select(syncState)..where((s) => s.groupId.equals(groupId)))
+        .getSingleOrNull();
+    return r?.lastPulledAt;
+  }
+
+  Future<void> setLastPulledAt(String groupId, DateTime at) =>
+      into(syncState).insertOnConflictUpdate(
+          SyncStateCompanion.insert(groupId: groupId, lastPulledAt: Value(at)));
 
   // ── Projects ────────────────────────────────────────────────────────────────
 
