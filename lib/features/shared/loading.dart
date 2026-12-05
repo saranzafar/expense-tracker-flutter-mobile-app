@@ -65,7 +65,9 @@ class _SkeletonBoxState extends State<SkeletonBox>
 
   @override
   Widget build(BuildContext context) {
-    final base = context.palette.hairline;
+    // The neutral fill pulsing toward transparent: the same grey the real
+    // glyph tiles and chips use, so the skeleton reads as their shape.
+    final base = context.palette.fill;
     return AnimatedBuilder(
       animation: _pulse,
       builder: (context, _) => Container(
@@ -80,7 +82,8 @@ class _SkeletonBoxState extends State<SkeletonBox>
   }
 }
 
-/// Placeholder rows shaped like `RecordTile` — 44 badge, title bar, subline.
+/// Placeholder rows shaped like `AppListRow`: a 32dp tile, a title bar, a
+/// detail line and an amount, at the row's paddings.
 class SkeletonRows extends StatelessWidget {
   const SkeletonRows({super.key, this.rows = 5});
 
@@ -92,17 +95,17 @@ class SkeletonRows extends StatelessWidget {
           for (var i = 0; i < rows; i++)
             Padding(
               padding: const EdgeInsets.symmetric(
-                  vertical: AppSpacing.snug, horizontal: AppSpacing.sm),
+                  vertical: AppSpacing.md, horizontal: AppSpacing.md),
               child: Row(
                 children: [
-                  const SkeletonBox(width: 44, height: 44),
-                  const SizedBox(width: AppSpacing.cozy),
+                  const SkeletonBox(width: 32, height: 32, radius: AppRadii.inner / 2),
+                  const SizedBox(width: AppSpacing.snug),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SkeletonBox(
                           width: 150 - (i % 3) * 24, height: 13, radius: 4),
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: AppSpacing.tight),
                       const SkeletonBox(width: 92, height: 10, radius: 4),
                     ],
                   ),

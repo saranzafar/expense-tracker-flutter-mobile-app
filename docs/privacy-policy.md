@@ -1,6 +1,6 @@
 # Privacy Policy — Xpense Tracker
 
-_Last updated: 2026-11-09 · App version 1.1.0_
+_Last updated: 2026-12-05 · App version 1.1.0_
 
 Xpense Tracker is an offline-first personal finance app. This page says what
 leaves your device, when, and how to get it deleted.
@@ -24,6 +24,15 @@ Records (expenses, income, loans), categories, projects and payments, loan
 instalments, settings and the cached copy of your groups live in a SQLite
 database and preferences on your phone. The app works fully with no account and
 no network. We do not receive this data.
+
+If you sign in, the app remembers each account you have signed in with on this
+phone so you can switch between them. For each one it keeps the account id,
+email address, display name, sign-in method (Google or email) and a session
+token. These are stored only on the phone, in Android's encrypted secure
+storage (keys held by the Android Keystore). They are not included in the Drive
+backup and are never sent anywhere except to our sign-in server when you switch
+to that account. Signing out of an account removes it from the phone; you can
+also remove a signed-out account by long-pressing it in Settings → Account.
 
 ## Google Drive backup (optional)
 

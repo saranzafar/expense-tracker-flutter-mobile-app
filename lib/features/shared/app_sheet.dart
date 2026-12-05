@@ -23,7 +23,7 @@ abstract final class AppSheet {
         useSafeArea: true,
         showDragHandle: !transparent,
         backgroundColor:
-            transparent ? Colors.transparent : context.palette.card,
+            transparent ? Colors.transparent : context.palette.raised,
         elevation: 0,
         clipBehavior: transparent ? Clip.none : Clip.antiAlias,
         shape: transparent
@@ -33,10 +33,11 @@ abstract final class AppSheet {
                     BorderRadius.vertical(top: Radius.circular(AppRadii.hero)),
               ),
         // Material's default is faster and stiffer than the rest of the app.
+        // r3 height curve in, the shorter exit curve out (exit ≈ ⅓ shorter).
         sheetAnimationStyle: AnimationStyle(
-          duration: AppMotion.slow,
-          curve: AppMotion.enter,
-          reverseDuration: AppMotion.med,
+          duration: AppMotion.height,
+          curve: AppMotion.heightCurve,
+          reverseDuration: AppMotion.exitDuration,
           reverseCurve: AppMotion.exit,
         ),
         builder: builder,
@@ -90,7 +91,9 @@ class SheetHandle extends StatelessWidget {
           width: 36,
           height: 4,
           decoration: BoxDecoration(
-            color: context.hairline,
+            // labelTertiary, not the hairline: a 0.5px-strength colour on a
+            // 4dp bar is close to invisible on the raised surface.
+            color: context.palette.labelTertiary,
             borderRadius: BorderRadius.circular(AppRadii.handle),
           ),
         ),

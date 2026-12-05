@@ -32,8 +32,9 @@ class IconBadge extends StatelessWidget {
 
   final double iconSize;
 
-  /// Soft accent wash instead of a plain bordered box — used for income and
-  /// loan rows, matching the existing visual language.
+  /// Money coming to the user (income, loan rows): the glyph turns positive.
+  /// r3 dropped the lime wash; the tile stays the neutral fill either way so
+  /// colour carries meaning and nothing else.
   final bool tinted;
 
   final Color? foreground;
@@ -42,16 +43,15 @@ class IconBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final fg = foreground ?? (tinted ? p.label : p.label);
+    final fg = foreground ?? (tinted ? p.positive : p.label);
     return SizedBox(
       width: size,
       height: size,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: tinted ? p.fill : null,
+          color: p.fill,
           borderRadius:
               BorderRadius.circular(radius ?? (size <= 44 ? AppRadii.chip : AppRadii.inner)),
-          border: tinted ? null : Border.all(color: p.hairline),
         ),
         child: Center(child: Icon(icon, size: iconSize, color: fg)),
       ),

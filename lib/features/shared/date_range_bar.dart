@@ -117,10 +117,9 @@ class _YearChip extends StatelessWidget {
         duration: AppMotion.fast,
         curve: AppMotion.enter,
         padding: const EdgeInsets.fromLTRB(AppSpacing.cozy, AppSpacing.sm, AppSpacing.sm, AppSpacing.sm),
+        // Same recipe as PillChip: neutral fill, ink when selected.
         decoration: BoxDecoration(
-          color: selected ? context.ink : Colors.transparent,
-          border: Border.all(
-              color: selected ? context.ink : context.hairline),
+          color: selected ? context.palette.label : context.palette.fill,
           borderRadius: BorderRadius.circular(AppRadii.pill),
         ),
         child: Row(
@@ -128,14 +127,14 @@ class _YearChip extends StatelessWidget {
           children: [
             AnimatedDefaultTextStyle(
               duration: AppMotion.fast,
-              style: AppTextStyles.caption.copyWith(
-                  color: selected ? context.surface : context.ink,
+              style: AppTextStyles.rowDetail.copyWith(
+                  color: selected ? context.palette.card : context.palette.label,
                   fontWeight: FontWeight.w600),
               child: Text('$year'),
             ),
             Icon(AppIcons.dropdown,
                 size: AppIconSize.md,
-                color: selected ? context.surface : context.ink),
+                color: selected ? context.palette.card : context.palette.label),
           ],
         ),
       ),

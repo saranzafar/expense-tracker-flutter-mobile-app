@@ -42,19 +42,20 @@ class TimelineStep extends StatelessWidget {
             height: _dot,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: p.hairline, width: 2),
+              border: Border.all(color: p.labelTertiary, width: 2),
             ),
           )
         : Container(
             width: _dot,
             height: _dot,
+            // r3: ink, not lime. A step is progress, not money direction.
             decoration: BoxDecoration(color: p.label, shape: BoxShape.circle),
             child: Center(
               child: Text(
                 '$number',
-                style: AppTextStyles.micro.copyWith(
-                  color: p.onLabel,
-                  fontWeight: FontWeight.w800,
+                style: AppTextStyles.caption.copyWith(
+                  color: p.card,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -65,7 +66,7 @@ class TimelineStep extends StatelessWidget {
         if (!isLast && number != null)
           Positioned.fill(
             child: CustomPaint(
-              painter: _RailPainter(p.label.withValues(alpha: 0.3)),
+              painter: _RailPainter(p.labelTertiary),
             ),
           ),
         Row(

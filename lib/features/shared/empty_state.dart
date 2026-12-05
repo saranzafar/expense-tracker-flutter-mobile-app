@@ -5,6 +5,7 @@ import '../../core/haptics.dart';
 import '../../core/icons.dart';
 import '../../core/motion.dart';
 import '../../core/theme.dart';
+import 'grouped_section.dart';
 
 /// The app's one empty state.
 ///
@@ -58,12 +59,12 @@ class EmptyState extends StatelessWidget {
             height: compact ? 96 : 128,
             theme: SvgTheme(currentColor: p.label),
           )
-        // A glyph inside a soft disc reads as a considered empty state; a bare
-        // grey icon reads as a missing asset.
+        // A glyph inside a neutral disc reads as a considered empty state; a
+        // bare grey icon reads as a missing asset.
         : Container(
             width: compact ? 72 : 88,
             height: compact ? 72 : 88,
-            decoration: BoxDecoration(color: p.card, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: p.fill, shape: BoxShape.circle),
             child: Icon(icon,
                 size: compact ? AppIconSize.xl : AppIconSize.empty,
                 color: p.labelSecondary),
@@ -78,19 +79,23 @@ class EmptyState extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.rowTitle.copyWith(color: p.label)),
+            style: (compact ? AppTextStyles.rowTitle : AppTextStyles.title)
+                .copyWith(color: p.label)),
         if (message != null) ...[
           const SizedBox(height: AppSpacing.tight),
           Text(message!,
               textAlign: TextAlign.center,
-              style: AppTextStyles.caption.copyWith(color: p.labelSecondary)),
+              style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary)),
         ],
         if (actionLabel != null && onAction != null) ...[
           SizedBox(height: compact ? AppSpacing.lg : AppSpacing.xl),
           FilledButton(
+            // r3 primary button: ink fill, card-coloured text. The lime is
+            // reserved for the dock "+".
             style: FilledButton.styleFrom(
               backgroundColor: p.label,
-              foregroundColor: p.onLabel,
+              foregroundColor: p.card,
+              textStyle: AppTextStyles.button,
               minimumSize: const Size(0, AppSpacing.tapTarget),
               padding:
                   const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
@@ -106,6 +111,8 @@ class EmptyState extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           TextButton(
             style: TextButton.styleFrom(
+              foregroundColor: p.label,
+              textStyle: AppTextStyles.button,
               minimumSize: const Size(0, AppSpacing.tapTarget),
             ),
             onPressed: () {
@@ -126,11 +133,7 @@ class EmptyState extends StatelessWidget {
     return FadeIn(
       child: boxed
           ? Container(
-              decoration: BoxDecoration(
-                color: p.card,
-                borderRadius: BorderRadius.circular(AppRadii.card),
-                border: Border.all(color: p.hairline),
-              ),
+              decoration: groupedCardDecoration(p),
               child: padded,
             )
           : Center(child: padded),
