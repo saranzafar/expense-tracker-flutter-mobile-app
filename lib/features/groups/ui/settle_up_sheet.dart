@@ -420,14 +420,16 @@ class _AmountStepState extends ConsumerState<_AmountStep> {
       listenable: flow,
       builder: (context, _) {
         final a = flow.amountMinor;
+        final hidden = ref.watch(balanceHiddenProvider);
+        final owed = maskedMoney(t.amountMinor, _cur, hidden);
         final over = a != null && a > t.amountMinor;
         final String hint;
         if (over) {
-          hint = 'More than the ${formatMoney(t.amountMinor, _cur)} owed';
+          hint = 'More than the $owed owed';
         } else if (a == t.amountMinor) {
           hint = 'Full balance · edit to record part of it';
         } else {
-          hint = 'Part of ${formatMoney(t.amountMinor, _cur)}';
+          hint = 'Part of $owed';
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -543,9 +545,10 @@ class _ConfirmRow extends ConsumerWidget {
           .then<void>((_) {}, onError: (_) {}),
     );
     final from = flow.names.from, to = flow.names.to;
+    final money = maskedMoney(minor, cur, ref.read(balanceHiddenProvider));
     final title = from == 'You'
-        ? 'You paid $to ${formatMoney(minor, cur)}'
-        : '$from paid ${to == 'You' ? 'you' : to} ${formatMoney(minor, cur)}';
+        ? 'You paid $to $money'
+        : '$from paid ${to == 'You' ? 'you' : to} $money';
     island.showSaved(title);
     controller.close(true);
   }

@@ -14,6 +14,7 @@ import '../../../data/database.dart';
 import '../../../data/settings_repo.dart';
 import '../../account/data/account_providers.dart';
 import '../../account/ui/sign_in_sheet.dart';
+import '../../money/ui/money_common.dart' show maskedMoney;
 import '../../shared/app_list_row.dart';
 import '../../shared/category_glyph.dart';
 import '../../shared/empty_state.dart';
@@ -256,7 +257,7 @@ const double _kAvatar = 44;
 
 /// "Across 3 groups": owed to you / you owe, the sync chip, and a footer
 /// naming the other-currency groups left out (no FX conversion).
-class _AcrossHero extends StatelessWidget {
+class _AcrossHero extends ConsumerWidget {
   const _AcrossHero({
     required this.groups,
     required this.positions,
@@ -268,8 +269,9 @@ class _AcrossHero extends StatelessWidget {
   final String appCode;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    final hidden = ref.watch(balanceHiddenProvider);
     var owed = 0, owe = 0;
     final foreign = <String>{};
     for (final g in groups) {
@@ -287,7 +289,7 @@ class _AcrossHero extends StatelessWidget {
       if (net == 0)
         'All square'
       else
-        'Net ${net > 0 ? '+' : '−'}${formatMoney(net.abs(), cur)}',
+        'Net ${net > 0 ? '+' : '−'}${maskedMoney(net, cur, hidden)}',
       if (foreign.isNotEmpty) 'not counting ${foreign.join(', ')} groups',
     ].join(' · ');
 
@@ -458,11 +460,12 @@ class _GroupListRow extends ConsumerWidget {
             ],
           );
 
+    final hidden = ref.watch(balanceHiddenProvider);
     final spokenNet = net == 0
         ? 'settled'
         : net > 0
-        ? 'you’re owed ${formatMoney(net, cur)}'
-        : 'you owe ${formatMoney(-net, cur)}';
+        ? 'you’re owed ${maskedMoney(net, cur, hidden)}'
+        : 'you owe ${maskedMoney(net, cur, hidden)}';
 
     final content = Semantics(
       button: true,

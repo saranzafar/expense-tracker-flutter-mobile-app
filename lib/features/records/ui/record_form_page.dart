@@ -16,6 +16,7 @@ import '../../../core/motion.dart';
 import '../../../core/routes.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/icon_badge.dart';
+import '../../../core/widgets/rolling_money.dart' show kHiddenAmountMask;
 import '../../../core/widgets/sliding_segment.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
@@ -590,9 +591,12 @@ class RecordFormModel extends ChangeNotifier {
       RecordType.income => _categoryName() ?? 'Income',
       RecordType.expense => _categoryName() ?? 'Expense',
     };
+    final money = container.read(balanceHiddenProvider)
+        ? kHiddenAmountMask
+        : formatMoney(minor, currency);
     container
         .read(islandProvider.notifier)
-        .showSaved('Saved', subtitle: '${formatMoney(minor, currency)} $what');
+        .showSaved('Saved', subtitle: '$money $what');
   }
 
   /// Saves through the group path: one transaction (expense, shares, my

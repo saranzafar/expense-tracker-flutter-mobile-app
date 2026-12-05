@@ -2,7 +2,6 @@ import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/currency.dart';
 import '../../../core/formatters.dart';
 import '../../../core/haptics.dart';
 import '../../../core/icons.dart';
@@ -334,8 +333,12 @@ class ProjectDetailPage extends ConsumerWidget {
               ..orderBy([(x) => OrderingTerm.desc(x.createdAt)])
               ..limit(1))
             .getSingleOrNull();
-    final label =
-        'Payment ${formatMoney(input.amountMinor, currency)} · ${project.name}';
+    final money = maskedMoney(
+      input.amountMinor,
+      currency,
+      ref.read(balanceHiddenProvider),
+    );
+    final label = 'Payment $money · ${project.name}';
     if (added == null) {
       island.showSaved(label);
     } else {
@@ -472,8 +475,9 @@ class _PaymentRow extends ConsumerWidget {
     final currency = ref.read(currencyProvider);
     final deleted = await db.deleteProjectPaymentForUndo(payment.id);
     if (deleted == null) return;
+    final hidden = ref.read(balanceHiddenProvider);
     island.showUndo(
-      'Payment ${formatMoney(payment.amountMinor, currency)} deleted',
+      'Payment ${maskedMoney(payment.amountMinor, currency, hidden)} deleted',
       () => db.restoreProjectPayment(deleted),
     );
   }

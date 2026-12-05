@@ -10,6 +10,8 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/progress_rail.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
+import '../../../data/settings_repo.dart';
+import '../../money/ui/money_common.dart' show maskedMoney;
 import '../../records/ui/record_form_page.dart';
 import '../../shared/app_dialogs.dart';
 import '../../shared/category_glyph.dart';
@@ -109,6 +111,7 @@ class _ExpenseDetail extends ConsumerWidget {
     final ledger = ref.watch(groupLedgerProvider(groupId)).valueOrNull;
     final group = ref.watch(groupByIdProvider(groupId)).valueOrNull;
     final me = ref.watch(myMemberIdProvider(groupId)).valueOrNull;
+    final hidden = ref.watch(balanceHiddenProvider);
     final members = {
       for (final m
           in ref.watch(groupMembersProvider(groupId)).valueOrNull ??
@@ -202,9 +205,9 @@ class _ExpenseDetail extends ConsumerWidget {
             children: [
               TextSpan(
                 text: effect > 0
-                    ? 'you lent ${formatMoney(effect, cur)}'
+                    ? 'you lent ${maskedMoney(effect, cur, hidden)}'
                     : effect < 0
-                    ? 'you borrowed ${formatMoney(-effect, cur)}'
+                    ? 'you borrowed ${maskedMoney(effect, cur, hidden)}'
                     : shares.containsKey(me)
                     ? 'your share is covered'
                     : 'you’re not in this one',
