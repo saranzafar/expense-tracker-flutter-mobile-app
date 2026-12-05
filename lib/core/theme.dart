@@ -103,6 +103,14 @@ class DarkTuning {
   /// alone.
   static const Color segmentBubble = Color(0xFF636366);
 
+  /// [fill] and [avatarFill] inside a [raised] surface (drawers). #26262A on
+  /// #222226 is ~1.1:1, so keypad keys and segment tracks vanished into the
+  /// sheet. This step holds ~1.28:1 on raised while keeping [labelSecondary]
+  /// (unselected segments) at AA on it: those two pull in opposite
+  /// directions, and this is the lightest fill that satisfies both.
+  static const Color fillOnRaised = Color(0xFF343438);
+  static const Color avatarFillOnRaised = Color(0xFF3C3C41);
+
   /// The "white". NOT pure #FFFFFF — that on near-black is ~19.7:1 and is
   /// physically uncomfortable to read for long. #ECECEF holds ~16.7:1 on the
   /// canvas and ~14.7:1 on cards: AAA with no glare.
@@ -225,6 +233,16 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color shadow;
 
   bool get isDark => brightness == Brightness.dark;
+
+  /// The palette for content inside a [raised] surface. In dark, [fill] is
+  /// stepped up so it still separates from raised; light is unchanged
+  /// (raised is white there, same as card).
+  AppPalette get onRaised => isDark
+      ? copyWith(
+          fill: DarkTuning.fillOnRaised,
+          avatarFill: DarkTuning.avatarFillOnRaised,
+        )
+      : this;
 
   /// Text and icons on a [label]-filled (primary) button. The card colour, so
   /// the button reads as a cut-out of the card it sits on.

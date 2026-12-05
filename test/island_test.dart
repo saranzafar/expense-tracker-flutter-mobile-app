@@ -11,6 +11,7 @@ Future<ProviderContainer> pumpIsland(
   WidgetTester tester, {
   ThemeData? theme,
   void Function(IslandState)? onStatusTap,
+  bool accessibleNavigation = false,
 }) async {
   tester.view.physicalSize = const Size(1080, 2340);
   tester.view.devicePixelRatio = 3;
@@ -21,8 +22,11 @@ Future<ProviderContainer> pumpIsland(
     container: container,
     child: MaterialApp(
       theme: theme ?? buildAppTheme(),
-      builder: (context, child) =>
-          IslandHost(onStatusTap: onStatusTap, child: child!),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(accessibleNavigation: accessibleNavigation),
+        child: IslandHost(onStatusTap: onStatusTap, child: child!),
+      ),
       home: const Scaffold(body: Center(child: Text('page'))),
     ),
   ));
@@ -340,5 +344,33 @@ void main() {
         await tester.pumpAndSettle();
       }
     });
+  });
+
+  testWidgets('with a screen reader on, Undo waits until used or replaced',
+      (tester) async {
+    final c = await pumpIsland(tester, accessibleNavigation: true);
+    var undone = 0;
+    ctrl(c).showUndo('Record deleted', () => undone++);
+    await tester.pump();
+    await tester.pump(IslandState.undoWindow * 4);
+    expect(c.read(islandProvider), isA<IslandUndo>(),
+        reason: 'no 5s deadline under accessibleNavigation');
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(undone, 1);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('turning the hold off restarts the undo window',
+      (tester) async {
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final island = ctrl(c)..holdUndo = true;
+    island.showUndo('Record deleted', () {});
+    await tester.pump(IslandState.undoWindow * 3);
+    expect(c.read(islandProvider), isA<IslandUndo>());
+    island.holdUndo = false;
+    await tester.pump(IslandState.undoWindow);
+    expect(c.read(islandProvider), isA<IslandIdle>());
   });
 }

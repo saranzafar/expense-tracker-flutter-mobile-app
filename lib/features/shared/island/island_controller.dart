@@ -22,6 +22,20 @@ class IslandController extends Notifier<IslandState> {
   IslandState? _ambient;
   Timer? _transientTimer;
   Timer? _ambientTimer;
+  bool _holdUndo = false;
+
+  /// Whether an undo stays until it is used, replaced or dismissed instead
+  /// of timing out. The island sets this from
+  /// `MediaQuery.accessibleNavigation`: reaching a pill at the top of the
+  /// screen with TalkBack inside 5s is not realistic, and swipe-delete has no
+  /// other way back. Material's SnackBar makes the same exception.
+  bool get holdUndo => _holdUndo;
+  set holdUndo(bool hold) {
+    if (hold == _holdUndo) return;
+    _holdUndo = hold;
+    final t = _transient;
+    if (t is IslandUndo) _startTransientTimer(t);
+  }
 
   @override
   IslandState build() {
@@ -53,16 +67,22 @@ class IslandController extends Notifier<IslandState> {
       case IslandUndo() || IslandSaved() || IslandLive() || IslandInfo():
         final current = _transient;
         if (current != null && next.priority < current.priority) return false;
-        _transientTimer?.cancel();
         _transient = next;
-        _transientTimer = Timer(next.autoDismiss!, () {
-          if (!identical(_transient, next)) return;
-          _transient = null;
-          _publish();
-        });
+        _startTransientTimer(next);
         _publish();
         return true;
     }
+  }
+
+  void _startTransientTimer(IslandState next) {
+    _transientTimer?.cancel();
+    _transientTimer = null;
+    if (next is IslandUndo && _holdUndo) return;
+    _transientTimer = Timer(next.autoDismiss!, () {
+      if (!identical(_transient, next)) return;
+      _transient = null;
+      _publish();
+    });
   }
 
   // ── Transient ───────────────────────────────────────────────────────────

@@ -218,8 +218,13 @@ class _FamilyDrawerState<T> extends State<_FamilyDrawer<T>>
 
   static final SpringCurve _sheet = SpringCurve.of(AppSprings.sheet);
 
+  /// The entry curve over the route's animation. Made once: building it in
+  /// build() leaked a listener on the route animation per rebuild.
+  CurvedAnimation? _enter;
+
   @override
   void dispose() {
+    _enter?.dispose();
     _drag.dispose();
     // The route owns the controller for exactly as long as this page lives,
     // which outlasts the exit animation.
@@ -257,30 +262,25 @@ class _FamilyDrawerState<T> extends State<_FamilyDrawer<T>>
   Widget build(BuildContext context) {
     final route = widget.route;
     final reduce = MediaQuery.disableAnimationsOf(context);
+    final theme = Theme.of(context);
     final palette = context.palette;
-    final mq = MediaQuery.of(context);
-
-    // Keyboard-aware and gesture-bar-aware: the card (and so its action row)
-    // floats above whichever is taller, plus the 8dp inset.
-    final bottomInset = math.max(mq.viewInsets.bottom, mq.viewPadding.bottom);
-    final maxHeight = math.max(
-        0.0,
-        mq.size.height -
-            bottomInset -
-            mq.padding.top -
-            2 * AppSpacing.sm);
 
     final anim = route.animation!;
-    final enter = reduce
-        ? CurvedAnimation(parent: anim, curve: const Interval(0, 1))
-        : CurvedAnimation(
+    final Animation<double> enter = reduce
+        ? anim
+        : (_enter ??= CurvedAnimation(
             parent: anim,
             curve: _sheet,
             reverseCurve: AppMotion.exit,
-          );
+          ));
 
-    final card = ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
+    // Content on the raised card reads the raised-surface palette, so fills
+    // (keypad keys, segment tracks) stay visible against it in dark.
+    final card = Theme(
+      data: theme.copyWith(extensions: [
+        ...theme.extensions.values.where((e) => e is! AppPalette),
+        palette.onRaised,
+      ]),
       child: Material(
         key: _cardKey,
         color: palette.raised,
@@ -334,43 +334,88 @@ class _FamilyDrawerState<T> extends State<_FamilyDrawer<T>>
                 ),
               ),
             ),
-            Positioned(
-              left: AppSpacing.sm,
-              right: AppSpacing.sm,
-              bottom: bottomInset + AppSpacing.sm,
-              child: Semantics(
-                scopesRoute: true,
-                namesRoute: true,
-                explicitChildNodes: true,
-                label: route.semanticsLabel ??
-                    route.steps.first.title ??
-                    'Drawer',
-                child: AnimatedBuilder(
-                  animation: Listenable.merge([enter, _drag]),
-                  child: card,
-                  builder: (context, child) {
-                    if (reduce) {
-                      // Reduced motion: no travel, a short fade.
-                      return FadeTransition(opacity: anim, child: child);
-                    }
-                    // One card height (fractional, so it is right on the
-                    // very first frame, before the card has been measured)
-                    // plus the gap below it: fully off-screen at 0.
-                    final hidden = 1 - enter.value;
-                    return Transform.translate(
-                      offset: Offset(0,
-                          _drag.value + hidden * (bottomInset + AppSpacing.sm)),
-                      child: FractionalTranslation(
-                        translation: Offset(0, hidden),
-                        child: child,
-                      ),
-                    );
-                  },
+            // The inset-dependent layout lives in _DrawerInsets so a keyboard
+            // animation rebuilds only that frame and the transform, not the
+            // card and the current step's body.
+            Positioned.fill(
+              child: _DrawerInsets(
+                child: Semantics(
+                  scopesRoute: true,
+                  namesRoute: true,
+                  explicitChildNodes: true,
+                  label: route.semanticsLabel ??
+                      route.steps.first.title ??
+                      'Drawer',
+                  child: AnimatedBuilder(
+                    animation: Listenable.merge([enter, _drag]),
+                    child: card,
+                    builder: (context, child) {
+                      if (reduce) {
+                        // Reduced motion: no travel, a short fade.
+                        return FadeTransition(opacity: anim, child: child);
+                      }
+                      // One card height (fractional, so it is right on the
+                      // very first frame, before the card has been measured)
+                      // plus the gap below it: fully off-screen at 0.
+                      final hidden = 1 - enter.value;
+                      final bottomInset = _drawerBottomInset(context);
+                      return Transform.translate(
+                        offset: Offset(
+                            0,
+                            _drag.value +
+                                hidden * (bottomInset + AppSpacing.sm)),
+                        child: FractionalTranslation(
+                          translation: Offset(0, hidden),
+                          child: child,
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Keyboard-aware and gesture-bar-aware: the card (and so its action row)
+/// floats above whichever is taller, plus the 8dp inset.
+double _drawerBottomInset(BuildContext context) => math.max(
+    MediaQuery.viewInsetsOf(context).bottom,
+    MediaQuery.viewPaddingOf(context).bottom);
+
+/// Places the drawer card above the keyboard / gesture bar and caps its
+/// height below the status bar. Reads only the MediaQuery aspects it needs.
+class _DrawerInsets extends StatelessWidget {
+  const _DrawerInsets({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = _drawerBottomInset(context);
+    final maxHeight = math.max(
+        0.0,
+        MediaQuery.sizeOf(context).height -
+            bottomInset -
+            MediaQuery.paddingOf(context).top -
+            2 * AppSpacing.sm);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+          AppSpacing.sm, 0, AppSpacing.sm, bottomInset + AppSpacing.sm),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: child,
+            ),
+          ),
+        ],
       ),
     );
   }
