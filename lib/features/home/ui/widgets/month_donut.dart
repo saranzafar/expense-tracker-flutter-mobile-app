@@ -54,6 +54,7 @@ class MonthDonutSection extends ConsumerWidget {
             SeeAllLink(label: 'Insights', onTap: () => openInsights(context)),
         children: [
           Semantics(
+            container: true,
             button: true,
             label: '$title, spent ${amount(m.totalMinor)}. '
                 '${slices.map((s) => '${s.$1} ${amount(s.$2)}').join(', ')}. Opens Insights',

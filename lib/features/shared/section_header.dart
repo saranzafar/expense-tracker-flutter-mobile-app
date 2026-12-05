@@ -16,11 +16,17 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Semantics(
-      header: true,
-      child: Row(
-        children: [
-          Expanded(
+    // The header flag wraps the label only, and both halves are their own
+    // semantics nodes. A non-container Semantics here let the label and a
+    // trailing "See all" link bubble up into whatever node holds the whole
+    // section, so TalkBack read the section as one button and activating it
+    // tapped the section's centre (a row) instead of the link.
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            container: true,
+            header: true,
             child: Text(
               label,
               maxLines: 1,
@@ -28,9 +34,9 @@ class SectionHeader extends StatelessWidget {
               style: AppTextStyles.sectionHeader.copyWith(color: p.labelSecondary),
             ),
           ),
-          ?trailing,
-        ],
-      ),
+        ),
+        if (trailing != null) Semantics(container: true, child: trailing),
+      ],
     );
   }
 }
