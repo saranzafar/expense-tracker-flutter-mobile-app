@@ -51,15 +51,29 @@ void openAddGroupExpense(BuildContext context, String groupId) {
 }
 
 /// Whether "Add expense" can land in [group]. The form only splits with
-/// groups in the app currency, and only when signed in; anything else would
-/// silently save into another group or as a personal expense.
+/// groups in the app currency, and only when the signed-in account is a
+/// member (after an account switch the previous account's groups stay
+/// cached but read-only); anything else would silently save into another
+/// group, as a personal expense, or queue an op the server rejects.
 bool _canAddExpense(WidgetRef ref, GroupRow? group) {
   if (group == null) return false;
   final appCode = ref.watch(currencyProvider.select((c) => c.code));
   final signedIn =
       ref.watch(supabaseEnabledProvider) && ref.watch(isSignedInProvider);
-  return signedIn && group.currency == appCode;
+  return signedIn &&
+      ref.watch(canWriteGroupProvider(group.id)) &&
+      group.currency == appCode;
 }
+
+/// Joins a formatted amount into one unbreakable run ("Rs 4,700" never wraps
+/// between the symbol and the digits).
+String _nb(String s) => s.replaceAll(' ', '\u00A0');
+
+/// The hint shown where a read-only group's actions would be.
+String _readOnlyHint(bool signedIn) => signedIn
+    ? 'Read only. This group belongs to another account on this phone; '
+          'switch back to it to make changes.'
+    : 'Sign in to settle up or add expenses.';
 
 class GroupDetailPage extends ConsumerStatefulWidget {
   const GroupDetailPage({super.key, required this.groupId});
@@ -336,6 +350,9 @@ class _Hero extends ConsumerWidget {
         ref.watch(groupMembersProvider(group.id)).valueOrNull ??
         const <GroupMemberRow>[];
     final members = {for (final m in all) m.id: m};
+    final canWrite = ref.watch(canWriteGroupProvider(group.id));
+    final signedIn =
+        ref.watch(supabaseEnabledProvider) && ref.watch(isSignedInProvider);
     final active = [
       for (final m in all)
         if (m.leftAt == null) m,
@@ -424,49 +441,57 @@ class _Hero extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Spent ${_nb(maskedMoney(ledger.spent, cur, hidden))} · you paid '
-            '${_nb(maskedMoney(ledger.paidBy(me), cur, hidden))} · your share '
+            'Spent\u00A0${_nb(maskedMoney(ledger.spent, cur, hidden))} · '
+            'you\u00A0paid\u00A0${_nb(maskedMoney(ledger.paidBy(me), cur, hidden))}'
+            ' · your\u00A0share\u00A0'
             '${_nb(maskedMoney(ledger.shareOf(me), cur, hidden))}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            // Breaks only at the " · " joins and is never clamped: an
+            // ellipsis here would cut a money figure.
             style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
           ),
           if (active.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.lg),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final m in active)
-                    _MemberChip(
-                      name: nameOf(m.id, members, me: me),
-                      monogram: m.displayName,
-                      net: balances?.net[m.id] ?? 0,
-                      currency: cur,
-                      selected: filter == m.id,
-                      onTap: () {
-                        AppHaptics.selection();
-                        onFilter(m.id);
-                      },
-                    ),
-                ],
-              ),
+            _MemberStrip(
+              count: active.length,
+              itemBuilder: (i, width) {
+                final m = active[i];
+                return _MemberChip(
+                  width: width,
+                  name: nameOf(m.id, members, me: me),
+                  monogram: m.displayName,
+                  net: balances?.net[m.id] ?? 0,
+                  currency: cur,
+                  selected: filter == m.id,
+                  onTap: () {
+                    AppHaptics.selection();
+                    onFilter(m.id);
+                  },
+                );
+              },
+            ),
+          ],
+          if (!canWrite) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              _readOnlyHint(signedIn),
+              style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
             ),
           ],
           const SizedBox(height: AppSpacing.lg),
           Row(
             children: [
-              Expanded(
-                child: InkButton(
-                  label: 'Settle up',
-                  onPressed: () {
-                    AppHaptics.light();
-                    showSettleUpDrawer(context, groupId: group.id);
-                  },
+              if (canWrite) ...[
+                Expanded(
+                  child: InkButton(
+                    label: 'Settle up',
+                    onPressed: () {
+                      AppHaptics.light();
+                      showSettleUpDrawer(context, groupId: group.id);
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.md),
+                const SizedBox(width: AppSpacing.md),
+              ],
               Expanded(
                 child: owers.isEmpty
                     ? FillButton(
@@ -496,9 +521,50 @@ class _Hero extends ConsumerWidget {
   }
 }
 
+/// Width of one member cell before text scaling.
+const double _kMemberCell = _kHeroAvatar + AppSpacing.xxl;
+
+/// The hero's member cells. Up to four share the row's width (cells grow with
+/// the text scale instead of a fixed 88dp that clips a scaled-up amount);
+/// more than fit scroll, each cell widened with the text scale.
+class _MemberStrip extends StatelessWidget {
+  const _MemberStrip({required this.count, required this.itemBuilder});
+
+  final int count;
+  final Widget Function(int index, double width) itemBuilder;
+
+  static const _fitted = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final scaled = MediaQuery.textScalerOf(context).scale(_kMemberCell);
+        final share = count == 0 ? scaled : c.maxWidth / count;
+        if (count <= _fitted && share >= _kMemberCell) {
+          // The natural (scaled) width when it fits, else an even share.
+          final w = share < scaled ? share : scaled;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [for (var i = 0; i < count; i++) itemBuilder(i, w)],
+          );
+        }
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [for (var i = 0; i < count; i++) itemBuilder(i, scaled)],
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// Avatar, first name and net under it. Tap narrows the feed to them.
 class _MemberChip extends ConsumerWidget {
   const _MemberChip({
+    required this.width,
     required this.name,
     required this.monogram,
     required this.net,
@@ -507,6 +573,7 @@ class _MemberChip extends ConsumerWidget {
     required this.onTap,
   });
 
+  final double width;
   final String name;
   final String monogram;
   final int net;
@@ -537,9 +604,15 @@ class _MemberChip extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SizedBox(
-          width: _kHeroAvatar + AppSpacing.xxl,
+          width: width,
           child: Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            // Keeps a gutter between neighbouring amounts.
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xxs,
+              AppSpacing.xs,
+              AppSpacing.xxs,
+              0,
+            ),
             child: Column(
               children: [
                 MonogramAvatar(
@@ -557,13 +630,16 @@ class _MemberChip extends ConsumerWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(
-                  amount,
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  softWrap: false,
-                  style: AppTextStyles.caption.copyWith(
-                    color: p.labelSecondary,
+                // A money figure is never cut: it shrinks to fit the cell.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    amount,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: AppTextStyles.caption.copyWith(
+                      color: p.labelSecondary,
+                    ),
                   ),
                 ),
               ],
@@ -686,7 +762,10 @@ class ActivityView extends ConsumerWidget {
                 message: group != null && group.currency != appCode
                     ? 'This group is in ${group.currency} and the app is in '
                           '$appCode, so expenses can’t be added from here.'
-                    : 'Sign in to add expenses to this group.',
+                    : _readOnlyHint(
+                        ref.watch(supabaseEnabledProvider) &&
+                            ref.watch(isSignedInProvider),
+                      ),
               ),
       );
     }
@@ -891,6 +970,3 @@ class _SettlementRow extends StatelessWidget {
   }
 }
 
-/// Non-breaking spaces inside one amount, so "Rs 1,886" never wraps between
-/// the symbol and the digits.
-String _nb(String money) => money.replaceAll(' ', '\u{a0}');

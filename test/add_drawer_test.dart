@@ -144,6 +144,12 @@ void main() {
             // when the tree is torn down.
             categoriesProvider.overrideWith((ref) => Stream.value(const [])),
             groupsProvider.overrideWith((ref) => Stream.value(groups)),
+            // Signed in = a member of every group given.
+            writableGroupIdsProvider.overrideWith(
+              (ref) => Stream.value(
+                signedIn ? {for (final g in groups) g.id} : const <String>{},
+              ),
+            ),
             groupMembersProvider.overrideWith(
               (ref, id) => Stream.value(members),
             ),

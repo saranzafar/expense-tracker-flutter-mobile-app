@@ -7,6 +7,8 @@ import '../../../core/formatters.dart';
 import '../../../core/haptics.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
+import '../../../core/widgets/money_text.dart' show MoneyText;
+import '../../../core/widgets/rolling_money.dart' show kHiddenAmountMask;
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
@@ -53,7 +55,9 @@ class BalancesView extends ConsumerWidget {
     }
     final members = {for (final m in memberList) m.id: m};
     final currency = currencyByCode(group.currency);
-    final isOwner = members[me]?.role == 'owner';
+    // The previous account's cached group after a switch: read-only.
+    final canWrite = ref.watch(canWriteGroupProvider(groupId));
+    final isOwner = canWrite && members[me]?.role == 'owner';
     final transfers = [...balances.transfers]
       ..sort(compareTransfersLargestFirst);
     final shown = [
@@ -65,6 +69,17 @@ class BalancesView extends ConsumerWidget {
       (a, m) => (balances.net[m.id] ?? 0).abs() > a
           ? (balances.net[m.id] ?? 0).abs()
           : a,
+    );
+    // One amount column for every row, as wide as the widest figure at the
+    // current text scale: the bars keep a shared zero line and no amount is
+    // ever ellipsized.
+    final amountWidth = _amountColumnWidth(
+      context,
+      [
+        MoneyText.format(maxAbs, currency, tone: MoneyTone.negative),
+        kHiddenAmountMask,
+        'settled',
+      ],
     );
 
     return Column(
@@ -81,6 +96,7 @@ class BalancesView extends ConsumerWidget {
                 net: balances.net[m.id] ?? 0,
                 maxAbs: maxAbs,
                 currency: currency,
+                amountWidth: amountWidth,
               ),
           ],
         ),
@@ -119,6 +135,7 @@ class BalancesView extends ConsumerWidget {
                   members: members,
                   me: me,
                   currency: currency,
+                  canWrite: canWrite,
                 ),
             _SimplifyRow(group: group, isOwner: isOwner),
           ],
@@ -137,13 +154,33 @@ class BalancesView extends ConsumerWidget {
 /// Name, a bar growing from the centre (right = is owed, left = owes), and
 /// the signed amount. The bar is ink either way; the sign and the word carry
 /// the meaning, the amount's colour repeats it.
+/// The laid-out width of the widest of [texts] in the amount style.
+double _amountColumnWidth(BuildContext context, List<String> texts) {
+  final scaler = MediaQuery.textScalerOf(context);
+  var w = 0.0;
+  for (final t in texts) {
+    final tp = TextPainter(
+      text: TextSpan(text: t, style: AppTextStyles.amount),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    if (tp.width > w) w = tp.width;
+    tp.dispose();
+  }
+  return w.ceilToDouble() + 1;
+}
+
 class _DivergingRow extends ConsumerWidget {
   const _DivergingRow({
     required this.name,
     required this.net,
     required this.maxAbs,
     required this.currency,
+    required this.amountWidth,
   });
+
+  final double amountWidth;
 
   final String name;
   final int net;
@@ -217,11 +254,17 @@ class _DivergingRow extends ConsumerWidget {
                 ],
               ),
             ),
-            Expanded(
-              flex: 3,
+            const SizedBox(width: AppSpacing.sm),
+            SizedBox(
+              width: amountWidth,
               child: Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: net == 0
+                // Belt and braces: shrink rather than cut if a font metric
+                // differs from the measurement.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: net == 0
                     ? Text(
                         'settled',
                         style: AppTextStyles.rowDetail.copyWith(
@@ -233,6 +276,7 @@ class _DivergingRow extends ConsumerWidget {
                         currency: currency,
                         tone: net > 0 ? MoneyTone.positive : MoneyTone.negative,
                       ),
+                ),
               ),
             ),
           ],
@@ -287,8 +331,10 @@ class _TransferRow extends ConsumerWidget {
     required this.members,
     required this.me,
     required this.currency,
+    required this.canWrite,
   });
 
+  final bool canWrite;
   final GroupRow group;
   final Transfer transfer;
   final Map<String, GroupMemberRow> members;
@@ -304,7 +350,8 @@ class _TransferRow extends ConsumerWidget {
     final money = maskedMoney(transfer.amountMinor, currency, hidden);
     // A reminder goes to someone else: it carries the real figure.
     final sent = formatMoney(transfer.amountMinor, currency);
-    final mine = me != null && (transfer.from == me || transfer.to == me);
+    final mine =
+        canWrite && me != null && (transfer.from == me || transfer.to == me);
     final toMe = me != null && transfer.to == me;
 
     return Padding(

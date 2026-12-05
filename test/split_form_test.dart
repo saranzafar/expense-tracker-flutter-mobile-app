@@ -109,6 +109,9 @@ void main() {
         categoriesProvider.overrideWith((ref) => Stream.value(const [])),
         groupsProvider.overrideWith((ref) =>
             Stream.value(withGroup ? [_group(groupCurrency)] : const [])),
+        // Signed in as u1, the "me" member of g1.
+        writableGroupIdsProvider.overrideWith((ref) => Stream.value(
+            signedIn && withGroup ? const {'g1'} : const <String>{})),
         groupMembersProvider
             .overrideWith((ref, id) => Stream.value(_members)),
         myMemberIdProvider.overrideWith((ref, id) => Stream.value('me')),
@@ -361,6 +364,8 @@ void main() {
         overrides: [
           ...overrides(),
           groupsProvider.overrideWith((ref) => Stream.value([group])),
+          writableGroupIdsProvider
+              .overrideWith((ref) => Stream.value({group.id})),
           groupMembersProvider.overrideWith((ref, id) => Stream.value(ms)),
           myMemberIdProvider.overrideWith((ref, id) => Stream.value(myId)),
         ],

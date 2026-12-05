@@ -19,6 +19,17 @@ final groupSyncServiceProvider = Provider<GroupSyncService>((ref) {
     appCurrency: () => ref.read(currencyProvider).code,
   );
   ref.onDispose(service.dispose);
+  // Account switch / sign-out waits for an in-flight drain before swapping
+  // the session (the drain also re-checks the user per op).
+  final accounts = client == null ? null : ref.read(accountsRepoProvider);
+  if (accounts != null) {
+    accounts.beforeSessionChange = service.quiesce;
+    ref.onDispose(() {
+      if (accounts.beforeSessionChange == service.quiesce) {
+        accounts.beforeSessionChange = null;
+      }
+    });
+  }
   return service;
 });
 
@@ -163,6 +174,23 @@ final groupRealtimeProvider = Provider.autoDispose.family<void, String>(
 /// The signed-in user's id, or null. Overridable in tests.
 final currentUserIdProvider = Provider<String?>(
   (ref) => ref.watch(authSessionProvider.select((s) => s.valueOrNull?.user.id)),
+);
+
+/// Groups the signed-in account can write to: it has an active membership
+/// row there. A switched-to account still sees the previous account's cached
+/// groups (readable), but adding, settling, editing or leaving there would be
+/// queued under a user who is not a member and parked by the server (42501).
+final writableGroupIdsProvider = StreamProvider<Set<String>>((ref) {
+  final uid = ref.watch(currentUserIdProvider);
+  if (uid == null) return Stream.value(const <String>{});
+  return ref.watch(databaseProvider).watchGroupIdsForUser(uid);
+});
+
+/// Whether the signed-in account is an active member of [groupId].
+final canWriteGroupProvider = Provider.autoDispose.family<bool, String>(
+  (ref, groupId) =>
+      ref.watch(writableGroupIdsProvider).valueOrNull?.contains(groupId) ??
+      false,
 );
 
 /// groupId → my net position (minor units, in that group's own currency).

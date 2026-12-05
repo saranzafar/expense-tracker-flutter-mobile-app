@@ -9,6 +9,7 @@ import 'core/env.dart';
 import 'features/account/data/account_providers.dart';
 import 'features/backup/data/google_auth.dart';
 import 'core/glass.dart';
+import 'data/providers.dart';
 import 'data/settings_repo.dart';
 import 'features/backup/data/backup_prefs.dart';
 
@@ -54,6 +55,11 @@ void main() async {
     ProviderScope(
       overrides: [
         supabaseEnabledProvider.overrideWithValue(supabaseReady),
+        opUserIdProvider.overrideWithValue(
+          () => supabaseReady
+              ? Supabase.instance.client.auth.currentUser?.id
+              : null,
+        ),
         themeModeProvider.overrideWith(() => _PrefilledThemeMode(themeMode)),
         currencyProvider.overrideWith(() => _PrefilledCurrency(currency)),
         displayNameProvider

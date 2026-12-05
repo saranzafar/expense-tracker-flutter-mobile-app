@@ -308,7 +308,9 @@ class _AcrossHero extends StatelessWidget {
             child: AppRollingMoney(
               minor: minor,
               currency: cur,
-              style: AppTextStyles.largeTitle,
+              // A pair, not the one hero number: smaller than heroMoney so
+              // two figures side by side keep a clear gap.
+              style: AppTextStyles.headlineLg,
               color: minor == 0 ? p.label : color,
               semanticsPrefix: label,
             ),
@@ -539,7 +541,10 @@ class _GroupListRow extends ConsumerWidget {
       ),
     );
 
-    if (net == 0) return content;
+    // No swipe-to-settle in another account's cached group (read-only).
+    if (net == 0 || !ref.watch(canWriteGroupProvider(group.id))) {
+      return content;
+    }
     return SwipeActionRow(
       startAction: SwipeAction(
         icon: AppIcons.swap,

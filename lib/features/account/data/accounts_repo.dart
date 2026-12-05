@@ -191,6 +191,17 @@ class AccountsRepo {
 
   AccountsState get state => _state;
 
+  /// Awaited before the client's session is changed (switch, sign-out), so
+  /// work bound to the outgoing account finishes first. Set by the group
+  /// sync service to its `quiesce`. Errors are ignored.
+  Future<void> Function()? beforeSessionChange;
+
+  Future<void> _quiesce() async {
+    try {
+      await beforeSessionChange?.call();
+    } catch (_) {}
+  }
+
   /// The current list, then every change.
   Stream<AccountsState> watch() async* {
     await _ensureLoaded();
@@ -360,6 +371,7 @@ class AccountsRepo {
     }
     final previous = s.active;
     await _set(s);
+    await _quiesce();
 
     try {
       final res = await _auth.setSession(target.refreshToken);
@@ -481,6 +493,7 @@ class AccountsRepo {
   Future<void> signOutCurrent(Future<void> Function() signOut) =>
       _locked(() async {
         final active = _state.activeUserId ?? _auth.currentSession?.user.id;
+        await _quiesce();
         await signOut();
         await _set(
           AccountsState(

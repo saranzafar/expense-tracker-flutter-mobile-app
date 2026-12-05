@@ -160,7 +160,16 @@ class _PickGroup extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final groups = ref.watch(groupsProvider).valueOrNull;
+    final all = ref.watch(groupsProvider).valueOrNull;
+    final writable = ref.watch(writableGroupIdsProvider).valueOrNull;
+    // Only groups this account is a member of: a settlement in the previous
+    // account's cached group would be queued under the wrong user.
+    final groups = all == null || writable == null
+        ? null
+        : [
+            for (final g in all)
+              if (writable.contains(g.id)) g,
+          ];
     final pos = ref.watch(groupPositionsProvider).valueOrNull ?? const {};
     final hidden = ref.watch(balanceHiddenProvider);
     if (groups == null) {
@@ -480,8 +489,7 @@ class _AmountStepState extends ConsumerState<_AmountStep> {
                 color: over ? p.negative : p.labelSecondary,
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: AppSpacing.sm),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(

@@ -10,6 +10,7 @@ import 'package:xpense_traker/core/currency.dart';
 import 'package:xpense_traker/core/theme.dart';
 import 'package:xpense_traker/data/database.dart';
 import 'package:xpense_traker/data/providers.dart';
+import 'package:xpense_traker/features/account/data/account_providers.dart';
 import 'package:xpense_traker/features/groups/data/group_providers.dart';
 import 'package:xpense_traker/features/groups/ui/group_detail_page.dart';
 import 'package:xpense_traker/features/groups/ui/group_ledger.dart';
@@ -65,10 +66,22 @@ Future<AppDatabase> seed() async {
   return db;
 }
 
-Widget host(AppDatabase db, Widget child, {bool dark = false}) => ProviderScope(
+Widget host(
+  AppDatabase db,
+  Widget child, {
+  bool dark = false,
+  String? userId = 'u-m1',
+  bool signedIn = false,
+}) => ProviderScope(
   overrides: [
+    if (signedIn) ...[
+      supabaseEnabledProvider.overrideWithValue(true),
+      isSignedInProvider.overrideWithValue(true),
+    ],
     databaseProvider.overrideWithValue(db),
     groupRealtimeProvider.overrideWith((ref, id) {}),
+    // Signed in as Saran (m1) unless a test says otherwise.
+    currentUserIdProvider.overrideWithValue(userId),
   ],
   child: MaterialApp(
     theme: buildAppTheme(),
@@ -146,6 +159,16 @@ void main() {
       expect(find.byIcon(iconForCategory('Dining')), findsOneWidget);
       expect(find.text('you lent'), findsOneWidget);
 
+      // Member nets are never cut, whatever the text scale.
+      for (final s in ['+Rs 2,000', '−Rs 1,000']) {
+        expect(find.text(s), findsWidgets);
+      }
+      // "your share Rs 1,000" never breaks between the symbol and digits.
+      expect(
+        find.textContaining('your\u00A0share\u00A0Rs\u00A01,000'),
+        findsOneWidget,
+      );
+
       await t.tap(find.text('Dinner at Monal'));
       await settle(t);
       expect(find.text('Delete for everyone'), findsOneWidget);
@@ -188,6 +211,33 @@ void main() {
     );
     // No payment-method chips: settlements have nowhere to store one.
     expect(find.text('JazzCash'), findsNothing);
+    // The prefilled amount is grouped like every other figure.
+    expect(find.widgetWithText(TextField, '1,000'), findsOneWidget);
+    await finish(t);
+    await db.close();
+  });
+
+  testWidgets('another account’s cached group is read-only', (t) async {
+    final db = await seed();
+    await t.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      host(
+        db,
+        const GroupDetailPage(groupId: 'g1'),
+        userId: 'u-other',
+        signedIn: true,
+      ),
+    );
+    await settle(t);
+    expect(find.text('Flat 4B'), findsWidgets);
+    expect(find.text('Settle up'), findsNothing);
+    expect(find.byTooltip('Add expense'), findsNothing);
+    expect(find.textContaining('belongs to another account'), findsOneWidget);
+    await t.tap(find.text('Dinner at Monal'));
+    await settle(t);
+    expect(find.text('Delete for everyone'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
     await finish(t);
     await db.close();
   });

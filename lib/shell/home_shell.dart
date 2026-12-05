@@ -142,7 +142,14 @@ final addTrayOptionsProvider = Provider<({bool split, bool settle})>((ref) {
   final signedIn =
       ref.watch(supabaseEnabledProvider) && ref.watch(isSignedInProvider);
   if (!signedIn) return (split: false, settle: false);
-  final groups = ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[];
+  // Only groups this account is a member of: after an account switch the
+  // previous account's cached groups stay on the phone, read-only.
+  final writable = ref.watch(writableGroupIdsProvider).valueOrNull ?? const {};
+  final groups = [
+    for (final g
+        in ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[])
+      if (writable.contains(g.id)) g,
+  ];
   final code = ref.watch(currencyProvider.select((c) => c.code)).toUpperCase();
   return (
     split: groups.any((g) => g.currency.toUpperCase() == code),

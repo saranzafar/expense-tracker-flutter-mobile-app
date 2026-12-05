@@ -18,8 +18,16 @@ final appVersionProvider = FutureProvider<String>((_) async {
   return info.version;
 });
 
+/// The signed-in account's id, read at call time: stamps every queued group
+/// op (`PendingOps.userId`). Null by default (no accounts); `main.dart`
+/// overrides it when Supabase is configured. Bound here rather than by the
+/// group sync service so a database rebuilt after a restore is stamped from
+/// its first write, before anything has read the service.
+final opUserIdProvider = Provider<String? Function()>((_) => () => null);
+
 final databaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
+  db.opUserId = ref.read(opUserIdProvider);
   ref.onDispose(db.close);
   return db;
 });
