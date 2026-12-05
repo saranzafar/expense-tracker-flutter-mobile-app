@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/motion.dart';
@@ -9,7 +11,13 @@ import '../../core/theme.dart';
 /// spinner shown for 8ms is not information — it is a flash. Suppressing it
 /// below the perception threshold makes the app feel *faster*, not slower,
 /// because nothing visibly churns.
-class DelayedVisible extends StatelessWidget {
+///
+/// The delay starts once, when this widget is first mounted. It used to be a
+/// `FutureBuilder` over a `Future.delayed` made in `build()`, so every
+/// rebuild of the parent (another provider emitting while the page loads)
+/// handed it a new future and restarted the wait. A loading page that kept
+/// rebuilding stayed blank instead of showing its skeleton.
+class DelayedVisible extends StatefulWidget {
   const DelayedVisible({
     super.key,
     required this.child,
@@ -20,13 +28,35 @@ class DelayedVisible extends StatelessWidget {
   final Duration delay;
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<void>(
-        future: Future<void>.delayed(delay),
-        builder: (context, snapshot) =>
-            snapshot.connectionState == ConnectionState.done
-                ? FadeIn(duration: AppMotion.fast, child: child)
-                : const SizedBox.shrink(),
-      );
+  State<DelayedVisible> createState() => _DelayedVisibleState();
+}
+
+class _DelayedVisibleState extends State<DelayedVisible> {
+  Timer? _timer;
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.delay <= Duration.zero) {
+      _visible = true;
+    } else {
+      _timer = Timer(widget.delay, () {
+        if (mounted) setState(() => _visible = true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _visible
+      ? FadeIn(duration: AppMotion.fast, child: widget.child)
+      : const SizedBox.shrink();
 }
 
 /// A single grey bar, pulsing.
@@ -91,29 +121,34 @@ class SkeletonRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        children: [
-          for (var i = 0; i < rows; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                  vertical: AppSpacing.md, horizontal: AppSpacing.md),
-              child: Row(
+    children: [
+      for (var i = 0; i < rows; i++)
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.md,
+            horizontal: AppSpacing.md,
+          ),
+          child: Row(
+            children: [
+              const SkeletonBox(
+                width: 32,
+                height: 32,
+                radius: AppRadii.inner / 2,
+              ),
+              const SizedBox(width: AppSpacing.snug),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SkeletonBox(width: 32, height: 32, radius: AppRadii.inner / 2),
-                  const SizedBox(width: AppSpacing.snug),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SkeletonBox(
-                          width: 150 - (i % 3) * 24, height: 13, radius: 4),
-                      const SizedBox(height: AppSpacing.tight),
-                      const SkeletonBox(width: 92, height: 10, radius: 4),
-                    ],
-                  ),
-                  const Spacer(),
-                  const SkeletonBox(width: 64, height: 13, radius: 4),
+                  SkeletonBox(width: 150 - (i % 3) * 24, height: 13, radius: 4),
+                  const SizedBox(height: AppSpacing.tight),
+                  const SkeletonBox(width: 92, height: 10, radius: 4),
                 ],
               ),
-            ),
-        ],
-      );
+              const Spacer(),
+              const SkeletonBox(width: 64, height: 13, radius: 4),
+            ],
+          ),
+        ),
+    ],
+  );
 }

@@ -30,6 +30,7 @@ class AppListRow extends StatefulWidget {
     this.semanticLabel,
     this.titleSpan,
     this.detailSpan,
+    this.detailChild,
   });
 
   final Widget? leading;
@@ -63,6 +64,12 @@ class AppListRow extends StatefulWidget {
   final InlineSpan? titleSpan;
   final InlineSpan? detailSpan;
 
+  /// Replaces the detail line with a widget that lays itself out, for a line
+  /// that must decide what to cut (a project's "received of total · due"
+  /// keeps the amounts whole and drops the date first). It inherits the
+  /// detail style through [DefaultTextStyle].
+  final Widget? detailChild;
+
   static const double minHeight = 56;
 
   @override
@@ -92,14 +99,25 @@ class _AppListRowState extends State<AppListRow> {
           overflow: TextOverflow.ellipsis,
           style: AppTextStyles.rowTitle.copyWith(color: p.label),
         ),
-        if (w.detail != null || w.detailSpan != null) ...[
+        if (w.detailChild != null) ...[
+          const SizedBox(height: AppSpacing.xxs),
+          DefaultTextStyle(
+            style: AppTextStyles.rowDetail.copyWith(
+              color: w.detailColor ?? p.labelSecondary,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            child: w.detailChild!,
+          ),
+        ] else if (w.detail != null || w.detailSpan != null) ...[
           const SizedBox(height: AppSpacing.xxs),
           Text.rich(
             w.detailSpan ?? TextSpan(text: w.detail),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.rowDetail
-                .copyWith(color: w.detailColor ?? p.labelSecondary),
+            style: AppTextStyles.rowDetail.copyWith(
+              color: w.detailColor ?? p.labelSecondary,
+            ),
           ),
         ],
       ],
@@ -114,7 +132,9 @@ class _AppListRowState extends State<AppListRow> {
           Text(
             w.amount!,
             maxLines: 1,
-            style: AppTextStyles.amount.copyWith(color: w.amountColor ?? p.label),
+            style: AppTextStyles.amount.copyWith(
+              color: w.amountColor ?? p.label,
+            ),
           ),
           if (w.amountDetail != null) ...[
             const SizedBox(height: AppSpacing.xxs),
@@ -135,7 +155,9 @@ class _AppListRowState extends State<AppListRow> {
       color: _pressed ? p.fill : p.fill.withValues(alpha: 0),
       constraints: const BoxConstraints(minHeight: AppListRow.minHeight),
       padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.snug),
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.snug,
+      ),
       child: Row(
         children: [
           if (w.leading != null) ...[
@@ -149,15 +171,19 @@ class _AppListRowState extends State<AppListRow> {
             // never more than ~half the row.
             ConstrainedBox(
               constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * 0.45),
+                maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+              ),
               child: trailing,
             ),
           ],
           if (w.showChevron) ...[
             const SizedBox(width: AppSpacing.xs),
             ExcludeSemantics(
-              child: Icon(AppIcons.chevron,
-                  size: AppIconSize.md, color: p.labelTertiary),
+              child: Icon(
+                AppIcons.chevron,
+                size: AppIconSize.md,
+                color: p.labelTertiary,
+              ),
             ),
           ],
         ],
