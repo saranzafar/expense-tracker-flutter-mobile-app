@@ -40,6 +40,11 @@ class StatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    // At large text scales a one-line note truncates into nonsense ("owed to
+    // you / you…" drops the label for the red number). Let it wrap; the bento
+    // rows are IntrinsicHeight, so the paired tile grows to match.
+    final noteLines =
+        MediaQuery.textScalerOf(context).scale(1) > _wrapNoteAboveScale ? 2 : 1;
 
     final tile = Container(
       decoration: groupedCardDecoration(p),
@@ -81,7 +86,7 @@ class StatTile extends StatelessWidget {
             const SizedBox(height: AppSpacing.xxs),
             Text(
               note!,
-              maxLines: 1,
+              maxLines: noteLines,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.caption.copyWith(color: noteColor ?? p.labelSecondary),
             ),
@@ -106,4 +111,6 @@ class StatTile extends StatelessWidget {
       ),
     );
   }
+
+  static const double _wrapNoteAboveScale = 1.15;
 }

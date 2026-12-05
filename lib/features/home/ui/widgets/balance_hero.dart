@@ -111,15 +111,18 @@ class BalanceHero extends ConsumerWidget {
                     horizontal: AppSpacing.lg, vertical: AppSpacing.snug),
                 child: Row(
                   children: [
+                    // Two lines, not an ellipsis: at large text scales the
+                    // caption wraps instead of running into "Updated…".
                     Expanded(
                       child: Text(
                         'Cash after loans & groups',
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.caption
                             .copyWith(color: p.labelSecondary),
                       ),
                     ),
+                    const SizedBox(width: AppSpacing.sm),
                     const _UpdatedAt(),
                   ],
                 ),

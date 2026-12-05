@@ -12,6 +12,7 @@ import '../../../shared/category_glyph.dart';
 import '../../../shared/family_drawer.dart';
 import '../../../shared/grouped_section.dart';
 import '../../../shared/money.dart';
+import '../../../shared/section_header.dart';
 import '../../../shared/monogram_avatar.dart';
 import '../home_nav.dart';
 
@@ -28,15 +29,36 @@ class UpNextSection extends ConsumerWidget {
     if (items == null || items.isEmpty) return const SizedBox.shrink();
     final now = ref.watch(clockProvider)();
     final shown = items.take(kUpNextHomeLimit).toList();
+    // The header row is always one tap target tall (48dp) whether or not
+    // "See all" is there, and carries no padding of its own: the 48dp box
+    // already puts ~15dp of air above and below the 13dp label, which is the
+    // r3 spacing. GroupedSection's own header would add its padding on top.
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xxl),
-      child: GroupedSection(
-        margin: EdgeInsets.zero,
-        header: 'Up next',
-        headerTrailing: items.length > kUpNextHomeLimit
-            ? SeeAllLink(onTap: () => _showAll(context, items, now))
-            : null,
-        children: [for (final i in shown) UpNextRow(item: i, now: now)],
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(minHeight: AppSpacing.tapTarget),
+              child: SectionHeader(
+                'Up next',
+                trailing: items.length > kUpNextHomeLimit
+                    ? SeeAllLink(onTap: () => _showAll(context, items, now))
+                    : null,
+              ),
+            ),
+          ),
+          GroupedSection(
+            margin: EdgeInsets.zero,
+            children: [
+              for (final i in shown) UpNextRow(item: i, now: now),
+            ],
+          ),
+        ],
       ),
     );
   }

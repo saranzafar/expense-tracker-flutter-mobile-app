@@ -206,6 +206,7 @@ class _GlobalSearchPageState extends ConsumerState<GlobalSearchPage> {
                             filters: Set.unmodifiable(_filters),
                             show: _kShow,
                             onSeeAll: _seeAll,
+                            onRecent: _applyRecent,
                           ),
                         ),
                 ),
@@ -358,7 +359,6 @@ class _InitialState extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.palette;
     final recent = ref.watch(recentSearchesProvider);
     if (recent.isEmpty) {
       return const EmptyState(
@@ -371,6 +371,25 @@ class _InitialState extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xxxl),
+      children: [_RecentSearches(recent: recent, onRecent: onRecent)],
+    );
+  }
+}
+
+/// "Recent searches" with a Clear link over a wrap of chips. Shown on the
+/// initial state and, as in r3, under the results while a query is active.
+class _RecentSearches extends ConsumerWidget {
+  const _RecentSearches({required this.recent, required this.onRecent});
+
+  final List<String> recent;
+  final ValueChanged<String> onRecent;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
@@ -416,6 +435,7 @@ class _Results extends ConsumerWidget {
     required this.filters,
     required this.show,
     required this.onSeeAll,
+    required this.onRecent,
   });
 
   /// Normalised; may be empty when only quick filters are active.
@@ -424,6 +444,7 @@ class _Results extends ConsumerWidget {
   final int show;
   final void Function({required int tab, RecordsFilter? type, String? categoryId})
       onSeeAll;
+  final ValueChanged<String> onRecent;
 
   bool _has(SearchQuickFilter f) => filters.contains(f);
 
@@ -498,6 +519,11 @@ class _Results extends ConsumerWidget {
     final categories = showCategories
         ? ref.watch(categorySearchProvider(query))
         : const <CategoryRow>[];
+    // r3 keeps the recent-search chips under the results while typing, so a
+    // short result list doesn't leave the screen empty and a past query is
+    // one tap away. Not with quick filters only: there is no query to swap.
+    final recent =
+        text ? ref.watch(recentSearchesProvider) : const <String>[];
 
     if (expenses.isEmpty &&
         income.isEmpty &&
@@ -599,6 +625,12 @@ class _Results extends ConsumerWidget {
               ),
           ],
         ),
+      if (recent.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
+          child: _RecentSearches(recent: recent, onRecent: onRecent),
+        ),
     ];
 
     return HeroScope(
@@ -661,23 +693,31 @@ class _Section extends StatelessWidget {
                 0, AppSpacing.lg, AppSpacing.xxs),
             child: Semantics(
               header: true,
+              // "Expenses · 16" is fixed and never ellipsizes (the count is
+              // what the header is for); the total is the part that gives,
+              // scaling down when a large text size runs out of room.
               child: Row(
                 children: [
-                  Flexible(
-                    child: Text('$label · $count',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: headerStyle),
+                  Text('$label · $count', maxLines: 1, style: headerStyle),
+                  Expanded(
+                    child: total == null
+                        ? const SizedBox.shrink()
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(' · ', style: headerStyle),
+                                AppMoneyText(
+                                  minor: total!,
+                                  showSign: false,
+                                  style: headerStyle,
+                                ),
+                              ],
+                            ),
+                          ),
                   ),
-                  if (total != null) ...[
-                    Text(' · ', style: headerStyle),
-                    AppMoneyText(
-                      minor: total!,
-                      showSign: false,
-                      style: headerStyle,
-                    ),
-                  ],
-                  const Spacer(),
                   if (hasMore && onSeeAll != null)
                     TapTarget(
                       onTap: onSeeAll!,
