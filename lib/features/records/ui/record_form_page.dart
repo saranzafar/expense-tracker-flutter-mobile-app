@@ -1355,6 +1355,19 @@ class _DateChip extends StatelessWidget {
     final text = v == null
         ? (placeholder ?? 'Pick a date')
         : (_sameDay(v, DateTime.now()) ? 'Today' : formatDate(v));
+    Future<void> pick() async {
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: v ?? DateTime.now(),
+        firstDate: DateTime(2000),
+        lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+      );
+      if (picked != null) onPick(picked);
+    }
+
+    // Drawn at chip height (like the category chips below it) inside a
+    // 48dp hit layer, so it lines up with the note field instead of
+    // standing a whole tap target tall.
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1362,38 +1375,39 @@ class _DateChip extends StatelessWidget {
           button: true,
           label: '$semanticPrefix, $text',
           excludeSemantics: true,
-          child: Material(
-            color: p.fill,
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(AppRadii.pill),
-              onTap: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: v ?? DateTime.now(),
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
-                );
-                if (picked != null) onPick(picked);
-              },
-              child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(minHeight: AppSpacing.tapTarget),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(AppIcons.calendar,
-                          size: AppIconSize.sm, color: p.label),
-                      const SizedBox(width: AppSpacing.tight),
-                      Text(
-                        text,
-                        style: AppTextStyles.rowDetail.copyWith(
-                            color: v == null ? p.labelSecondary : p.label),
-                      ),
-                    ],
+          onTap: pick,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: pick,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppSpacing.tapTarget),
+              child: Center(
+                widthFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: p.fill,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.snug,
+                      vertical: AppSpacing.tight,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(AppIcons.calendar,
+                            size: AppIconSize.sm, color: p.labelSecondary),
+                        const SizedBox(width: AppSpacing.tight),
+                        Text(
+                          text,
+                          style: AppTextStyles.rowDetail.copyWith(
+                            color: v == null ? p.labelSecondary : p.label,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1481,6 +1495,7 @@ class _CategoryChip extends StatelessWidget {
       selected: selected,
       label: name,
       excludeSemantics: true,
+      onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppSpacing.tapTarget),
         child: Center(

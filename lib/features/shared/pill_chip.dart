@@ -139,6 +139,7 @@ class AddPillChip extends StatelessWidget {
       button: true,
       label: 'Add category',
       excludeSemantics: true,
+      onTap: onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

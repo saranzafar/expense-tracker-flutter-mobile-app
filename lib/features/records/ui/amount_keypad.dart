@@ -153,10 +153,14 @@ class _Key extends StatelessWidget {
       KeypadKeys.doubleZero => 'Double zero',
       _ => keyValue,
     };
+    // excludeSemantics drops the InkWell's own actions, so the node carries
+    // them itself: without these a screen reader cannot press a key.
     return Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
+      onTap: () => onKey(keyValue),
+      onLongPress: isDel ? () => onKey(KeypadKeys.clear) : null,
       child: Material(
         color: p.fill,
         borderRadius: BorderRadius.circular(AppRadii.inner),

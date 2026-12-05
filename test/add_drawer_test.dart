@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -53,17 +54,21 @@ void main() {
       for (final code in ['PKR', 'JPY']) {
         expect(_press('12.5', code), '125', reason: code);
         expect(_press('5[00]', code), '500', reason: code);
-        expect(parseMoneyMinor(_press('5[00]', code), currencyByCode(code)),
-            50000,
-            reason: 'minor units are always 1/100, whatever the decimals');
+        expect(
+          parseMoneyMinor(_press('5[00]', code), currencyByCode(code)),
+          50000,
+          reason: 'minor units are always 1/100, whatever the decimals',
+        );
       }
     });
 
     test('two-decimal currencies stop at the second fraction digit', () {
       expect(_press('12.345', 'USD'), '12.34');
       expect(_press('12.5', 'USD'), '12.5');
-      expect(parseMoneyMinor(_press('12.5', 'USD'), currencyByCode('USD')),
-          1250);
+      expect(
+        parseMoneyMinor(_press('12.5', 'USD'), currencyByCode('USD')),
+        1250,
+      );
       // One separator only.
       expect(_press('1..2.', 'USD'), '1.2');
       // A leading "." reads as "0.".
@@ -88,11 +93,15 @@ void main() {
     test('caps the whole part so the amount stays exact', () {
       final long = '9' * (kMaxWholeDigits + 3);
       expect(_press(long, 'PKR').length, kMaxWholeDigits);
-      expect(_press('9' * (kMaxWholeDigits - 1) + '[00]', 'PKR').length,
-          kMaxWholeDigits);
+      expect(
+        _press('9' * (kMaxWholeDigits - 1) + '[00]', 'PKR').length,
+        kMaxWholeDigits,
+      );
       // Still room for the fraction.
-      expect(_press('${'9' * kMaxWholeDigits}.99', 'USD'),
-          '${'9' * kMaxWholeDigits}.99');
+      expect(
+        _press('${'9' * kMaxWholeDigits}.99', 'USD'),
+        '${'9' * kMaxWholeDigits}.99',
+      );
     });
   });
 
@@ -121,41 +130,49 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(ProviderScope(
-        overrides: [
-          databaseProvider.overrideWithValue(db),
-          currencyProvider.overrideWith(() => _FixedCurrency(currency)),
-          supabaseEnabledProvider.overrideWithValue(signedIn),
-          isSignedInProvider.overrideWithValue(signedIn),
-          groupSyncServiceProvider.overrideWithValue(GroupSyncService(
-              db: db, remote: null, currentUserId: () => null)),
-          // Static streams: a live drift stream leaves a close timer behind
-          // when the tree is torn down.
-          categoriesProvider.overrideWith((ref) => Stream.value(const [])),
-          groupsProvider.overrideWith((ref) => Stream.value(groups)),
-          groupMembersProvider.overrideWith((ref, id) => Stream.value(members)),
-          myMemberIdProvider.overrideWith((ref, id) => Stream.value(myId)),
-        ],
-        child: MaterialApp(
-          theme: buildAppTheme(),
-          darkTheme: buildDarkAppTheme(),
-          themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
-            child: child!,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            currencyProvider.overrideWith(() => _FixedCurrency(currency)),
+            supabaseEnabledProvider.overrideWithValue(signedIn),
+            isSignedInProvider.overrideWithValue(signedIn),
+            groupSyncServiceProvider.overrideWithValue(
+              GroupSyncService(db: db, remote: null, currentUserId: () => null),
+            ),
+            // Static streams: a live drift stream leaves a close timer behind
+            // when the tree is torn down.
+            categoriesProvider.overrideWith((ref) => Stream.value(const [])),
+            groupsProvider.overrideWith((ref) => Stream.value(groups)),
+            groupMembersProvider.overrideWith(
+              (ref, id) => Stream.value(members),
+            ),
+            myMemberIdProvider.overrideWith((ref, id) => Stream.value(myId)),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            darkTheme: buildDarkAppTheme(),
+            themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child!,
+            ),
+            home: Builder(
+              builder: (context) {
+                container = ProviderScope.containerOf(context);
+                return Scaffold(
+                  body: TextButton(
+                    onPressed: () => open(context),
+                    child: const Text('open'),
+                  ),
+                );
+              },
+            ),
           ),
-          home: Builder(builder: (context) {
-            container = ProviderScope.containerOf(context);
-            return Scaffold(
-              body: TextButton(
-                onPressed: () => open(context),
-                child: const Text('open'),
-              ),
-            );
-          }),
         ),
-      ));
+      );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
     }
@@ -163,7 +180,8 @@ void main() {
     Future<void> settleDb(WidgetTester tester) async {
       for (var i = 0; i < 8; i++) {
         await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 30)));
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
         await tester.pump(const Duration(milliseconds: 50));
       }
       await tester.pumpAndSettle();
@@ -183,13 +201,16 @@ void main() {
 
     testWidgets('initialType preselects; Save writes the record and shows the '
         'island', (tester) async {
-      await pumpHost(tester,
-          open: (c) => openAddRecordSheet(c, initialType: RecordType.income));
+      await pumpHost(
+        tester,
+        open: (c) => openAddRecordSheet(c, initialType: RecordType.income),
+      );
       expect(find.text('New income'), findsOneWidget);
 
       // Save is off until there is an amount.
-      FilledButton save() =>
-          tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'));
+      FilledButton save() => tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Save'),
+      );
       expect(save().onPressed, isNull);
       await _type(tester, '4800');
       expect(save().onPressed, isNotNull);
@@ -200,8 +221,10 @@ void main() {
       expect(rows!.single.type, RecordType.income);
       expect(rows.single.amountMinor, 480000);
       expect(find.text('New income'), findsNothing, reason: 'drawer closed');
-      expect(islandText(),
-          'Saved · ${formatMoney(480000, currencyByCode('PKR'))} Income');
+      expect(
+        islandText(),
+        'Saved · ${formatMoney(480000, currencyByCode('PKR'))} Income',
+      );
       await unmount(tester);
     });
 
@@ -218,8 +241,9 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('the type segment switches to a loan, which needs a name',
-        (tester) async {
+    testWidgets('the type segment switches to a loan, which needs a name', (
+      tester,
+    ) async {
       await pumpHost(tester, open: (c) => openAddRecordSheet(c));
       expect(find.text('New expense'), findsOneWidget);
       await tester.tap(find.text('Lent'));
@@ -227,18 +251,22 @@ void main() {
       expect(find.text('New loan given'), findsOneWidget);
 
       await _type(tester, '250');
-      FilledButton save() =>
-          tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'));
+      FilledButton save() => tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Save'),
+      );
       expect(save().onPressed, isNull, reason: 'no counterparty yet');
       await tester.enterText(
-          find.byKey(const ValueKey('record-counterparty')), 'Ali');
+        find.byKey(const ValueKey('record-counterparty')),
+        'Ali',
+      );
       await tester.pumpAndSettle();
       expect(save().onPressed, isNotNull);
 
       await tester.tap(find.text('Save'));
       await settleDb(tester);
-      final r = (await tester.runAsync(() => db.select(db.records).get()))!
-          .single;
+      final r = (await tester.runAsync(
+        () => db.select(db.records).get(),
+      ))!.single;
       expect(r.type, RecordType.loanGiven);
       expect(r.counterparty, 'Ali');
       expect(r.amountMinor, 25000);
@@ -277,8 +305,10 @@ void main() {
       final pkr = currencyByCode('PKR');
       expect(find.text('Split ${formatMoney(480000, pkr)}'), findsOneWidget);
       expect(find.text('Equal'), findsOneWidget);
-      expect(find.textContaining('you lent ${formatMoney(360000, pkr)}'),
-          findsOneWidget);
+      expect(
+        find.textContaining('you lent ${formatMoney(360000, pkr)}'),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('Back'));
       await tester.pumpAndSettle();
@@ -290,18 +320,22 @@ void main() {
 
       await tester.tap(find.text('Save split'));
       await settleDb(tester);
-      final r = await tester.runAsync(() async => (
-            await db.select(db.groupExpenses).get(),
-            await (db.select(db.records)
-                  ..where((x) => x.groupExpenseId.isNotNull()))
-                .get(),
-          ));
+      final r = await tester.runAsync(
+        () async => (
+          await db.select(db.groupExpenses).get(),
+          await (db.select(
+            db.records,
+          )..where((x) => x.groupExpenseId.isNotNull())).get(),
+        ),
+      );
       final (expenses, mirrors) = r!;
       expect(expenses.single.amountMinor, 480000);
       expect(expenses.single.paidByMemberId, myId);
       expect(mirrors.single.amountMinor, 120000);
-      expect(islandText(),
-          'Split with Flat 4B · you lent ${formatMoney(360000, pkr)}');
+      expect(
+        islandText(),
+        'Split with Flat 4B · you lent ${formatMoney(360000, pkr)}',
+      );
       await unmount(tester);
     });
 
@@ -316,12 +350,12 @@ void main() {
         myMemberId: 'me',
       );
       GroupMemberRow m(String id, String name) => GroupMemberRow(
-            id: id,
-            groupId: 'g1',
-            displayName: name,
-            role: 'member',
-            updatedAt: DateTime(2026),
-          );
+        id: id,
+        groupId: 'g1',
+        displayName: name,
+        role: 'member',
+        updatedAt: DateTime(2026),
+      );
       await pumpHost(
         tester,
         signedIn: true,
@@ -356,15 +390,18 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('editing a project-payment income keeps the payment in sync',
-        (tester) async {
+    testWidgets('editing a project-payment income keeps the payment in sync', (
+      tester,
+    ) async {
       final record = await tester.runAsync(() async {
-        await db.upsertProject(ProjectsCompanion.insert(
-          id: const Value('p1'),
-          name: 'Bakery app',
-          totalAmountMinor: 1000000,
-          startDate: DateTime(2026),
-        ));
+        await db.upsertProject(
+          ProjectsCompanion.insert(
+            id: const Value('p1'),
+            name: 'Bakery app',
+            totalAmountMinor: 1000000,
+            startDate: DateTime(2026),
+          ),
+        );
         await db.addProjectPayment(
           projectId: 'p1',
           projectName: 'Bakery app',
@@ -374,33 +411,39 @@ void main() {
         return (await db.select(db.records).get()).single;
       });
       expect(record!.projectPaymentId, isNotNull);
-      await pumpHost(tester,
-          open: (c) => openRecordForm(c,
-              type: RecordType.income, existing: record));
+      await pumpHost(
+        tester,
+        open: (c) =>
+            openRecordForm(c, type: RecordType.income, existing: record),
+      );
       expect(find.text('Edit income'), findsOneWidget);
       // Edits keep their type: no segment.
       expect(find.text('Borrowed'), findsNothing);
       expect(
-          tester.widget<AmountDisplay>(find.byType(AmountDisplay)).text, '3000');
+        tester.widget<AmountDisplay>(find.byType(AmountDisplay)).text,
+        '3000',
+      );
 
       await tester.longPress(find.byKey(const ValueKey('key-del')));
       await tester.pumpAndSettle();
       await _type(tester, '3500');
       await tester.tap(find.text('Save changes'));
       await settleDb(tester);
-      final payment = (await tester
-              .runAsync(() => db.select(db.projectPayments).get()))!
-          .single;
+      final payment = (await tester.runAsync(
+        () => db.select(db.projectPayments).get(),
+      ))!.single;
       expect(payment.amountMinor, 350000);
-      final rec = (await tester.runAsync(() => db.select(db.records).get()))!
-          .single;
+      final rec = (await tester.runAsync(
+        () => db.select(db.records).get(),
+      ))!.single;
       expect(rec.amountMinor, 350000);
       await unmount(tester);
     });
 
     for (final dark in [false, true]) {
-      testWidgets('no overflow on a phone at 1.3x text (dark: $dark)',
-          (tester) async {
+      testWidgets('no overflow on a phone at 1.3x text (dark: $dark)', (
+        tester,
+      ) async {
         final group = GroupRow(
           id: 'g1',
           name: 'Flat 4B with a long name',
@@ -410,12 +453,12 @@ void main() {
           myMemberId: 'me',
         );
         GroupMemberRow m(String id, String name) => GroupMemberRow(
-              id: id,
-              groupId: 'g1',
-              displayName: name,
-              role: 'member',
-              updatedAt: DateTime(2026),
-            );
+          id: id,
+          groupId: 'g1',
+          displayName: name,
+          role: 'member',
+          updatedAt: DateTime(2026),
+        );
         await pumpHost(
           tester,
           size: const Size(390, 844),
@@ -440,6 +483,22 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Split with group'));
         await tester.pumpAndSettle();
+        // The proportion bar spans the step, one segment per person.
+        final bar = find.byType(ProportionBar);
+        expect(bar, findsOneWidget);
+        expect(tester.getSize(bar).width, greaterThan(200));
+        final segments = find.descendant(
+          of: bar,
+          matching: find.byType(DecoratedBox),
+        );
+        expect(segments, findsNWidgets(5));
+        for (final s in segments.evaluate()) {
+          expect(
+            (s.renderObject! as RenderBox).size.height,
+            greaterThan(0),
+            reason: 'a segment that lays out 0dp tall paints nothing',
+          );
+        }
         for (final mode in ['Shares', 'Exact', '%', 'Equal']) {
           await tester.tap(find.text(mode));
           await tester.pumpAndSettle();
@@ -449,22 +508,65 @@ void main() {
       });
     }
 
+    testWidgets('a screen reader can press the keypad and the date chip', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpHost(tester, open: (c) => openAddRecordSheet(c));
+      final owner = tester.binding.renderViews.first.owner!.semanticsOwner!;
+      void act(Finder f, SemanticsAction a) {
+        final node = tester.getSemantics(f);
+        expect(node.getSemanticsData().hasAction(a), isTrue);
+        owner.performAction(node.id, a);
+      }
+
+      act(find.byKey(const ValueKey('key-4')), SemanticsAction.tap);
+      act(find.byKey(const ValueKey('key-2')), SemanticsAction.tap);
+      await tester.pumpAndSettle();
+      String typed() => tester
+          .widget<AmountDisplay>(find.byKey(const ValueKey('record-amount')))
+          .text;
+      expect(typed(), '42');
+      act(
+        find.byKey(const ValueKey('key-${KeypadKeys.backspace}')),
+        SemanticsAction.longPress,
+      );
+      await tester.pumpAndSettle();
+      expect(typed(), '');
+
+      final date = find.bySemanticsLabel(RegExp('^Date, '));
+      expect(
+        tester
+            .getSemantics(date)
+            .getSemanticsData()
+            .hasAction(SemanticsAction.tap),
+        isTrue,
+      );
+      handle.dispose();
+      await unmount(tester);
+    });
+
     testWidgets('SplitEditor seeds Exact from an even split', (tester) async {
       SplitDraft draft = SplitDraft.equal(['a', 'b']);
-      await tester.pumpWidget(MaterialApp(
-        theme: buildAppTheme(),
-        home: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, setState) => SplitEditor(
-              totalMinor: 100000,
-              members: const [SplitMember('a', 'Ali'), SplitMember('b', 'Bea')],
-              currency: currencyByCode('PKR'),
-              draft: draft,
-              onChanged: (d) => setState(() => draft = d),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) => SplitEditor(
+                totalMinor: 100000,
+                members: const [
+                  SplitMember('a', 'Ali'),
+                  SplitMember('b', 'Bea'),
+                ],
+                currency: currencyByCode('PKR'),
+                draft: draft,
+                onChanged: (d) => setState(() => draft = d),
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('Exact'));
       await tester.pumpAndSettle();
       expect(draft.mode, SplitMode.exact);

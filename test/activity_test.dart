@@ -12,6 +12,7 @@ import 'package:xpense_traker/data/providers.dart';
 import 'package:xpense_traker/features/records/data/activity_data.dart';
 import 'package:xpense_traker/features/records/ui/records_list_page.dart';
 import 'package:xpense_traker/features/records/widgets/record_tile.dart';
+import 'package:xpense_traker/features/shared/money.dart';
 
 RecordRow _row(
   String id,
@@ -480,6 +481,64 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await unmount(tester, overrides);
+      },
+    );
+
+    testWidgets(
+      'summary strip: one size for every value, a gutter, 2x2 at large text',
+      (tester) async {
+        final overrides = [
+          filteredRecordsProvider.overrideWith(
+            (ref, q) => Stream.value([
+              _row('r1', RecordType.expense, 145000, at: DateTime.now()),
+            ]),
+          ),
+          filteredTotalsProvider.overrideWith(
+            (ref, q) => Stream.value(
+              const RecordsTotals(
+                incomeMinor: 22250000,
+                expenseMinor: 11460000,
+                count: 11,
+              ),
+            ),
+          ),
+          categoriesProvider.overrideWith((ref) => Stream.value(const [])),
+        ];
+        Finder value(String prefix) => find.byWidgetPredicate(
+          (w) => w is AppRollingMoney && w.semanticsPrefix == prefix,
+        );
+        tester.view.physicalSize = const Size(390, 844) * 3;
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+
+        for (final scale in [1.0, 1.3]) {
+          await pump(tester, overrides, textScale: scale);
+          final cells = [for (final p in ['In', 'Out', 'Net']) value(p)];
+          final sizes = {
+            for (final c in cells)
+              tester.widget<AppRollingMoney>(c).style!.fontSize,
+          };
+          expect(sizes, hasLength(1), reason: 'one shared size at $scale');
+          final rects = [for (final c in cells) tester.getRect(c)];
+          // Rendered, not just declared: a per-cell FittedBox once drew Net
+          // smaller than In and Out.
+          for (final r in rects.skip(1)) {
+            expect(r.height, closeTo(rects.first.height, 0.5),
+                reason: 'rendered sizes differ at $scale');
+          }
+          for (var i = 0; i < rects.length; i++) {
+            for (var j = i + 1; j < rects.length; j++) {
+              expect(rects[i].overlaps(rects[j]), isFalse,
+                  reason: 'values touch at $scale');
+            }
+          }
+          if (scale > 1) {
+            expect(rects[2].top, greaterThan(rects[0].bottom),
+                reason: 'Net wraps under In: a 2x2 grid');
+          }
+          await unmount(tester, overrides);
+        }
+        await tester.pump(const Duration(seconds: 1));
       },
     );
   });
