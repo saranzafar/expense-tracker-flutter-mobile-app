@@ -59,6 +59,10 @@ void main() {
         expect(contrast(p.onNegative, p.negative), greaterThanOrEqualTo(4.5));
       });
 
+      test('the selected segment label is AA on its bubble', () {
+        expect(contrast(p.label, p.segmentBubble), greaterThanOrEqualTo(4.5));
+      });
+
       test('the hairline is translucent and faint', () {
         // A 0.5px ring, not a border: opaque separators read as boxes.
         expect(p.hairline.a, lessThan(0.1));
@@ -87,6 +91,13 @@ void main() {
       expect(ratio, lessThan(18.0),
           reason: 'primary text should not be maximal-contrast glare');
       expect(dark.label, isNot(equals(const Color(0xFFFFFFFF))));
+    });
+
+    test('the selected segment bubble stands clear of its track', () {
+      // A raised/card bubble on the fill track was darker than the track, so
+      // the selection disappeared. The bubble must be lighter and separable.
+      expect(_luminance(dark.segmentBubble), greaterThan(_luminance(dark.fill)));
+      expect(contrast(dark.segmentBubble, dark.fill), greaterThanOrEqualTo(2.4));
     });
 
     test('the surface ramp is strictly increasing in lightness', () {

@@ -94,6 +94,15 @@ class DarkTuning {
   static const Color fill = Color(0xFF26262A);
   static const Color avatarFill = Color(0xFF2E2E33);
 
+  /// The selected bubble of a segmented control, on a [fill] track. Every
+  /// surface step above is too close to [fill] to read as "selected" (the
+  /// old [raised] bubble was darker than its track). This is the iOS dark
+  /// segment tone: ~2.5:1 against the track, the most a neutral can lift
+  /// while [label] on it stays AA (~5.1:1). The selected label also switches
+  /// from [labelSecondary] to [label], so selection never rests on the bubble
+  /// alone.
+  static const Color segmentBubble = Color(0xFF636366);
+
   /// The "white". NOT pure #FFFFFF — that on near-black is ~19.7:1 and is
   /// physically uncomfortable to read for long. #ECECEF holds ~16.7:1 on the
   /// canvas and ~14.7:1 on cards: AAA with no glare.
@@ -220,6 +229,10 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// Text and icons on a [label]-filled (primary) button. The card colour, so
   /// the button reads as a cut-out of the card it sits on.
   Color get onLabel => card;
+
+  /// The selected bubble of a segmented control (see
+  /// [DarkTuning.segmentBubble]). Light keeps a white card on the grey track.
+  Color get segmentBubble => isDark ? DarkTuning.segmentBubble : card;
 
   /// Cards get one restrained shadow in light, none in dark.
   List<BoxShadow> get softShadow => isDark
