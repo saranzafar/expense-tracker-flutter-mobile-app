@@ -164,10 +164,10 @@ class _SpendCardState extends ConsumerState<_SpendCard> {
     final change = i.changeVsPrevious;
     final sel = _selected;
     final bucket = sel == null || sel >= i.buckets.length ? null : i.buckets[sel];
-    final readout = bucket == null
-        ? _rangeLabel(i.query)
-        : '${i.query.period == InsightsPeriod.year ? _month.format(bucket.start) : _weekdayDay.format(bucket.start)}'
-            ' · ${money(bucket.totalMinor)}';
+    String describe(InsightsBucket b) =>
+        '${i.query.period == InsightsPeriod.year ? _month.format(b.start) : _weekdayDay.format(b.start)}'
+        ' · ${money(b.totalMinor)}';
+    final readout = bucket == null ? _rangeLabel(i.query) : describe(bucket);
 
     return Container(
       decoration: groupedCardDecoration(p),
@@ -230,6 +230,7 @@ class _SpendCardState extends ConsumerState<_SpendCard> {
               insights: i,
               selected: _selected,
               onSelect: (v) => setState(() => _selected = v),
+              describe: (k) => describe(i.buckets[k]),
             ),
           ],
         ],

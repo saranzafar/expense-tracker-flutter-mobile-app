@@ -309,7 +309,11 @@ class LoanDetailPage extends ConsumerWidget {
     AppHaptics.success();
     island.showUndo(
       wasSettled ? 'Loan re-opened' : 'Loan settled',
-      () => db.markLoanReturned(loan.id, returned: wasSettled),
+      () => db.restoreLoanReturned(
+        loan.id,
+        returned: wasSettled,
+        returnedAt: loan.returnedAt,
+      ),
     );
   }
 }

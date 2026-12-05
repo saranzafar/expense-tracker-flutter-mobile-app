@@ -449,7 +449,7 @@ class _StepDots extends StatelessWidget {
         children: [
           for (var i = 0; i < count; i++)
             AnimatedContainer(
-              duration: AppMotion.med,
+              duration: AppMotion.resolve(context, AppMotion.med),
               curve: AppMotion.enter,
               margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
               height: _dot,

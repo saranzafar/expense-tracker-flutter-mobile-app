@@ -23,11 +23,17 @@ class SpendBars extends StatelessWidget {
     required this.insights,
     required this.selected,
     required this.onSelect,
+    this.describe,
   });
 
   final Insights insights;
   final int? selected;
   final ValueChanged<int?> onSelect;
+
+  /// What a screen reader hears for bar [index] ("Tue 3 · Rs 1,200"). The
+  /// chart is one adjustable node: swipe up / down steps through the bars,
+  /// since TalkBack users cannot perform the drag.
+  final String Function(int index)? describe;
 
   static const double chartHeight = 120;
 
@@ -79,6 +85,19 @@ class SpendBars extends StatelessWidget {
         return (dx / slot).floor().clamp(0, n - 1);
       }
 
+      String spoken(int i) =>
+          describe?.call(i) ?? _axisLabel(insights.query.period, buckets[i]);
+
+      /// The bar one step from the selection (the first / last bar when
+      /// nothing is selected yet); null at either end.
+      int? step(int by) {
+        if (n == 0) return null;
+        final s = selected;
+        if (s == null) return by > 0 ? 0 : n - 1;
+        final next = s + by;
+        return next < 0 || next >= n ? null : next;
+      }
+
       void select(double dx) {
         final i = indexAt(dx);
         if (i != null && i != selected) {
@@ -118,15 +137,26 @@ class SpendBars extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ExcludeSemantics(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: (d) => select(d.localPosition.dx),
-              onHorizontalDragStart: (d) => select(d.localPosition.dx),
-              onHorizontalDragUpdate: (d) => select(d.localPosition.dx),
-              child: SizedBox(
-                height: chartHeight,
-                child: RepaintBoundary(child: chart),
+          Semantics(
+            container: true,
+            label: insights.query.period == InsightsPeriod.year
+                ? 'Spending by month'
+                : 'Spending by day',
+            value: selected == null ? 'None selected' : spoken(selected!),
+            increasedValue: step(1) == null ? null : spoken(step(1)!),
+            decreasedValue: step(-1) == null ? null : spoken(step(-1)!),
+            onIncrease: step(1) == null ? null : () => onSelect(step(1)),
+            onDecrease: step(-1) == null ? null : () => onSelect(step(-1)),
+            child: ExcludeSemantics(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (d) => select(d.localPosition.dx),
+                onHorizontalDragStart: (d) => select(d.localPosition.dx),
+                onHorizontalDragUpdate: (d) => select(d.localPosition.dx),
+                child: SizedBox(
+                  height: chartHeight,
+                  child: RepaintBoundary(child: chart),
+                ),
               ),
             ),
           ),

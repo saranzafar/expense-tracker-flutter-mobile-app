@@ -184,6 +184,8 @@ class FadeIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Reduced motion: no slide and no stagger wait, the content is just there.
+    if (AppMotion.reduced(context)) return child;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: duration + delay,

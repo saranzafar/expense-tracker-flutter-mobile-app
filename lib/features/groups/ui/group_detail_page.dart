@@ -13,7 +13,10 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/sliding_segment.dart';
 import '../../../core/widgets/tap_target.dart';
 import '../../../data/database.dart';
+import '../../../data/settings_repo.dart';
+import '../../account/data/account_providers.dart';
 import '../../records/ui/record_form_page.dart';
+import '../../money/ui/money_common.dart' show maskedMoney;
 import '../../shared/app_list_row.dart';
 import '../../shared/category_glyph.dart';
 import '../../shared/empty_state.dart';
@@ -45,6 +48,17 @@ const double _kHeroAvatar = 44;
 void openAddGroupExpense(BuildContext context, String groupId) {
   AppHaptics.light();
   openRecordForm(context, type: RecordType.expense, presetGroupId: groupId);
+}
+
+/// Whether "Add expense" can land in [group]. The form only splits with
+/// groups in the app currency, and only when signed in; anything else would
+/// silently save into another group or as a personal expense.
+bool _canAddExpense(WidgetRef ref, GroupRow? group) {
+  if (group == null) return false;
+  final appCode = ref.watch(currencyProvider.select((c) => c.code));
+  final signedIn =
+      ref.watch(supabaseEnabledProvider) && ref.watch(isSignedInProvider);
+  return signedIn && group.currency == appCode;
 }
 
 class GroupDetailPage extends ConsumerStatefulWidget {
@@ -86,6 +100,7 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
     ref.watch(groupRealtimeProvider(id));
     final groupAsync = ref.watch(groupByIdProvider(id));
     final group = groupAsync.valueOrNull;
+    final canAdd = _canAddExpense(ref, group);
     final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
 
     final bar = AppBar(
@@ -116,11 +131,12 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
             tooltip: 'Invite people',
             onPressed: () => showInviteDrawer(context, groupId: id),
           ),
-          CircleIconButton(
-            icon: AppIcons.add,
-            tooltip: 'Add expense',
-            onPressed: () => openAddGroupExpense(context, id),
-          ),
+          if (canAdd)
+            CircleIconButton(
+              icon: AppIcons.add,
+              tooltip: 'Add expense',
+              onPressed: () => openAddGroupExpense(context, id),
+            ),
         ],
         const SizedBox(width: AppSpacing.sm),
       ],
@@ -310,6 +326,7 @@ class _Hero extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final cur = currencyByCode(group.currency);
+    final hidden = ref.watch(balanceHiddenProvider);
     final me = ref.watch(myMemberIdProvider(group.id)).valueOrNull;
     final balances = ref.watch(groupBalancesProvider(group.id)).valueOrNull;
     final ledger =
@@ -406,9 +423,9 @@ class _Hero extends ConsumerWidget {
             ),
           ),
           Text(
-            'Spent ${formatMoney(ledger.spent, cur)} · you paid '
-            '${formatMoney(ledger.paidBy(me), cur)} · your share '
-            '${formatMoney(ledger.shareOf(me), cur)}',
+            'Spent ${maskedMoney(ledger.spent, cur, hidden)} · you paid '
+            '${maskedMoney(ledger.paidBy(me), cur, hidden)} · your share '
+            '${maskedMoney(ledger.shareOf(me), cur, hidden)}',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
@@ -479,7 +496,7 @@ class _Hero extends ConsumerWidget {
 }
 
 /// Avatar, first name and net under it. Tap narrows the feed to them.
-class _MemberChip extends StatelessWidget {
+class _MemberChip extends ConsumerWidget {
   const _MemberChip({
     required this.name,
     required this.monogram,
@@ -497,12 +514,13 @@ class _MemberChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    final hidden = ref.watch(balanceHiddenProvider);
     final first = name.trim().split(RegExp(r'\s+')).first;
     final amount = net == 0
         ? 'settled'
-        : '${net > 0 ? '+' : '−'}${formatMoney(net.abs(), currency)}';
+        : '${net > 0 ? '+' : '−'}${maskedMoney(net, currency, hidden)}';
     return Semantics(
       button: true,
       selected: selected,
@@ -510,8 +528,8 @@ class _MemberChip extends StatelessWidget {
           '$name, ${net == 0
               ? 'settled'
               : net > 0
-              ? 'is owed ${formatMoney(net, currency)}'
-              : 'owes ${formatMoney(-net, currency)}'}. '
+              ? 'is owed ${maskedMoney(net, currency, hidden)}'
+              : 'owes ${maskedMoney(net, currency, hidden)}'}. '
           '${selected ? 'Showing only their activity' : 'Show only their activity'}',
       excludeSemantics: true,
       child: GestureDetector(
@@ -599,6 +617,9 @@ class ActivityView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final ledgerAsync = ref.watch(groupLedgerProvider(groupId));
+    final group = ref.watch(groupByIdProvider(groupId)).valueOrNull;
+    final canAdd = _canAddExpense(ref, group);
+    final appCode = ref.watch(currencyProvider.select((c) => c.code));
     final me = ref.watch(myMemberIdProvider(groupId)).valueOrNull;
     final members = {
       for (final m
@@ -645,7 +666,8 @@ class ActivityView extends ConsumerWidget {
                 actionLabel: 'Show everyone',
                 onAction: onClearFilter,
               )
-            : EmptyState(
+            : canAdd
+            ? EmptyState(
                 icon: AppIcons.receipt,
                 boxed: true,
                 compact: true,
@@ -654,6 +676,16 @@ class ActivityView extends ConsumerWidget {
                     'Who paid and who shares it. Balances work themselves out.',
                 actionLabel: 'Add expense',
                 onAction: () => openAddGroupExpense(context, groupId),
+              )
+            : EmptyState(
+                icon: AppIcons.receipt,
+                boxed: true,
+                compact: true,
+                title: 'No expenses yet',
+                message: group != null && group.currency != appCode
+                    ? 'This group is in ${group.currency} and the app is in '
+                          '$appCode, so expenses can’t be added from here.'
+                    : 'Sign in to add expenses to this group.',
               ),
       );
     }
@@ -749,7 +781,7 @@ class ActivityView extends ConsumerWidget {
   }
 }
 
-class _ExpenseRow extends StatelessWidget {
+class _ExpenseRow extends ConsumerWidget {
   const _ExpenseRow({
     required this.groupId,
     required this.expense,
@@ -767,8 +799,9 @@ class _ExpenseRow extends StatelessWidget {
   final CurrencyOption currency;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    final hidden = ref.watch(balanceHiddenProvider);
     final e = expense;
     final shares = ledger.shares[e.id] ?? const <String, int>{};
     final payer = nameOf(e.paidByMemberId, members, me: me);
@@ -777,7 +810,7 @@ class _ExpenseRow extends StatelessWidget {
         ? e.description!.trim()
         : 'Expense';
     final detail =
-        '$payer paid ${formatMoney(e.amountMinor, currency)} · '
+        '$payer paid ${maskedMoney(e.amountMinor, currency, hidden)} · '
         '${splitModeLabel(e.splitMode)} · ${shares.length} '
         '${shares.length == 1 ? 'person' : 'people'}';
 
@@ -800,8 +833,8 @@ class _ExpenseRow extends StatelessWidget {
         ],
       );
       spoken = effect > 0
-          ? 'you lent ${formatMoney(effect, currency)}'
-          : 'you borrowed ${formatMoney(-effect, currency)}';
+          ? 'you lent ${maskedMoney(effect, currency, hidden)}'
+          : 'you borrowed ${maskedMoney(effect, currency, hidden)}';
     } else {
       final inIt = shares.containsKey(me);
       trailing = Text(

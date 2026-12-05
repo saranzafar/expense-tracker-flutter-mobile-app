@@ -14,6 +14,8 @@ import '../../../data/database.dart';
 import '../../../data/settings_repo.dart';
 import '../../account/data/account_providers.dart';
 import '../../account/ui/sign_in_sheet.dart';
+import '../../shared/app_list_row.dart';
+import '../../shared/category_glyph.dart';
 import '../../shared/empty_state.dart';
 import '../../shared/grouped_section.dart';
 import '../../shared/large_title_scaffold.dart';
@@ -87,28 +89,18 @@ class _GroupsPageState extends ConsumerState<GroupsPage>
           ),
         ],
       ],
-      slivers: signedIn
-          ? const [_SignedInBody()]
-          : [
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: EmptyState(
-                  icon: AppIcons.groups,
-                  title: 'Split expenses with friends',
-                  message:
-                      'Sign in to make a group, share a code and keep everyone’s balances in step.',
-                  actionLabel: 'Sign in',
-                  onAction: () => showSignInSheet(context),
-                ),
-              ),
-            ],
+      // Signed out, cached groups stay readable (Home's Groups tile links
+      // here); only an empty cache gets the sign-in wall.
+      slivers: [_SignedInBody(signedIn: signedIn)],
     );
   }
 }
 
 /// A sliver: hero, then "Needs attention" and "Settled" sections.
 class _SignedInBody extends ConsumerWidget {
-  const _SignedInBody();
+  const _SignedInBody({required this.signedIn});
+
+  final bool signedIn;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -135,6 +127,19 @@ class _SignedInBody extends ConsumerWidget {
         ),
       ),
       data: (list) {
+        if (list.isEmpty && !signedIn) {
+          return SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyState(
+              icon: AppIcons.groups,
+              title: 'Split expenses with friends',
+              message:
+                  'Sign in to make a group, share a code and keep everyone’s balances in step.',
+              actionLabel: 'Sign in',
+              onAction: () => showSignInSheet(context),
+            ),
+          );
+        }
         if (list.isEmpty) {
           return SliverFillRemaining(
             hasScrollBody: false,
@@ -172,6 +177,27 @@ class _SignedInBody extends ConsumerWidget {
           name: kGroupsHeroScope,
           child: SliverMainAxisGroup(
             slivers: [
+              if (!signedIn)
+                SliverToBoxAdapter(
+                  child: GroupedSection(
+                    margin: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.lg,
+                    ),
+                    children: [
+                      AppListRow(
+                        leading: const CategoryGlyph(icon: AppIcons.groups),
+                        title: 'Sign in to sync',
+                        detail:
+                            'Showing what this phone last saw. Nothing syncs until you sign in.',
+                        showChevron: true,
+                        onTap: () => showSignInSheet(context),
+                      ),
+                    ],
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(

@@ -292,7 +292,16 @@ class RecordFormModel extends ChangeNotifier {
   bool get isLoan =>
       type == RecordType.loanGiven || type == RecordType.loanTaken;
 
-  CurrencyOption get currency => container.read(currencyProvider);
+  /// The ledger's currency: what personal records and mirrors are in.
+  CurrencyOption get appCurrency => container.read(currencyProvider);
+
+  /// Set by [_loadMirror] in group mode: the bill is typed, parsed and shown
+  /// in the group's own currency, which can differ from the app's (an
+  /// expense in another-currency group, opened through a stand-in record).
+  CurrencyOption? groupCurrency;
+
+  /// The currency the amount field, keypad and split use.
+  CurrencyOption get currency => groupCurrency ?? appCurrency;
   int get amountMinor => parseMoneyMinor(amountText, currency) ?? 0;
 
   bool get canSave =>
@@ -415,6 +424,11 @@ class RecordFormModel extends ChangeNotifier {
     final shares = await _readFuture(groupSharesForExpenseProvider(id).future);
     final members = await _readFuture(groupMembersProvider(e.groupId).future);
     final myId = await _readFuture(myMemberIdProvider(e.groupId).future);
+    // From the groups list (already loaded for the split section) rather
+    // than a per-id query. Not found (a group since left): the app currency.
+    final groups = await _readFuture(groupsProvider.future);
+    final group = groups.where((g) => g.id == e.groupId).firstOrNull;
+    if (group != null) groupCurrency = currencyByCode(group.currency);
     final owed = {for (final s in shares) s.memberId: s.owedMinor};
     final weights = {
       for (final s in shares)
@@ -462,7 +476,7 @@ class RecordFormModel extends ChangeNotifier {
   /// invariant in CLAUDE.md). A mirror keeps its own group whatever it is.
   List<GroupRow> eligibleGroups(List<GroupRow> all) {
     if (isMirror) return all;
-    final code = currency.code;
+    final code = appCurrency.code;
     return [
       for (final g in all)
         if (g.deletedAt == null && g.currency == code) g,
@@ -617,7 +631,7 @@ class RecordFormModel extends ChangeNotifier {
       myMemberId: myId,
       localCategoryId: categoryId,
       weights: d.weights,
-      appCurrencyCode: currency.code,
+      appCurrencyCode: appCurrency.code,
     );
     unawaited(writeLastSplitGroup(gid));
     unawaited(container
@@ -756,7 +770,7 @@ class RecordDetailsStep extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final currency = ref.watch(currencyProvider);
+    ref.watch(currencyProvider);
     final signedIn =
         ref.watch(supabaseEnabledProvider) && ref.watch(isSignedInProvider);
     final allGroups =
@@ -765,6 +779,8 @@ class RecordDetailsStep extends ConsumerWidget {
     return ListenableBuilder(
       listenable: form,
       builder: (context, _) {
+        // The group's currency in group mode, else the app's.
+        final currency = form.currency;
         final splitShown = form.splitOn &&
             form.splitAllowed(signedIn: signedIn, groups: allGroups);
         final groups = form.eligibleGroups(allGroups);
@@ -1010,7 +1026,9 @@ class _SplitCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = _resolveSplit(ref, form, groupId);
-    final currency = ref.watch(currencyProvider);
+    // Re-resolves when the app currency changes; the group one is fixed.
+    ref.watch(currencyProvider);
+    final currency = form.currency;
     final total = form.amountMinor;
     final res = s.draft.evaluate(total);
     final mine = s.myId == null ? null : res.shares?[s.myId];
@@ -1038,7 +1056,7 @@ class RecordSplitStep extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final currency = ref.watch(currencyProvider);
+    final appCurrency = ref.watch(currencyProvider);
     final allGroups =
         ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[];
     return ListenableBuilder(
@@ -1050,7 +1068,7 @@ class RecordSplitStep extends ConsumerWidget {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
             child: Text(
-              'No group in ${currency.code} to split with yet.',
+              'No group in ${appCurrency.code} to split with yet.',
               textAlign: TextAlign.center,
               style: AppTextStyles.rowTitle
                   .copyWith(color: context.palette.labelSecondary),
@@ -1071,7 +1089,7 @@ class RecordSplitStep extends ConsumerWidget {
               paidById: form.paidById,
               onPaidBy: form.setPaidBy,
               totalMinor: form.amountMinor,
-              currency: currency,
+              currency: form.currency,
               draft: s.draft,
               onDraft: form.setDraft,
               editedBy: form.editedBy,

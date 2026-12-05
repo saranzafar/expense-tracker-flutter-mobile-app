@@ -411,12 +411,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
       }
     });
 
-    // Group sync: signing in (or the session restoring after launch) syncs
+    // Group sync: signing in, the session restoring after launch, or
+    // switching accounts (session A straight to B, never through null) syncs
     // right away; a freshly enqueued op drains immediately.
-    ref.listen<AsyncValue<Object?>>(authSessionProvider, (prev, next) {
-      if (prev?.valueOrNull == null && next.valueOrNull != null) {
-        _sync(force: true);
-      }
+    ref.listen<String?>(currentUserIdProvider, (prev, next) {
+      if (next != null && next != prev) _sync(force: true);
     });
     ref.listen<AsyncValue<int>>(pendingOpsCountProvider, (prev, next) {
       if ((next.valueOrNull ?? 0) > (prev?.valueOrNull ?? 0)) {

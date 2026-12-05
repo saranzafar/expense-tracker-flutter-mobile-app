@@ -125,7 +125,10 @@ class _LoansBoardState extends ConsumerState<LoansBoard> {
                     'When you lend or borrow money, it shows up here '
                     'with what is still owed.',
                 actionLabel: 'Add a loan',
-                onAction: () => openAddRecordSheet(context),
+                onAction: () => openAddRecordSheet(
+                  context,
+                  initialType: RecordType.loanGiven,
+                ),
                 compact: true,
               ),
       );
@@ -243,7 +246,7 @@ class _LoansBoardState extends ConsumerState<LoansBoard> {
         if (done.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xl),
           AnimatedSize(
-            duration: AppMotion.height,
+            duration: AppMotion.resolve(context, AppMotion.height),
             curve: AppMotion.heightCurve,
             alignment: Alignment.topCenter,
             child: GroupedSection(

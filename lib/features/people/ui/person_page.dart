@@ -9,6 +9,7 @@ import '../../../core/theme.dart';
 import '../../../data/people.dart';
 import '../../../data/settings_repo.dart';
 import '../../groups/ui/group_detail_page.dart';
+import '../../groups/ui/settle_up_sheet.dart';
 import '../../loans/ui/loan_actions.dart';
 import '../../loans/ui/loan_row.dart';
 import '../../money/ui/money_common.dart';
@@ -212,8 +213,8 @@ class PersonPage extends ConsumerWidget {
       ),
     );
 
-    // Record payment: the most urgent open loan, else the group where money
-    // is outstanding (settling happens on the group page).
+    // Record payment: the most urgent open loan, else the settle drawer for
+    // the group where money is outstanding.
     final loans = [...s.loans]
       ..sort((a, b) {
         final ad = a.dueAt, bd = b.dueAt;
@@ -233,10 +234,8 @@ class PersonPage extends ConsumerWidget {
         outstandingMinor: l.outstandingMinor,
       );
     } else if (groupToSettle != null) {
-      recordPayment = () => AppRoute.push<void>(
-        context,
-        GroupDetailPage(groupId: groupToSettle.groupId),
-      );
+      recordPayment = () =>
+          showSettleUpDrawer(context, groupId: groupToSettle.groupId);
     }
 
     final buttons = Row(

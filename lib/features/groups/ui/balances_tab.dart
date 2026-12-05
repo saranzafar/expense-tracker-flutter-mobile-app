@@ -9,6 +9,8 @@ import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
+import '../../../data/settings_repo.dart';
+import '../../money/ui/money_common.dart' show maskedMoney;
 import '../../shared/app_dialogs.dart';
 import '../../shared/grouped_section.dart';
 import '../../shared/money.dart';
@@ -133,7 +135,7 @@ class BalancesView extends ConsumerWidget {
 /// Name, a bar growing from the centre (right = is owed, left = owes), and
 /// the signed amount. The bar is ink either way; the sign and the word carry
 /// the meaning, the amount's colour repeats it.
-class _DivergingRow extends StatelessWidget {
+class _DivergingRow extends ConsumerWidget {
   const _DivergingRow({
     required this.name,
     required this.net,
@@ -147,8 +149,9 @@ class _DivergingRow extends StatelessWidget {
   final CurrencyOption currency;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    final hidden = ref.watch(balanceHiddenProvider);
     final f = maxAbs == 0 ? 0.0 : net.abs() / maxAbs;
     Widget half({required bool right, required bool filled}) => Expanded(
       child: Align(
@@ -170,8 +173,8 @@ class _DivergingRow extends StatelessWidget {
     final spoken = net == 0
         ? '$name, settled'
         : net > 0
-        ? '$name is owed ${formatMoney(net, currency)}'
-        : '$name owes ${formatMoney(-net, currency)}';
+        ? '$name is owed ${maskedMoney(net, currency, hidden)}'
+        : '$name owes ${maskedMoney(net, currency, hidden)}';
 
     return Semantics(
       label: spoken,
@@ -295,7 +298,10 @@ class _TransferRow extends ConsumerWidget {
     final p = context.palette;
     final from = nameOf(transfer.from, members, me: me);
     final to = nameOf(transfer.to, members, me: me);
-    final money = formatMoney(transfer.amountMinor, currency);
+    final hidden = ref.watch(balanceHiddenProvider);
+    final money = maskedMoney(transfer.amountMinor, currency, hidden);
+    // A reminder goes to someone else: it carries the real figure.
+    final sent = formatMoney(transfer.amountMinor, currency);
     final mine = me != null && (transfer.from == me || transfer.to == me);
     final toMe = me != null && transfer.to == me;
 
@@ -354,7 +360,7 @@ class _TransferRow extends ConsumerWidget {
                 context,
                 ref,
                 groupName: group.name,
-                lines: ['$from: $money'],
+                lines: ['$from: $sent'],
               ),
               icon: Icon(
                 AppIcons.share,

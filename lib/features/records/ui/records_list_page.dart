@@ -414,11 +414,10 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
       ? 'Income'
       : 'All types';
 
-  String _categoryLabel() {
+  String _categoryLabel(String? singleName) {
     if (_categoryIds.isEmpty) return 'Category';
     if (_categoryIds.length > 1) return '${_categoryIds.length} categories';
-    return ref.read(categoryMapProvider)[_categoryIds.first]?.name ??
-        '1 category';
+    return singleName ?? '1 category';
   }
 
   String _sortLabel() => switch (_sort) {
@@ -428,8 +427,14 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
   };
 
   Widget _toolbar(BuildContext context) {
-    // Rebuild when category names change (the chip may show one).
-    ref.watch(categoryMapProvider);
+    // Only the one name the Category chip shows: watching the whole map would
+    // rebuild the page (list, summary) on any category edit.
+    final ids = _categoryIds;
+    final singleName = ref.watch(
+      categoryMapProvider.select(
+        (m) => ids.length == 1 ? m[ids.first]?.name : null,
+      ),
+    );
     final now = DateTime.now();
     final chips = [
       _ToolbarChip(
@@ -450,7 +455,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
       ),
       _ToolbarChip(
         name: 'Category',
-        label: _categoryLabel(),
+        label: _categoryLabel(singleName),
         active: _categoryIds.isNotEmpty,
         open: _panel == _Panel.category,
         onTap: () => _togglePanel(_Panel.category),
@@ -630,11 +635,18 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
             slivers: [
               SliverPersistentHeader(
                 pinned: true,
-                delegate: _DayHeader(
-                  label: _dayLabel(g.day),
-                  total: g.items.fold<int>(0, (s, r) => s + cashDelta(r)),
-                  extent: headerExtent,
-                ),
+                delegate: () {
+                  final total = g.items.fold<int>(
+                    0,
+                    (s, r) => s + cashDelta(r),
+                  );
+                  return _DayHeader(
+                    label: _dayLabel(g.day),
+                    total: total,
+                    tone: dayTotalTone(total, g.items),
+                    extent: headerExtent,
+                  );
+                }(),
               ),
               _section(g.items, currency, showTime: true),
             ],
@@ -978,7 +990,7 @@ class _SummaryStrip extends StatelessWidget {
               'In',
               AppRollingMoney(
                 minor: totals.incomeMinor,
-                color: p.positive,
+                color: totals.incomeMinor > 0 ? p.positive : p.label,
                 style: AppTextStyles.amount,
                 semanticsPrefix: 'In',
               ),
@@ -1023,10 +1035,16 @@ class _SummaryStrip extends StatelessWidget {
 /// amounts (cash direction, loans included), so it always matches the rows
 /// under it (audit #17). Opaque canvas, so rows scroll beneath it cleanly.
 class _DayHeader extends SliverPersistentHeaderDelegate {
-  _DayHeader({required this.label, required this.total, required this.extent});
+  _DayHeader({
+    required this.label,
+    required this.total,
+    required this.tone,
+    required this.extent,
+  });
 
   final String label;
   final int total;
+  final MoneyTone tone;
   final double extent;
 
   @override
@@ -1052,7 +1070,7 @@ class _DayHeader extends SliverPersistentHeaderDelegate {
             label,
             trailing: AppMoneyText(
               minor: total,
-              tone: total > 0 ? MoneyTone.positive : MoneyTone.neutral,
+              tone: tone,
               showSign: total != 0,
               style: AppTextStyles.sectionHeader,
             ),
@@ -1064,5 +1082,8 @@ class _DayHeader extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_DayHeader old) =>
-      old.label != label || old.total != total || old.extent != extent;
+      old.label != label ||
+      old.total != total ||
+      old.tone != tone ||
+      old.extent != extent;
 }

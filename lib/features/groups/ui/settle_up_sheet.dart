@@ -14,28 +14,15 @@ import '../../../core/widgets/hold_to_confirm.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import '../../money/ui/money_common.dart' show maskedMoney;
 import '../../shared/app_dialogs.dart';
 import '../../shared/app_list_row.dart';
 import '../../shared/family_drawer.dart';
 import '../../shared/grouped_section.dart';
 import '../../shared/island/island.dart';
 import '../../shared/monogram_avatar.dart';
-import '../../shared/pill_chip.dart';
 import '../data/group_providers.dart';
 import 'group_widgets.dart';
-
-/// How a settlement was paid. Brief §6 asks for it to ride in the settlement
-/// note, but settlements have no note column (local or server) and the schema
-/// is frozen at v8, so for now it is shown and announced, not stored.
-enum SettleMethod {
-  cash('Cash'),
-  bank('Bank'),
-  easypaisa('Easypaisa'),
-  jazzcash('JazzCash');
-
-  const SettleMethod(this.label);
-  final String label;
-}
 
 /// Opens the settle-up flow from anywhere (the shell tray's "Settle", a group
 /// row swipe, the group hero). With no [groupId] it first asks which group.
@@ -105,7 +92,6 @@ class _SettleFlow extends ChangeNotifier {
   Transfer? transfer;
   _Names names = (from: '', to: '');
   int? amountMinor;
-  SettleMethod method = SettleMethod.cash;
   DateTime date = DateTime.now();
 
   void pick(Transfer t, _Names n) {
@@ -115,15 +101,9 @@ class _SettleFlow extends ChangeNotifier {
     notifyListeners();
   }
 
-  void set({
-    int? amount,
-    bool clearAmount = false,
-    SettleMethod? m,
-    DateTime? d,
-  }) {
+  void set({int? amount, bool clearAmount = false, DateTime? d}) {
     if (clearAmount) amountMinor = null;
     if (amount != null) amountMinor = amount;
-    if (m != null) method = m;
     if (d != null) date = d;
     notifyListeners();
   }
@@ -159,6 +139,7 @@ class _PickGroup extends ConsumerWidget {
     final p = context.palette;
     final groups = ref.watch(groupsProvider).valueOrNull;
     final pos = ref.watch(groupPositionsProvider).valueOrNull ?? const {};
+    final hidden = ref.watch(balanceHiddenProvider);
     if (groups == null) {
       return const SizedBox(height: AppSpacing.tapTarget);
     }
@@ -197,9 +178,9 @@ class _PickGroup extends ConsumerWidget {
                     leading: MonogramAvatar(name: g.name),
                     title: g.name,
                     detail: net > 0
-                        ? 'You’re owed ${formatMoney(net, cur)}'
+                        ? 'You’re owed ${maskedMoney(net, cur, hidden)}'
                         : net < 0
-                        ? 'You owe ${formatMoney(-net, cur)}'
+                        ? 'You owe ${maskedMoney(net, cur, hidden)}'
                         : 'Settled',
                     detailColor: net > 0
                         ? p.positive
@@ -234,6 +215,7 @@ class _PickTransfer extends ConsumerWidget {
     final group = ref.watch(groupByIdProvider(groupId)).valueOrNull;
     final balances = ref.watch(groupBalancesProvider(groupId)).valueOrNull;
     final me = ref.watch(myMemberIdProvider(groupId)).valueOrNull;
+    final hidden = ref.watch(balanceHiddenProvider);
     final members = {
       for (final m
           in ref.watch(groupMembersProvider(groupId)).valueOrNull ??
@@ -302,7 +284,8 @@ class _PickTransfer extends ConsumerWidget {
                         semanticLabel: '',
                       ),
                       title: title,
-                      detail: '$verb ${formatMoney(t.amountMinor, cur)}',
+                      detail:
+                          '$verb ${maskedMoney(t.amountMinor, cur, hidden)}',
                       showChevron: true,
                       onTap: () {
                         AppHaptics.selection();
@@ -318,7 +301,7 @@ class _PickTransfer extends ConsumerWidget {
   }
 }
 
-// ── Step: amount, method, confirm ───────────────────────────────────────────
+// ── Step: amount, date, confirm ─────────────────────────────────────────────────
 
 class _AmountStep extends ConsumerStatefulWidget {
   const _AmountStep({required this.flow});
@@ -444,22 +427,6 @@ class _AmountStepState extends ConsumerState<_AmountStep> {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final m in SettleMethod.values) ...[
-                    PillChip(
-                      label: m.label,
-                      size: PillSize.compact,
-                      selected: flow.method == m,
-                      onTap: () => flow.set(m: m),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                  ],
-                ],
-              ),
-            ),
             const SizedBox(height: AppSpacing.xs),
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -517,7 +484,7 @@ class _ConfirmRow extends ConsumerWidget {
     final title = from == 'You'
         ? 'You paid $to ${formatMoney(minor, cur)}'
         : '$from paid ${to == 'You' ? 'you' : to} ${formatMoney(minor, cur)}';
-    island.showSaved(title, subtitle: flow.method.label);
+    island.showSaved(title);
     controller.close(true);
   }
 
