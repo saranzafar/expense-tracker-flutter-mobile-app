@@ -956,19 +956,24 @@ class _SummaryStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final net = totals.netMinor;
+    // Each cell keeps a gutter on both sides, so neighbouring amounts never
+    // touch however far FittedBox has to shrink them.
     Widget cell(String label, Widget value) => Expanded(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
-          ),
-          const SizedBox(height: AppSpacing.xxs),
-          FittedBox(fit: BoxFit.scaleDown, child: value),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            FittedBox(fit: BoxFit.scaleDown, child: value),
+          ],
+        ),
       ),
     );
     return Padding(
@@ -984,8 +989,7 @@ class _SummaryStrip extends StatelessWidget {
           vertical: AppSpacing.md,
           horizontal: AppSpacing.sm,
         ),
-        child: Row(
-          children: [
+        child: _layout(context, [
             cell(
               'In',
               AppRollingMoney(
@@ -1022,9 +1026,25 @@ class _SummaryStrip extends StatelessWidget {
                 style: AppTextStyles.amount.copyWith(color: p.label),
               ),
             ),
-          ],
-        ),
+        ]),
       ),
+    );
+  }
+
+  /// One row of four at normal text sizes. Four amounts side by side stop
+  /// being readable at large text (they shrink until they run together), so
+  /// past 1.15x it is two rows of two.
+  static Widget _layout(BuildContext context, List<Widget> cells) {
+    if (MediaQuery.textScalerOf(context).scale(1) <= 1.15) {
+      return Row(children: cells);
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(children: cells.sublist(0, 2)),
+        const SizedBox(height: AppSpacing.sm),
+        Row(children: cells.sublist(2)),
+      ],
     );
   }
 }

@@ -26,7 +26,6 @@ import '../../groups/data/split_prefs.dart';
 import '../../groups/ui/group_detail_page.dart';
 import '../../groups/ui/split_editor_sheet.dart';
 import '../../shared/app_dialogs.dart';
-import '../../shared/category_glyph.dart';
 import '../../shared/family_drawer.dart';
 import '../../shared/island/island.dart';
 import '../../shared/pill_chip.dart';
@@ -44,8 +43,9 @@ const _sharedExpenseMessage =
 /// [existing] opens it prefilled. A record mirrored from a group expense
 /// opens in group mode: the whole bill, payer and split, and "Delete for
 /// everyone". [presetGroupId] starts a new expense already split with that
-/// group; [startWithSplit] opens straight on the split step (the "+" tray's
-/// Split). Both fall back to a personal expense when no group qualifies.
+/// group; [startWithSplit] starts a new expense with the split already on,
+/// on the keypad step (the "+" tray's Split: the split step has nothing to
+/// divide until there is an amount). Both fall back to a personal expense when no group qualifies.
 Future<void> openRecordForm(
   BuildContext context, {
   required RecordType type,
@@ -60,8 +60,6 @@ Future<void> openRecordForm(
     presetGroupId: presetGroupId,
     startWithSplit: startWithSplit,
   );
-  final splitFirst =
-      startWithSplit && existing == null && type == RecordType.expense;
   RecordFormNav nav(FamilyDrawerController<void> c) => RecordFormNav(
         toSplit: () => c.next(1),
         back: () {
@@ -71,7 +69,6 @@ Future<void> openRecordForm(
       );
   return showFamilyDrawer<void>(
     context,
-    initialStep: splitFirst ? 1 : 0,
     semanticsLabel: form.detailsTitle.value,
     steps: [
       FamilyDrawerStep<void>(
@@ -137,11 +134,10 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
     presetGroupId: widget.presetGroupId,
     startWithSplit: widget.startWithSplit,
   );
-  late int _step = widget.startWithSplit &&
-          widget.existing == null &&
-          widget.type == RecordType.expense
-      ? 1
-      : 0;
+  // Always the keypad first: with [RecordFormPage.startWithSplit] the
+  // split is already on, but the split step has nothing to divide until an
+  // amount is typed.
+  int _step = 0;
 
   late final RecordFormNav _nav = RecordFormNav(
     toSplit: () => setState(() => _step = 1),
@@ -889,15 +885,24 @@ class RecordDetailsStep extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             AmountKeypad(currency: currency, onKey: form.pressKey),
-            if (hint != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              // Why Save is off, said once, in words.
-              Text(
-                hint,
+            const SizedBox(height: AppSpacing.sm),
+            // Why Save is off, said once, in words. The line keeps its height
+            // when there is nothing to say: the drawer is bottom-anchored, so
+            // dropping it on the first key press would shift the chips and
+            // keys under the finger mid-typing.
+            Visibility(
+              visible: hint != null,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: Text(
+                hint ?? 'Enter an amount',
                 textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
               ),
-            ],
+            ),
           ],
         );
       },
@@ -1037,7 +1042,8 @@ class _SplitCard extends ConsumerWidget {
             'group';
     return SplitSummaryCard(
       groupName: name,
-      summary: splitModeSummary(s.draft, total, s.myId, currency),
+      summary: splitModeSummary(s.draft, total, s.myId, currency,
+          paidById: form.paidById),
       summaryIsProblem: !res.isOk && !res.needsAmount,
       editedBy: form.editedBy,
       notInSplitNote: res.isOk && (mine ?? 0) == 0
@@ -1453,7 +1459,7 @@ class _CategoryChips extends ConsumerWidget {
   }
 }
 
-/// CategoryGlyph + name. Selected = ink fill (brief §6); no colour per
+/// Category glyph + name. Selected = ink fill (brief §6); no colour per
 /// category.
 class _CategoryChip extends StatelessWidget {
   const _CategoryChip({
@@ -1491,7 +1497,17 @@ class _CategoryChip extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    CategoryGlyph(name: name, size: _glyph),
+                    // The bare glyph, no tile: the chip is the tile. A
+                    // tiled glyph's fill would sit as a light square inside
+                    // the selected ink chip.
+                    SizedBox.square(
+                      dimension: _glyph,
+                      child: Icon(
+                        iconForCategory(name),
+                        size: AppIconSize.dense,
+                        color: selected ? p.onLabel : p.label,
+                      ),
+                    ),
                     const SizedBox(width: AppSpacing.tight),
                     Text(
                       name,

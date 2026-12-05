@@ -14,6 +14,7 @@ import 'package:xpense_traker/features/groups/data/group_sync.dart';
 import 'package:xpense_traker/features/groups/ui/split_editor_sheet.dart';
 import 'package:xpense_traker/features/records/ui/amount_keypad.dart';
 import 'package:xpense_traker/features/records/ui/record_form_page.dart';
+import 'package:xpense_traker/features/records/ui/split_section.dart';
 import 'package:xpense_traker/features/records/data/activity_data.dart';
 import 'package:xpense_traker/features/records/ui/records_list_page.dart';
 
@@ -124,6 +125,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  group('split summary', () {
+    final pkr = currencyByCode('PKR');
+    final d = SplitDraft.equal(['me', 'a', 'b', 'c']);
+    test('follows the payer: you lent when you paid, you owe when not', () {
+      expect(splitModeSummary(d, 480000, 'me', pkr),
+          'Equally among 4 · you lent ${formatMoney(360000, pkr)}');
+      expect(splitModeSummary(d, 480000, 'me', pkr, paidById: 'me'),
+          'Equally among 4 · you lent ${formatMoney(360000, pkr)}');
+      expect(splitModeSummary(d, 480000, 'me', pkr, paidById: 'a'),
+          'Equally among 4 · you owe ${formatMoney(120000, pkr)}');
+    });
+  });
+
   group('split section', () {
     testWidgets('defaults to equal among everyone and tracks the amount',
         (tester) async {
@@ -140,14 +154,16 @@ void main() {
       await tester.tap(find.text('Back'));
       await tester.pumpAndSettle();
       await typeAmount(tester, '1000');
-      final owe = formatMoney(20000, currencyByCode('PKR'));
-      expect(find.text('Equally among 5 · you owe $owe'), findsOneWidget);
+      // Paid by you (the default): the card says what the others owe you,
+      // the same as the split step's outcome line.
+      final lent = formatMoney(80000, currencyByCode('PKR'));
+      expect(find.text('Equally among 5 · you lent $lent'), findsOneWidget);
 
       await clearAmount(tester);
       await typeAmount(tester, '500');
       expect(
           find.text(
-              'Equally among 5 · you owe ${formatMoney(10000, currencyByCode('PKR'))}'),
+              'Equally among 5 · you lent ${formatMoney(40000, currencyByCode('PKR'))}'),
           findsOneWidget);
     });
 

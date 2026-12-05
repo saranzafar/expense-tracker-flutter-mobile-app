@@ -171,10 +171,16 @@ class _SlidingSegmentState<T> extends State<SlidingSegment<T>>
                                         ? p.label
                                         : p.labelSecondary,
                                   ),
-                                  child: Text(
-                                    widget.options[i].label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  // Scales down rather than truncating:
+                                  // "Borrowed" in a four-way track at 1.3x
+                                  // is a few dp too wide, and "Borrow…"
+                                  // reads as a different word.
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      widget.options[i].label,
+                                      maxLines: 1,
+                                    ),
                                   ),
                                 ),
                               ),

@@ -205,6 +205,19 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('the first key press does not move the keypad', (tester) async {
+      await pumpHost(tester,
+          size: const Size(390, 844),
+          open: (c) => openAddRecordSheet(c, initialType: RecordType.expense));
+      expect(find.text('Enter an amount'), findsOneWidget);
+      final key5 = find.byKey(const ValueKey('key-5'));
+      final before = tester.getTopLeft(key5);
+      await _type(tester, '4');
+      // The hint is hidden but keeps its line, so nothing shifts.
+      expect(tester.getTopLeft(key5), before);
+      await unmount(tester);
+    });
+
     testWidgets('the type segment switches to a loan, which needs a name',
         (tester) async {
       await pumpHost(tester, open: (c) => openAddRecordSheet(c));
@@ -292,7 +305,8 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('startWithSplit opens on the split step', (tester) async {
+    testWidgets('startWithSplit opens the keypad with the split on',
+        (tester) async {
       final group = GroupRow(
         id: 'g1',
         name: 'Friends',
@@ -316,15 +330,29 @@ void main() {
         myId: 'me',
         open: (c) => openAddRecordSheet(c, startWithSplit: true),
       );
-      expect(find.text('Split'), findsOneWidget);
+      // The keypad step, not the split step: there is nothing to divide yet.
+      expect(find.text('New expense'), findsOneWidget);
+      expect(find.text('Split with Friends'), findsOneWidget);
+      expect(find.text('Save split'), findsOneWidget);
       expect(find.text('Equally among 2'), findsOneWidget);
 
-      // Shares mode: a tap on an avatar cycles that person's weight.
+      await tester.tap(find.text('Split with Friends'));
+      await tester.pumpAndSettle();
+
+      // Shares mode: a tap on an avatar cycles that person's weight, and the
+      // weight shows on the avatar.
       await tester.tap(find.text('Shares'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ali'));
       await tester.pumpAndSettle();
-      expect(find.text('×2'), findsOneWidget);
+      expect(find.byKey(const ValueKey('split-weight-2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('split-weight-1')), findsOneWidget);
+      // The proportion bar paints (it used to lay out 0dp tall).
+      expect(tester.getSize(find.byType(ProportionBar)).height, greaterThan(0));
+      final segs = find.descendant(
+          of: find.byType(ProportionBar), matching: find.byType(DecoratedBox));
+      expect(segs, findsNWidgets(2));
+      expect(tester.getSize(segs.first).height, greaterThan(0));
       await unmount(tester);
     });
 
