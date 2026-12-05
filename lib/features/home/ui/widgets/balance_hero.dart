@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/currency.dart';
+import '../../../../core/formatters.dart';
 import '../../../../core/haptics.dart';
 import '../../../../core/icons.dart';
 import '../../../../core/motion.dart';
@@ -117,13 +120,7 @@ class BalanceHero extends ConsumerWidget {
                             .copyWith(color: p.labelSecondary),
                       ),
                     ),
-                    Text('Breakdown',
-                        style: AppTextStyles.caption
-                            .copyWith(color: p.labelSecondary)),
-                    ExcludeSemantics(
-                      child: Icon(AppIcons.chevron,
-                          size: AppIconSize.sm, color: p.labelTertiary),
-                    ),
+                    const _UpdatedAt(),
                   ],
                 ),
               ),
@@ -136,6 +133,49 @@ class BalanceHero extends ConsumerWidget {
 
   static const double _skeletonHeight = 176;
   static const double _skeletonBar = 180;
+}
+
+/// "Updated just now": when the dashboard numbers last changed. Ticks once a
+/// minute so "just now" turns into "5m ago" without anything else rebuilding.
+class _UpdatedAt extends ConsumerStatefulWidget {
+  const _UpdatedAt();
+
+  @override
+  ConsumerState<_UpdatedAt> createState() => _UpdatedAtState();
+}
+
+class _UpdatedAtState extends ConsumerState<_UpdatedAt> {
+  DateTime _at = DateTime.now();
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(dashboardStatsProvider, (_, next) {
+      if (next.hasValue) setState(() => _at = DateTime.now());
+    });
+    final ago = timeAgo(_at);
+    return Text(
+      'Updated $ago',
+      maxLines: 1,
+      style: AppTextStyles.caption.copyWith(
+        color: context.palette.labelSecondary,
+      ),
+    );
+  }
 }
 
 /// "▲ 12,400 this week". Up is money in (positive); down is ordinary

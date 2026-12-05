@@ -618,6 +618,21 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// Undo for a settle / re-open: writes back exactly what was there before
+  /// ([returnedAt] included), rather than re-deriving the date from now.
+  Future<void> restoreLoanReturned(
+    String id, {
+    required bool returned,
+    required DateTime? returnedAt,
+  }) async {
+    await (update(records)..where((r) => r.id.equals(id))).write(
+      RecordsCompanion(
+        returned: Value(returned),
+        returnedAt: Value(returned ? returnedAt : null),
+      ),
+    );
+  }
+
   // ── Loan instalments ────────────────────────────────────────────────────────
 
   Stream<RecordRow?> watchLoan(String id) =>
@@ -1493,6 +1508,13 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
 
+  /// Undo for a delivered / re-opened toggle: puts back the original
+  /// [completedAt] (null = ongoing) instead of stamping now.
+  Future<void> restoreProjectCompletedAt(String id, DateTime? completedAt) =>
+      (update(projects)..where((p) => p.id.equals(id))).write(
+        ProjectsCompanion(completedAt: Value(completedAt)),
+      );
+
   Future<void> deleteProject(String id) async {
     await transaction(() async {
       final paymentIds = await (selectOnly(projectPayments)
@@ -1570,6 +1592,51 @@ class AppDatabase extends _$AppDatabase {
       );
     });
   }
+
+  /// Deletes a payment and its income mirror, returning both rows so
+  /// [restoreProjectPayment] can put them back exactly. Null when already gone.
+  Future<({ProjectPaymentRow payment, RecordRow? income})?>
+  deleteProjectPaymentForUndo(String id) => transaction(() async {
+    final payment = await (select(
+      projectPayments,
+    )..where((p) => p.id.equals(id))).getSingleOrNull();
+    if (payment == null) return null;
+    final income = await (select(
+      records,
+    )..where((r) => r.projectPaymentId.equals(id))).getSingleOrNull();
+    await deleteProjectPayment(id);
+    return (payment: payment, income: income);
+  });
+
+  /// Undo for [deleteProjectPaymentForUndo]: re-inserts the payment and its
+  /// income record with their original ids, so edits made to the income
+  /// (category, description) survive. If the project was deleted in the
+  /// meantime nothing comes back: deleting a project removes its payments and
+  /// their income, and an undo must not resurrect income for it.
+  Future<void> restoreProjectPayment(
+    ({ProjectPaymentRow payment, RecordRow? income}) d,
+  ) => transaction(() async {
+    final project = await (select(
+      projects,
+    )..where((p) => p.id.equals(d.payment.projectId))).getSingleOrNull();
+    if (project == null) return;
+    await into(projectPayments).insertOnConflictUpdate(d.payment);
+    final income = d.income;
+    if (income != null) {
+      await into(records).insertOnConflictUpdate(income);
+    } else {
+      await into(records).insert(
+        _projectIncomeCompanion(
+          projectName: project.name,
+          projectCategoryId: project.categoryId,
+          amountMinor: d.payment.amountMinor,
+          note: d.payment.note,
+          paidAt: d.payment.paidAt,
+          paymentId: d.payment.id,
+        ),
+      );
+    }
+  });
 
   Future<void> deleteProjectPayment(String id) async {
     await transaction(() async {

@@ -9,6 +9,7 @@ import '../../../core/search_text.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/sliding_segment.dart';
 import '../../../core/widgets/tap_target.dart';
+import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../loans/ui/loans_board.dart';
 import '../data/money_section.dart';
@@ -68,6 +69,7 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
   @override
   void initState() {
     super.initState();
+    _backInterceptor = ref.read(searchBackInterceptorProvider.notifier);
     if (widget.initialSegment != MoneySegment.loans) {
       // Providers can't be written during build; defer one microtask.
       Future.microtask(() {
@@ -82,14 +84,15 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
   bool _searchOpen = false;
   String? _query;
 
+  /// Held because `ref` is already unusable by the time dispose() runs.
+  late final StateController<VoidCallback?> _backInterceptor;
+
   @override
   void dispose() {
     _searchController.dispose();
     _searchFocus.dispose();
     _debounce.dispose();
-    if (_searchOpen) {
-      ref.read(searchBackInterceptorProvider.notifier).state = null;
-    }
+    if (_searchOpen) _backInterceptor.state = null;
     super.dispose();
   }
 
@@ -128,7 +131,7 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
         : MoneySegment.projects;
     switch (segment) {
       case MoneySegment.loans:
-        openAddRecordSheet(context);
+        openAddRecordSheet(context, initialType: RecordType.loanGiven);
       case MoneySegment.projects:
         AppRoute.push<void>(context, const ProjectFormPage());
     }

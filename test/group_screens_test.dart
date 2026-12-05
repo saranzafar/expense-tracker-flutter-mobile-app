@@ -183,7 +183,8 @@ void main() {
       find.text('Full balance · edit to record part of it'),
       findsOneWidget,
     );
-    expect(find.text('JazzCash'), findsOneWidget);
+    // No payment-method chips: settlements have nowhere to store one.
+    expect(find.text('JazzCash'), findsNothing);
     await finish(t);
     await db.close();
   });

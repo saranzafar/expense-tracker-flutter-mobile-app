@@ -22,11 +22,33 @@ final _time = DateFormat.Hm();
 
 /// Which way the money in [r] moved for the user's cash: income and borrowed
 /// money came in, expenses and money lent went out. Drives the row's sign and
-/// the Activity day total, so the two always agree (audit #15, #17).
+/// the Activity day total, so the two always agree (audit #15, #17). The
+/// colour is a separate question: see [recordTone].
 int cashDelta(RecordRow r) => switch (r.type) {
   RecordType.income || RecordType.loanTaken => r.amountMinor,
   RecordType.expense || RecordType.loanGiven => -r.amountMinor,
 };
+
+/// The sign follows [cashDelta]; green follows meaning. Only income is money
+/// coming *to* the user. Borrowed cash is in hand but owed, so it is "+" in
+/// ink, never green. Home's recent list and Activity both use this, so one
+/// record looks the same everywhere.
+MoneyTone recordTone(RecordRow r) => switch (r.type) {
+  RecordType.income => MoneyTone.positive,
+  RecordType.loanTaken => MoneyTone.inflow,
+  RecordType.expense || RecordType.loanGiven => MoneyTone.neutral,
+};
+
+/// The tone of a day's net [total] over [items]: green only when the day is
+/// up without counting borrowed money, so a day of nothing but borrowing is
+/// "+" in ink rather than green.
+MoneyTone dayTotalTone(int total, Iterable<RecordRow> items) {
+  if (total <= 0) return MoneyTone.neutral;
+  final earned = items
+      .where((r) => r.type != RecordType.loanTaken)
+      .fold<int>(0, (s, r) => s + cashDelta(r));
+  return earned > 0 ? MoneyTone.positive : MoneyTone.inflow;
+}
 
 /// One record as an [AppListRow]: a [CategoryGlyph], the description (or the
 /// counterparty for a loan), a detail line, and the amount signed by cash
@@ -149,8 +171,7 @@ class RecordTile extends ConsumerWidget {
     );
 
     // ── Amount ─────────────────────────────────────────────────────────────
-    final delta = cashDelta(r);
-    final tone = delta > 0 ? MoneyTone.positive : MoneyTone.neutral;
+    final tone = recordTone(r);
     final ofWhole = mirror != null && mirror.totalMinor != r.amountMinor
         ? 'of ${formatMoney(mirror.totalMinor, currency)}'
         : null;

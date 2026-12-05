@@ -35,6 +35,11 @@ Each item was checked against the code on 2026-12-05.
   the app currency gets no ledger mirror and is left out of the balance.
 - **Receipts or photos, recurring group expenses, comments, push notifications.**
   None exist in `lib/` or `pubspec.yaml`.
+- **Settlement payment method.** Brief §6 puts Cash / Bank / Easypaisa /
+  JazzCash in the settlement note, but settlements have no note column (local
+  or server) and the schema is frozen at v8. The settle drawer offers no method
+  chips until there is somewhere to store the choice, so the UI never implies a
+  method was recorded.
 - **iOS and other platforms.** Still unmaintained scaffolding.
 - **Release rollout steps.** A week of Play internal testing and a Supabase log
   review were planned. Nothing in the repo shows they happened. There is no

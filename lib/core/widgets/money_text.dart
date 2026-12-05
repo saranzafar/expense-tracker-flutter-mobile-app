@@ -14,6 +14,10 @@ enum MoneyTone {
 
   /// An ordinary expense: "−" in ink. Spending is the normal case, not red.
   neutral,
+
+  /// Cash in that isn't the user's to keep (money borrowed): "+" in ink.
+  /// Green is reserved for money coming *to* the user; a loan taken is owed.
+  inflow,
 }
 
 /// A static amount in a list row or a summary, with a semantic sign and colour.
@@ -85,8 +89,11 @@ class MoneyText extends StatelessWidget {
   }) {
     final s = formatMoney(minor.abs(), currency);
     if (!showSign) return s;
-    return tone == MoneyTone.positive ? '+ $s' : '− $s';
+    return _plus(tone) ? '+ $s' : '− $s';
   }
+
+  static bool _plus(MoneyTone t) =>
+      t == MoneyTone.positive || t == MoneyTone.inflow;
 
   @override
   Widget build(BuildContext context) {
@@ -94,12 +101,12 @@ class MoneyText extends StatelessWidget {
     final color = switch (tone) {
       MoneyTone.positive => p.positive,
       MoneyTone.negative => p.negative,
-      MoneyTone.neutral => p.label,
+      MoneyTone.neutral || MoneyTone.inflow => p.label,
     };
     final text = format(minor, currency, tone: tone, showSign: showSign);
     final spoken = !showSign
         ? text
-        : '${tone == MoneyTone.positive ? 'plus' : 'minus'} '
+        : '${_plus(tone) ? 'plus' : 'minus'} '
               '${formatMoney(minor.abs(), currency)}';
     return Semantics(
       label: hidden ? 'Amount hidden' : spoken,

@@ -346,11 +346,12 @@ class ProjectDetailPage extends ConsumerWidget {
     final db = ref.read(databaseProvider);
     final island = ref.read(islandProvider.notifier);
     final was = project.completedAt != null;
+    final before = project.completedAt;
     await db.setProjectCompleted(project.id, completed: !was);
     AppHaptics.success();
     island.showUndo(
       was ? 'Project re-opened' : 'Marked delivered',
-      () => db.setProjectCompleted(project.id, completed: was),
+      () => db.restoreProjectCompletedAt(project.id, before),
     );
   }
 
@@ -445,23 +446,17 @@ class _PaymentRow extends ConsumerWidget {
     );
   }
 
-  /// Deletes the payment and its income record, with island undo that adds
-  /// the same amount, note and date back (a fresh income record with it).
+  /// Deletes the payment and its income record, with island undo that puts
+  /// both rows back with their ids (nothing, if the project is gone by then).
   Future<void> _delete(WidgetRef ref) async {
     final db = ref.read(databaseProvider);
     final island = ref.read(islandProvider.notifier);
     final currency = ref.read(currencyProvider);
-    await db.deleteProjectPayment(payment.id);
+    final deleted = await db.deleteProjectPaymentForUndo(payment.id);
+    if (deleted == null) return;
     island.showUndo(
       'Payment ${formatMoney(payment.amountMinor, currency)} deleted',
-      () => db.addProjectPayment(
-        projectId: project.id,
-        projectName: project.name,
-        projectCategoryId: project.categoryId,
-        amountMinor: payment.amountMinor,
-        note: payment.note,
-        paidAt: payment.paidAt,
-      ),
+      () => db.restoreProjectPayment(deleted),
     );
   }
 }

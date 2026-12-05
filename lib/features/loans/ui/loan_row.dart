@@ -16,6 +16,7 @@ import '../../shared/category_glyph.dart';
 import '../../shared/grouped_section.dart';
 import '../../shared/monogram_avatar.dart';
 import '../../shared/money.dart';
+import '../../people/ui/person_page.dart';
 import 'loan_actions.dart';
 import 'loan_detail_page.dart';
 
@@ -130,6 +131,11 @@ class LoanRow extends ConsumerWidget {
             semanticLabel: semantic,
             onTap: () =>
                 AppRoute.push<void>(context, LoanDetailPage(initialLoan: loan)),
+            // The brief lists Money rows as a way into the Person page. Tap
+            // stays on the loan; long-press opens the person.
+            onLongPress: showPerson && loanHasPerson(loan)
+                ? () => AppRoute.push<void>(context, PersonPage(name: name))
+                : null,
           ),
           Padding(
             padding: const EdgeInsetsDirectional.only(
