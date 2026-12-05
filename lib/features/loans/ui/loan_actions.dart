@@ -2,7 +2,6 @@ import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/currency.dart';
 import '../../../core/haptics.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
@@ -69,7 +68,9 @@ Future<void> addLoanRepayment(
             ..orderBy([(p) => OrderingTerm.desc(p.createdAt)])
             ..limit(1))
           .getSingleOrNull();
-  final label = 'Repayment ${formatMoney(input.amountMinor, currency)} · $name';
+  final hidden = ref.read(balanceHiddenProvider);
+  final label =
+      'Repayment ${maskedMoney(input.amountMinor, currency, hidden)} · $name';
   if (added == null) {
     island.showSaved(label);
   } else {
@@ -97,12 +98,13 @@ Future<void> deleteLoanRepaymentWithUndo(
   final db = ref.read(databaseProvider);
   final island = ref.read(islandProvider.notifier);
   final currency = ref.read(currencyProvider);
+  final hidden = ref.read(balanceHiddenProvider);
   final loan = await (db.select(
     db.records,
   )..where((r) => r.id.equals(payment.loanId))).getSingleOrNull();
   await db.deleteLoanPayment(payment.id);
   island.showUndo(
-    'Repayment ${formatMoney(payment.amountMinor, currency)} deleted',
+    'Repayment ${maskedMoney(payment.amountMinor, currency, hidden)} deleted',
     () => db.restoreLoanPayment(
       payment,
       loanReturned: loan?.returned ?? false,
