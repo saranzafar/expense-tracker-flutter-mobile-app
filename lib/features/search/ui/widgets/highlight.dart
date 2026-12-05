@@ -24,6 +24,15 @@ TextSpan highlightSpan(
   // slicing at the wrong offsets.
   if (lower.length != text.length) return TextSpan(text: text, style: base);
 
+  // Bold on an already-semibold title (rowTitle is w600) barely shows, so
+  // once something matches the rest of the text steps down to w500 and the
+  // match stands out by contrast. No match, no change.
+  if (!lower.contains(needle)) return TextSpan(text: text, style: base);
+  final baseWeight = base.fontWeight ?? FontWeight.w400;
+  final rest = baseWeight.value > FontWeight.w500.value
+      ? base.copyWith(fontWeight: FontWeight.w500)
+      : base;
+
   final spans = <TextSpan>[];
   var i = 0;
   while (true) {
@@ -37,10 +46,11 @@ TextSpan highlightSpan(
         TextSpan(text: text.substring(j, j + needle.length), style: match));
     i = j + needle.length;
   }
-  return TextSpan(children: spans, style: base);
+  return TextSpan(children: spans, style: rest);
 }
 
-/// Emphasis for a matched run: bold ink, nothing else.
+/// Emphasis for a matched run: bold ink, nothing else. [highlightSpan] lowers
+/// the surrounding text to w500 so the step is visible on a w600 title.
 ///
 /// r3 dropped the background wash (it read as the lime highlight the brief
 /// retired, and colour in this app means money). Weight alone carries the
