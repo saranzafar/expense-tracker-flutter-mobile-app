@@ -296,6 +296,9 @@ class _CategorySection extends ConsumerWidget {
             key: ValueKey(c.categoryId ?? '_none'),
             spend: c,
             fraction: maxV == 0 ? 0 : c.totalMinor / maxV,
+            share: insights.totalMinor <= 0
+                ? 0
+                : c.totalMinor / insights.totalMinor,
             onTap: c.categoryId == null
                 ? null
                 : () => _openCategory(context, ref, c.categoryId!),
@@ -322,11 +325,17 @@ class _CategoryRow extends StatelessWidget {
     super.key,
     required this.spend,
     required this.fraction,
+    required this.share,
     required this.onTap,
   });
 
   final CategorySpend spend;
+  /// Bar length, relative to the biggest category (visual only).
   final double fraction;
+
+  /// Share of the period's total spend: what a screen reader announces. The
+  /// bar's own percentage is relative to the top row, so it is excluded.
+  final double share;
   final VoidCallback? onTap;
 
   @override
@@ -357,7 +366,10 @@ class _CategoryRow extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.tight),
-                ProgressRail(value: fraction),
+                Semantics(
+                  value: '${(share * 100).round()}% of spending',
+                  child: ExcludeSemantics(child: ProgressRail(value: fraction)),
+                ),
               ],
             ),
           ),

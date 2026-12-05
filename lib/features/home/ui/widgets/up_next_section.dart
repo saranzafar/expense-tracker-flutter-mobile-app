@@ -36,15 +36,16 @@ class UpNextSection extends ConsumerWidget {
         headerTrailing: items.length > kUpNextHomeLimit
             ? SeeAllLink(onTap: () => _showAll(context, items, now))
             : null,
-        children: [
-          for (final i in shown) UpNextRow(item: i, now: now),
-        ],
+        children: [for (final i in shown) UpNextRow(item: i, now: now)],
       ),
     );
   }
 
   static Future<void> _showAll(
-      BuildContext context, List<UpNextItem> items, DateTime now) {
+    BuildContext context,
+    List<UpNextItem> items,
+    DateTime now,
+  ) {
     return showFamilyDrawer<void>(
       context,
       semanticsLabel: 'Up next',
@@ -76,19 +77,29 @@ class SeeAllLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return TapTarget(
-      onTap: onTap,
-      alignment: AlignmentDirectional.centerEnd,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label,
-              style: AppTextStyles.sectionHeader.copyWith(color: p.label)),
-          ExcludeSemantics(
-            child: Icon(AppIcons.chevron,
-                size: AppIconSize.sm, color: p.labelTertiary),
-          ),
-        ],
+    // Its own button node wherever it is placed, so it is never merged into
+    // the section it sits above.
+    return Semantics(
+      container: true,
+      child: TapTarget(
+        onTap: onTap,
+        alignment: AlignmentDirectional.centerEnd,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: AppTextStyles.sectionHeader.copyWith(color: p.label),
+            ),
+            ExcludeSemantics(
+              child: Icon(
+                AppIcons.chevron,
+                size: AppIconSize.sm,
+                color: p.labelTertiary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -106,8 +117,9 @@ class UpNextRow extends ConsumerWidget {
     final leading = item.overdue
         ? CategoryGlyph(icon: AppIcons.errorOutline, color: p.negative)
         : switch (item.kind) {
-            UpNextKind.projectMilestone =>
-              const CategoryGlyph(icon: AppIcons.projects),
+            UpNextKind.projectMilestone => const CategoryGlyph(
+              icon: AppIcons.projects,
+            ),
             _ => MonogramAvatar(name: item.title, semanticLabel: ''),
           };
     return AppListRow(
@@ -124,21 +136,23 @@ class UpNextRow extends ConsumerWidget {
   }
 
   static String _title(UpNextItem i) => switch (i.kind) {
-        UpNextKind.overdueLoan || UpNextKind.loanDueSoon =>
-          i.direction == MoneyDirection.toYou
-              ? 'Collect from ${i.title}'
-              : 'Repay ${i.title}',
-        UpNextKind.groupOwesYou => '${i.title} owes you',
-        UpNextKind.projectMilestone => i.title,
-      };
+    UpNextKind.overdueLoan || UpNextKind.loanDueSoon =>
+      i.direction == MoneyDirection.toYou
+          ? 'Collect from ${i.title}'
+          : 'Repay ${i.title}',
+    UpNextKind.groupOwesYou => '${i.title} owes you',
+    UpNextKind.projectMilestone => i.title,
+  };
 
   static String _detail(UpNextItem i, DateTime now) {
     final due = i.dueAt;
     String when() {
       if (due == null) return '';
-      final days = DateTime.utc(due.year, due.month, due.day)
-          .difference(DateTime.utc(now.year, now.month, now.day))
-          .inDays;
+      final days = DateTime.utc(
+        due.year,
+        due.month,
+        due.day,
+      ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
       if (days < 0) return 'Overdue ${-days} day${days == -1 ? '' : 's'}';
       if (days == 0) return 'Due today';
       if (days == 1) return 'Due tomorrow';
@@ -149,8 +163,7 @@ class UpNextRow extends ConsumerWidget {
     return switch (i.kind) {
       UpNextKind.overdueLoan || UpNextKind.loanDueSoon =>
         '${when()} · ${i.direction == MoneyDirection.toYou ? 'you lent' : 'you borrowed'}',
-      UpNextKind.groupOwesYou =>
-        i.subtitle.replaceFirst('Owes you in ', 'In '),
+      UpNextKind.groupOwesYou => i.subtitle.replaceFirst('Owes you in ', 'In '),
       UpNextKind.projectMilestone =>
         due == null ? 'Project payment unpaid' : 'Project payment · ${when()}',
     };

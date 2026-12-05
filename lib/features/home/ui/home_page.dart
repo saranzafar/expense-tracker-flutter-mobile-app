@@ -13,6 +13,7 @@ import '../../../data/providers.dart';
 import '../../../data/screen_common.dart';
 import '../../../data/settings_repo.dart';
 import '../../account/data/account_providers.dart';
+import '../../backup/data/google_auth.dart';
 import '../../groups/data/group_providers.dart';
 import '../../search/ui/global_search_page.dart';
 import '../../search/ui/search_expand.dart';
@@ -158,6 +159,15 @@ class _AvatarButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final name = ref.watch(displayNameProvider).trim();
+    // Same fallback as the Settings profile card: no display name → the
+    // signed-in account's email initial, and only then '?'.
+    String? email;
+    if (name.isEmpty) {
+      final user = ref.watch(supabaseEnabledProvider)
+          ? ref.watch(authSessionProvider).valueOrNull?.user
+          : null;
+      email = user?.email ?? ref.watch(googleAuthProvider)?.email;
+    }
     return CircleIconButton(
       tooltip: 'Settings and account',
       onPressed: () {
@@ -165,7 +175,9 @@ class _AvatarButton extends ConsumerWidget {
         AppRoute.push<void>(context, const SettingsPage());
       },
       child: MonogramAvatar(
-        name: name.isEmpty ? '?' : name,
+        name: name.isNotEmpty
+            ? name
+            : (email != null && email.isNotEmpty ? email : '?'),
         size: CircleIconButton.visualSize,
         semanticLabel: '',
       ),
