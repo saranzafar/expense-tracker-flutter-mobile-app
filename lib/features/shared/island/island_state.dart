@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 /// Two kinds share the island:
 ///  * **transient** messages the user caused (undo, saved, live, info), each on
 ///    its own timer;
-///  * **ambient** sync status (syncing, synced, offline), which persists until
+///  * **ambient** sync status (syncing, synced, problem, offline), which persists until
 ///    the sync layer changes it.
 /// The controller keeps one of each and shows whichever ranks higher, so a
 /// "Saved" never loses the offline state underneath it: when it times out,
@@ -36,6 +36,11 @@ sealed class IslandState {
   static const Duration savedMin = Duration(seconds: 2, milliseconds: 400);
   static const Duration savedMax = Duration(seconds: 3, milliseconds: 200);
   static const Duration syncedHold = Duration(seconds: 1, milliseconds: 500);
+
+  /// Long enough to read and tap. Not forever: the Groups sync chip keeps
+  /// saying "Problem" for as long as anything is parked, and a pill that never
+  /// left would sit over every screen's title.
+  static const Duration problemHold = Duration(seconds: 5);
   static const Duration liveHold = savedMax;
   static const Duration infoHold = savedMin;
 
@@ -139,6 +144,23 @@ final class IslandSynced extends IslandState {
   bool get isAmbient => true;
   @override
   String get semanticsLabel => 'Synced';
+}
+
+/// The server permanently refused [failed] queued operations (they are
+/// parked with `lastError`). Shown instead of "Synced" when a sync run ends
+/// with new refusals; tapping it opens the sheet that lists them.
+final class IslandSyncProblem extends IslandState {
+  const IslandSyncProblem(this.failed);
+  final int failed;
+  @override
+  int get priority => 30;
+  @override
+  Duration get autoDismiss => IslandState.problemHold;
+  @override
+  bool get isAmbient => true;
+  @override
+  String get semanticsLabel =>
+      'Sync problem. $failed change${failed == 1 ? '' : 's'} couldn’t sync';
 }
 
 /// No network; [queued] operations are waiting.

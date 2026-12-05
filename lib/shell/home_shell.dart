@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -152,6 +153,25 @@ final addTrayOptionsProvider = Provider<({bool split, bool settle})>((ref) {
 /// What the "+" tray offers.
 enum AddAction { expense, income, split, settle }
 
+/// How a reported sync run ended, as the island shows it.
+enum SyncOutcome { synced, problem, offline, stopped }
+
+/// The island's verdict on a sync run. [left] is this account's ops still
+/// queued; [failedBefore] / [failedAfter] its parked (refused) ops at the
+/// start and end of the run. A refusal parks an op, which takes it out of
+/// [left], so "nothing left" alone would call a fully refused run "Synced".
+@visibleForTesting
+SyncOutcome syncOutcome({
+  required int left,
+  required int failedBefore,
+  required int failedAfter,
+  required bool online,
+}) {
+  if (failedAfter > failedBefore) return SyncOutcome.problem;
+  if (left == 0) return SyncOutcome.synced;
+  return online ? SyncOutcome.stopped : SyncOutcome.offline;
+}
+
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
@@ -169,6 +189,10 @@ class _HomeShellState extends ConsumerState<HomeShell>
   /// launch sync still shows its status.
   bool? _online;
   int _syncsInFlight = 0;
+
+  /// This account's parked ops when the current reported sync began, so the
+  /// end of the run can tell a fresh refusal from an old one.
+  int _failedBefore = 0;
   bool _trayOpen = false;
   Timer? _editBackupTimer;
 
@@ -221,10 +245,20 @@ class _HomeShellState extends ConsumerState<HomeShell>
     return (await ref.read(databaseProvider).sendableOpsFor(user)).length;
   }
 
+  /// This account's parked ops: the server refused them for good
+  /// (`lastError` set), so they never count as queued again.
+  Future<int> _failed() async {
+    final user = ref.read(currentUserIdProvider);
+    if (user == null) return 0;
+    final failed = await ref.read(databaseProvider).watchFailedOps().first;
+    return failed.where((o) => o.userId == user).length;
+  }
+
   /// [GroupSyncService.syncAll] (or just a drain when [pull] is false) with
-  /// the island showing "Syncing n" while queued ops go out and "Synced" once
-  /// they have. A pull with nothing queued is silent: the island reports the
-  /// outbox, not background refreshes.
+  /// the island showing "Syncing n" while queued ops go out, then "Synced",
+  /// or "Problem" if the server refused any of them. A pull with nothing
+  /// queued is silent: the island reports the outbox, not background
+  /// refreshes.
   Future<void> _sync({bool force = false, bool pull = true}) async {
     final svc = ref.read(groupSyncServiceProvider);
     if (!svc.enabled) return;
@@ -234,6 +268,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
     if (report) {
       _syncsInFlight++;
       _island.setSyncing(queued);
+      // Measured before this run sends anything; a run that joins one
+      // already in flight keeps that run's baseline.
+      if (_syncsInFlight == 1) _failedBefore = await _failed();
     }
     try {
       if (pull) {
@@ -251,14 +288,23 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   Future<void> _settleStatus() async {
     final left = await _queued();
+    final failed = await _failed();
     if (!mounted) return;
-    if (left == 0) {
-      _island.setSynced();
-    } else if (_online == false) {
-      _island.setOffline(left);
-    } else {
-      // Stopped on a transient failure; it retries on the next trigger.
-      _island.clearStatus();
+    switch (syncOutcome(
+      left: left,
+      failedBefore: _failedBefore,
+      failedAfter: failed,
+      online: _online != false,
+    )) {
+      case SyncOutcome.problem:
+        _island.setProblem(failed);
+      case SyncOutcome.synced:
+        _island.setSynced();
+      case SyncOutcome.offline:
+        _island.setOffline(left);
+      case SyncOutcome.stopped:
+        // Stopped on a transient failure; it retries on the next trigger.
+        _island.clearStatus();
     }
   }
 
@@ -425,6 +471,17 @@ class _HomeShellState extends ConsumerState<HomeShell>
       if (_online == false) _showOfflineIfQueued();
     });
 
+    // Leaving a tab leaves its page alive offstage. Anything it held open
+    // goes with it: the keyboard (focus survives Offstage) and a scoped
+    // search, whose back interceptor would otherwise eat the next back press
+    // on another tab.
+    ref.listen<int>(shellNavProvider.select((s) => s.current), (prev, next) {
+      if (prev == next) return;
+      FocusManager.instance.primaryFocus?.unfocus();
+      ref.read(searchBackInterceptorProvider)?.call();
+      ref.read(searchBackInterceptorProvider.notifier).state = null;
+    });
+
     // Automatic backup after any edit (debounced) — this is what makes it feel
     // "auto": add/edit/delete a record, loan, project or payment and it saves.
     ref.listen<AsyncValue<void>>(dataChangeProvider, (_, next) {
@@ -475,6 +532,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
                 _TabLayer(
                   key: ValueKey(t),
                   active: t == current,
+                  covered: _trayOpen,
                   child: PrimaryScrollController(
                     controller: _scrollerFor(t),
                     child: _pageFor(t),
@@ -508,8 +566,17 @@ class _HomeShellState extends ConsumerState<HomeShell>
 /// One tab page in the shell's stack: fades in when it becomes current, fades
 /// out and then goes offstage (no paint, no tickers, no semantics) when not.
 class _TabLayer extends StatefulWidget {
-  const _TabLayer({super.key, required this.active, required this.child});
+  const _TabLayer({
+    super.key,
+    required this.active,
+    required this.child,
+    this.covered = false,
+  });
   final bool active;
+
+  /// The "+" tray is open over this tab: hidden from screen readers so the
+  /// tray's actions are what TalkBack finds, without rebuilding the page.
+  final bool covered;
   final Widget child;
 
   @override
@@ -543,7 +610,10 @@ class _TabLayerState extends State<_TabLayer> {
           enabled: active,
           child: IgnorePointer(
             ignoring: !active,
-            child: ExcludeSemantics(excluding: !active, child: widget.child),
+            child: ExcludeSemantics(
+              excluding: !active || widget.covered,
+              child: widget.child,
+            ),
           ),
         ),
       ),
@@ -624,16 +694,11 @@ class ShellDock extends StatelessWidget {
         child: DecoratedBox(
           // Shadow lives outside the clip: a BoxShadow painted inside a
           // ClipRRect is clipped away entirely.
+          // The palette's one soft shadow (light only). The old 24px blur
+          // with spread and a 6px drop read as a second pill under the dock.
           decoration: BoxDecoration(
             borderRadius: radius,
-            boxShadow: [
-              BoxShadow(
-                color: p.shadow,
-                blurRadius: 24,
-                spreadRadius: p.isDark ? 0 : 1,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            boxShadow: p.softShadow,
           ),
           child: GlassSurface(
             borderRadius: radius,
@@ -904,12 +969,21 @@ class _AddTrayState extends State<AddTray>
 
   @override
   void dispose() {
+    for (final a in _itemAnims) {
+      a.dispose();
+    }
     _ctrl.dispose();
     super.dispose();
   }
 
   /// Item [i]'s progress: starts [i] stagger steps in, runs one spring.
-  Animation<double> _itemAnim(int i) {
+  /// Built once: each CurvedAnimation adds a status listener to [_ctrl] that
+  /// only dispose() removes, and this tray lives as long as the shell.
+  late final List<CurvedAnimation> _itemAnims = [
+    for (var i = 0; i < _maxItems; i++) _buildItemAnim(i),
+  ];
+
+  CurvedAnimation _buildItemAnim(int i) {
     final total = _ctrl.duration!.inMicroseconds;
     final start = (AppMotion.stagger * i).inMicroseconds / total;
     final end = start + _spring.settle.inMicroseconds / total;
@@ -939,43 +1013,59 @@ class _AddTrayState extends State<AddTray>
       builder: (context, child) => _ctrl.value == 0 && !widget.open
           ? const SizedBox.shrink()
           : child!,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Scrim: under the dock (the Scaffold paints the dock above its
-          // body), so the "+" stays bright to close the tray.
-          FadeTransition(
-            opacity: _ctrl.drive(CurveTween(curve: AppMotion.enter)),
-            child: Semantics(
-              label: 'Close add menu',
-              button: true,
-              child: GestureDetector(
-                onTap: widget.onDismiss,
-                behavior: HitTestBehavior.opaque,
-                child: ColoredBox(color: p.scrim),
+      // Its own named route scope, like FamilyDrawer: TalkBack announces
+      // "Add menu" and moves into it. The shell hides the tab page underneath
+      // from semantics while the tray is open (_TabLayer.covered).
+      child: Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        explicitChildNodes: true,
+        label: 'Add menu',
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Scrim: under the dock (the Scaffold paints the dock above its
+            // body), so the "+" stays bright to close the tray.
+            FadeTransition(
+              opacity: _ctrl.drive(CurveTween(curve: AppMotion.enter)),
+              child: Semantics(
+                // Read after the actions: the first thing found in the menu
+                // should be something to add, not the way out.
+                sortKey: const OrdinalSortKey(1),
+                label: 'Close add menu',
+                button: true,
+                child: GestureDetector(
+                  onTap: widget.onDismiss,
+                  behavior: HitTestBehavior.opaque,
+                  child: ColoredBox(color: p.scrim),
+                ),
               ),
             ),
-          ),
-          Positioned(
-            left: AppSpacing.lg,
-            right: AppSpacing.lg,
-            bottom: bottom,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < actions.length; i++)
-                  Expanded(
-                    child: _TrayItem(
-                      animation: _itemAnim(i),
-                      label: actions[i].$2,
-                      icon: actions[i].$3,
-                      onTap: () => widget.onSelected(actions[i].$1),
-                    ),
-                  ),
-              ],
+            Positioned(
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
+              bottom: bottom,
+              child: Semantics(
+                sortKey: const OrdinalSortKey(0),
+                explicitChildNodes: true,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < actions.length; i++)
+                      Expanded(
+                        child: _TrayItem(
+                          animation: _itemAnims[i],
+                          label: actions[i].$2,
+                          icon: actions[i].$3,
+                          onTap: () => widget.onSelected(actions[i].$1),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

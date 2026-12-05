@@ -103,6 +103,70 @@ void main() {
     });
   });
 
+  group('sync outcome', () {
+    test('a run the server refused entirely is a Problem, not Synced', () {
+      // Every op parked: nothing left queued, two more failed than before.
+      expect(
+          syncOutcome(left: 0, failedBefore: 1, failedAfter: 3, online: true),
+          SyncOutcome.problem);
+    });
+
+    test('old refusals alone do not turn a clean run into a Problem', () {
+      expect(
+          syncOutcome(left: 0, failedBefore: 2, failedAfter: 2, online: true),
+          SyncOutcome.synced);
+    });
+
+    test('ops left: offline counts them, online just stops', () {
+      expect(
+          syncOutcome(left: 2, failedBefore: 0, failedAfter: 0, online: false),
+          SyncOutcome.offline);
+      expect(
+          syncOutcome(left: 2, failedBefore: 0, failedAfter: 0, online: true),
+          SyncOutcome.stopped);
+    });
+
+    test('setProblem replaces Syncing with a Problem state', () {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final island = c.read(islandProvider.notifier);
+      island.setSyncing(2);
+      island.setProblem(2);
+      expect(c.read(islandProvider), isA<IslandSyncProblem>());
+    });
+  });
+
+  group('AddTray', () {
+    testWidgets('open tray is a named route scope with actions first',
+        (t) async {
+      final handle = t.ensureSemantics();
+      Widget tray({required bool open}) => _host(AddTray(
+            open: open,
+            onDismiss: () {},
+            onSelected: (_) {},
+          ));
+      await t.pumpWidget(tray(open: false));
+      await t.pumpWidget(tray(open: true));
+      await t.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('Add menu'),
+        findsOneWidget,
+      );
+      final node = t.getSemantics(find.bySemanticsLabel('Add menu'));
+      expect(node.flagsCollection.scopesRoute, isTrue);
+      expect(node.flagsCollection.namesRoute, isTrue);
+      // Rebuilding many times (as the shell does) and closing must not throw;
+      // the item animations are built once and disposed with the tray.
+      for (var i = 0; i < 20; i++) {
+        await t.pumpWidget(tray(open: true));
+      }
+      await t.pumpWidget(tray(open: false));
+      await t.pumpAndSettle();
+      await t.pumpWidget(const SizedBox());
+      handle.dispose();
+    });
+  });
+
   group('island', () {
     test('clearStatus drops a stuck syncing state', () {
       final c = ProviderContainer();

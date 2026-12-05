@@ -8,6 +8,7 @@ import 'data/onboarding_repo.dart';
 import 'data/database.dart';
 import 'data/providers.dart';
 import 'data/settings_repo.dart';
+import 'features/groups/ui/group_widgets.dart';
 import 'features/shared/island/island.dart';
 import 'features/onboarding/ui/onboarding_page.dart';
 import 'shell/home_shell.dart';
@@ -19,14 +20,15 @@ final rootNavigatorKey = GlobalKey<NavigatorState>();
 class XpenseApp extends ConsumerWidget {
   const XpenseApp({super.key});
 
-  /// Tapping the sync status: if ops were refused (parked), take the person
-  /// to Groups, where the failed ops are listed with their reasons.
+  /// Tapping the sync status: if ops were refused (parked), open the sheet
+  /// that lists them with Retry and Discard. It is a drawer over whatever
+  /// route is showing, so nothing behind it is popped.
   static Future<void> _onIslandStatusTap(WidgetRef ref) async {
     final List<PendingOpRow> failed =
         await ref.read(databaseProvider).watchFailedOps().first;
-    if (failed.isEmpty) return;
-    rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
-    ref.read(shellNavProvider.notifier).goToTab(ShellTab.groups);
+    final context = rootNavigatorKey.currentContext;
+    if (failed.isEmpty || context == null || !context.mounted) return;
+    await showSyncProblemsDrawer(context);
   }
 
   @override
