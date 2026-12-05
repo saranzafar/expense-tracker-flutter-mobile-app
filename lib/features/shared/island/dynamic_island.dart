@@ -257,11 +257,13 @@ class _IslandContent extends StatelessWidget {
           title: label,
           trailing: const _UndoButton(),
         ),
-      IslandSaved(:final title, :final subtitle) => _Expanded(
+      IslandSaved(:final title, :final subtitle, :final subtitlePositive) =>
+        _Expanded(
           maxWidth: maxWidth,
           leading: const _GlyphTile(icon: AppIcons.check),
           title: title,
           subtitle: subtitle,
+          subtitlePositive: subtitlePositive,
         ),
       IslandLive(:final avatar, :final title, :final subtitle) => _Expanded(
           maxWidth: maxWidth,
@@ -332,10 +334,12 @@ class _Expanded extends StatelessWidget {
     required this.leading,
     required this.title,
     this.subtitle,
+    this.subtitlePositive = false,
     this.trailing,
   });
 
   final double maxWidth;
+  final bool subtitlePositive;
   final Widget leading;
   final String title;
   final String? subtitle;
@@ -369,8 +373,10 @@ class _Expanded extends StatelessWidget {
                         subtitle!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style:
-                            AppTextStyles.rowDetail.copyWith(color: _p.labelSecondary),
+                        style: AppTextStyles.rowDetail.copyWith(
+                            color: subtitlePositive
+                                ? _p.positive
+                                : _p.labelSecondary),
                       ),
                   ],
                 ),

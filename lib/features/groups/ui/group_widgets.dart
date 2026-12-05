@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/balances.dart';
 import '../../../core/haptics.dart';
 import '../../../core/icons.dart';
 import '../../../core/routes.dart';
@@ -23,6 +24,15 @@ const double kMemberBarHeight = 4;
 
 /// Gap between segments of an ink bar (brief §1: charts have 2px gaps).
 const double kBarGap = 2;
+
+/// Suggested transfers, largest first; ties by payer then payee id, so the
+/// order is stable across rebuilds.
+int compareTransfersLargestFirst(Transfer a, Transfer b) {
+  final c = b.amountMinor.compareTo(a.amountMinor);
+  if (c != 0) return c;
+  final f = a.from.compareTo(b.from);
+  return f != 0 ? f : a.to.compareTo(b.to);
+}
 
 /// Display name for a member id in a group ("You" for me).
 String nameOf(

@@ -54,6 +54,8 @@ class BalancesView extends ConsumerWidget {
     final members = {for (final m in memberList) m.id: m};
     final currency = currencyByCode(group.currency);
     final isOwner = members[me]?.role == 'owner';
+    final transfers = [...balances.transfers]
+      ..sort(compareTransfersLargestFirst);
     final shown = [
       for (final m in memberList)
         if (m.leftAt == null || (balances.net[m.id] ?? 0) != 0) m,
@@ -87,7 +89,7 @@ class BalancesView extends ConsumerWidget {
           header: 'How to settle up',
           dividerIndent: AppSpacing.md,
           children: [
-            if (balances.transfers.isEmpty)
+            if (transfers.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Row(
@@ -110,7 +112,7 @@ class BalancesView extends ConsumerWidget {
                 ),
               )
             else
-              for (final t in balances.transfers)
+              for (final t in transfers)
                 _TransferRow(
                   group: group,
                   transfer: t,

@@ -66,8 +66,12 @@ class IslandController extends Notifier<IslandState> {
   bool showUndo(String label, VoidCallback onUndo) =>
       show(IslandUndo(label: label, onUndo: onUndo));
 
-  bool showSaved(String title, {String? subtitle}) =>
-      show(IslandSaved(title: title, subtitle: subtitle));
+  bool showSaved(String title,
+          {String? subtitle, bool subtitlePositive = false}) =>
+      show(IslandSaved(
+          title: title,
+          subtitle: subtitle,
+          subtitlePositive: subtitlePositive));
 
   bool showLive(
           {required String avatar,

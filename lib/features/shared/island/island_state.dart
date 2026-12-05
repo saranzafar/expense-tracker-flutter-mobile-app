@@ -77,9 +77,13 @@ final class IslandUndo extends IslandState {
 
 /// Something was saved. "Saved · Rs 4,800 Dining".
 final class IslandSaved extends IslandState {
-  const IslandSaved({required this.title, this.subtitle});
+  const IslandSaved(
+      {required this.title, this.subtitle, this.subtitlePositive = false});
   final String title;
   final String? subtitle;
+
+  /// The subtitle is money coming to you ("you lent Rs 4,114"): green.
+  final bool subtitlePositive;
   @override
   int get priority => 50;
   @override
