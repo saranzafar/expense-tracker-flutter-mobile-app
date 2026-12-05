@@ -194,25 +194,29 @@ class ProjectDetailPage extends ConsumerWidget {
             children: [
               hero,
               const SizedBox(height: AppSpacing.lg),
-              Row(
-                children: [
-                  Expanded(
-                    child: MoneyButton(
-                      label: 'Add payment',
-                      onPressed: () => _addPayment(context, ref, project, left),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: MoneyButton(
+                        label: 'Add payment',
+                        onPressed: () =>
+                            _addPayment(context, ref, project, left),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: MoneyButton(
-                      primary: false,
-                      label: project.completedAt == null
-                          ? 'Mark delivered'
-                          : 'Re-open',
-                      onPressed: () => _toggleDelivered(ref, project),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: MoneyButton(
+                        primary: false,
+                        label: project.completedAt == null
+                            ? 'Mark delivered'
+                            : 'Re-open',
+                        onPressed: () => _toggleDelivered(ref, project),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: AppSpacing.xl),
             ],
@@ -385,24 +389,38 @@ class _Figure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    // An amount is never ellipsised ("Rs 450,0…" reads as a different
+    // number): it scales down to its third of the row instead, with a gap
+    // before the next figure so neighbours never run together.
     return Expanded(
-      child: Column(
-        crossAxisAlignment: end
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
-          ),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.amount.copyWith(color: color ?? p.label),
-          ),
-        ],
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(end: end ? 0 : AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: end
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: end
+                  ? AlignmentDirectional.centerEnd
+                  : AlignmentDirectional.centerStart,
+              child: Text(
+                value,
+                maxLines: 1,
+                softWrap: false,
+                style: AppTextStyles.amount.copyWith(color: color ?? p.label),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

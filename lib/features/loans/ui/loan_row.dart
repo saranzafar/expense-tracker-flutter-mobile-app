@@ -60,24 +60,18 @@ class LoanRow extends ConsumerWidget {
     final note = loan.description?.trim();
     final hasNote = note != null && note.isNotEmpty;
 
+    final lentOn =
+        '${lent ? 'Lent' : 'Borrowed'} ${formatShortDate(loan.occurredAt)}';
     final String title;
-    final List<String> detail;
+    final String? lead;
     if (showPerson) {
       title = name;
-      detail = [if (hasNote) note, ?due?.text];
-      if (detail.isEmpty) {
-        detail.add(
-          '${lent ? 'Lent' : 'Borrowed'} '
-          '${formatShortDate(loan.occurredAt)}',
-        );
-      }
+      lead = hasNote ? note : (due == null ? lentOn : null);
     } else {
       title = hasNote ? note : (lent ? 'Lent' : 'Borrowed');
-      detail = [
-        '${lent ? 'Lent' : 'Borrowed'} ${formatShortDate(loan.occurredAt)}',
-        ?due?.text,
-      ];
+      lead = lentOn;
     }
+    final detail = [?lead, ?due?.text];
 
     final progress = loan.amountMinor <= 0
         ? 0.0
@@ -107,7 +101,11 @@ class LoanRow extends ConsumerWidget {
                   ),
             title: title,
             detail: detail.join(' · '),
-            detailColor: due?.overdue == true ? p.negative : null,
+            detailChild: LoanDetailLine(
+              lead: lead,
+              due: due?.text,
+              dueColor: due?.overdue == true ? p.negative : null,
+            ),
             trailing: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
@@ -164,6 +162,60 @@ class LoanRow extends ConsumerWidget {
             addLoanRepayment(context, ref, loan, outstandingMinor: outstanding),
       ),
       child: row,
+    );
+  }
+}
+
+/// A loan row's detail line: the note (or lent date), then " · due …".
+///
+/// The note gives way first: the due / overdue fragment is laid out at its
+/// own width so it is never the part that gets cut, and only it turns
+/// negative once overdue. When even the due fragment alone does not fit, it
+/// is shown by itself with an ellipsis.
+class LoanDetailLine extends StatelessWidget {
+  const LoanDetailLine({super.key, this.lead, this.due, this.dueColor});
+
+  final String? lead;
+  final String? due;
+  final Color? dueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final dueStyle = dueColor == null ? null : TextStyle(color: dueColor);
+    final lead = this.lead, due = this.due;
+    if (due == null) return Text(lead ?? '', maxLines: 1);
+    if (lead == null) return Text(due, maxLines: 1, style: dueStyle);
+
+    final style = DefaultTextStyle.of(context).style;
+    final scaler = MediaQuery.textScalerOf(context);
+    final dir = Directionality.of(context);
+    final tail = ' · $due';
+    return LayoutBuilder(
+      builder: (context, box) {
+        final tp = TextPainter(
+          text: TextSpan(text: tail, style: style),
+          textDirection: dir,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        final tailWidth = tp.width;
+        tp.dispose();
+        if (tailWidth >= box.maxWidth) {
+          return Text(due, maxLines: 1, style: dueStyle);
+        }
+        return Row(
+          children: [
+            Flexible(child: Text(lead, maxLines: 1)),
+            Text(
+              tail,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.visible,
+              style: dueStyle,
+            ),
+          ],
+        );
+      },
     );
   }
 }

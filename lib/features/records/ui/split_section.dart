@@ -18,7 +18,7 @@ String splitModeSummary(
   CurrencyOption currency, {
   String? paidById,
 }) {
-  final res = d.evaluate(totalMinor);
+  final res = d.evaluate(totalMinor, stepMinor: splitStepMinor(currency));
   final mode = switch (d.mode) {
     SplitMode.equal => 'Equally among ${d.included.length}',
     SplitMode.exact => 'Exact amounts',
@@ -27,7 +27,7 @@ String splitModeSummary(
   };
   if (res.needsAmount) return mode;
   if (!res.isOk) return splitProblemText(res, d, currency);
-  final o = splitOutcome(d, totalMinor, myId, paidById);
+  final o = splitOutcome(d, totalMinor, myId, paidById, currency);
   if (o == null) return mode;
   if (o.iPaid) {
     return o.lent > 0
@@ -46,8 +46,9 @@ String splitModeSummary(
   int totalMinor,
   String? myId,
   String? paidById,
+  CurrencyOption currency,
 ) {
-  final res = d.evaluate(totalMinor);
+  final res = d.evaluate(totalMinor, stepMinor: splitStepMinor(currency));
   if (!res.isOk || myId == null) return null;
   final mine = res.shares![myId] ?? 0;
   final iPaid = (paidById ?? myId) == myId;
@@ -271,7 +272,10 @@ class _OutcomeLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final base = AppTextStyles.rowTitle.copyWith(color: p.label);
-    final res = draft.evaluate(totalMinor);
+    final res = draft.evaluate(
+      totalMinor,
+      stepMinor: splitStepMinor(currency),
+    );
     if (!res.isOk) {
       return Text(
         draft.mode == SplitMode.equal && res.needsAmount
@@ -282,7 +286,7 @@ class _OutcomeLine extends StatelessWidget {
             : base.copyWith(color: p.negative),
       );
     }
-    final o = splitOutcome(draft, totalMinor, myId, paidById);
+    final o = splitOutcome(draft, totalMinor, myId, paidById, currency);
     final people = res.shares!.values.where((v) => v > 0).length;
     final paid = '$payerName paid ${formatMoney(totalMinor, currency)}';
     final InlineSpan detail;

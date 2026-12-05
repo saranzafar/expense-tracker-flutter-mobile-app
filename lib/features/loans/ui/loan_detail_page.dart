@@ -163,32 +163,35 @@ class LoanDetailPage extends ConsumerWidget {
       ),
     );
 
-    final actions = Row(
-      children: [
-        if (!loan.returned) ...[
-          Expanded(
-            child: MoneyButton(
-              label: 'Add repayment',
-              onPressed: () => addLoanRepayment(
-                context,
-                ref,
-                loan,
-                outstandingMinor: outstanding,
+    final actions = IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!loan.returned) ...[
+            Expanded(
+              child: MoneyButton(
+                label: 'Add repayment',
+                onPressed: () => addLoanRepayment(
+                  context,
+                  ref,
+                  loan,
+                  outstandingMinor: outstanding,
+                ),
               ),
             ),
+            const SizedBox(width: AppSpacing.md),
+          ],
+          Expanded(
+            child: MoneyButton(
+              primary: loan.returned,
+              label: loan.returned
+                  ? 'Re-open'
+                  : (lent ? 'Mark returned' : 'Mark repaid'),
+              onPressed: () => _toggleSettled(context, ref, loan, outstanding),
+            ),
           ),
-          const SizedBox(width: AppSpacing.md),
         ],
-        Expanded(
-          child: MoneyButton(
-            primary: loan.returned,
-            label: loan.returned
-                ? 'Re-open'
-                : (lent ? 'Mark returned' : 'Mark repaid'),
-            onPressed: () => _toggleSettled(context, ref, loan, outstanding),
-          ),
-        ),
-      ],
+      ),
     );
 
     return LargeTitleScaffold(
@@ -328,24 +331,37 @@ class _Figure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    // Same rule as the project hero: an amount scales down rather than
+    // ellipsising, with a gap so "Rs 30,000 Rs 12,000" never runs together.
     return Expanded(
-      child: Column(
-        crossAxisAlignment: end
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
-          ),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.amount.copyWith(color: p.label),
-          ),
-        ],
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(end: end ? 0 : AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: end
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: end
+                  ? AlignmentDirectional.centerEnd
+                  : AlignmentDirectional.centerStart,
+              child: Text(
+                value,
+                maxLines: 1,
+                softWrap: false,
+                style: AppTextStyles.amount.copyWith(color: p.label),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

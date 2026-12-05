@@ -359,7 +359,12 @@ class ProjectDetailLine extends StatelessWidget {
           if (widthOf(money) <= max) {
             return Row(
               children: [
-                Text(money, maxLines: 1, softWrap: false),
+                Text(
+                  money,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.visible,
+                ),
                 if (due != null)
                   Flexible(
                     child: Text(
@@ -371,7 +376,12 @@ class ProjectDetailLine extends StatelessWidget {
               ],
             );
           }
-          final compact = Text(compactMoney, maxLines: 1, softWrap: false);
+          final compact = Text(
+            compactMoney,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.visible,
+          );
           if (widthOf(compactMoney) <= max) return compact;
           return FittedBox(
             fit: BoxFit.scaleDown,

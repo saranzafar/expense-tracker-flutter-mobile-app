@@ -56,12 +56,32 @@ const int _kMaxSafe = 9007199254740992; // 2^53, keeps web ints exact too.
 
 /// memberId → owedMinor, summing exactly to [totalMinor]. Zero shares are
 /// dropped. Throws [SplitError] when the rule cannot produce a valid split.
-Map<String, int> computeShares(int totalMinor, SplitRule rule) {
+///
+/// [stepMinor] is the smallest amount a share may be. Minor units are always
+/// 1/100 of a unit, so a currency with no fraction (PKR, JPY) passes 100 (see
+/// `splitStepMinor`): Rs 100 three ways is then 34/33/33 rupees, not
+/// 33.34/33.33/33.33, which would show as "Rs 33" three times and leave a
+/// remainder nobody can type. Equal, percent and shares split whole steps; a
+/// total that is not a whole number of steps has its remainder split by the
+/// same rule at one minor unit. Exact amounts are taken as typed.
+Map<String, int> computeShares(
+  int totalMinor,
+  SplitRule rule, {
+  int stepMinor = 1,
+}) {
   if (totalMinor < 0) {
     throw const SplitError(
       SplitErrorKind.negativeTotal,
       'Total must not be negative',
     );
+  }
+  if (stepMinor > 1 && rule is! ExactSplit) {
+    final whole = computeShares(totalMinor ~/ stepMinor, rule);
+    final rest = computeShares(totalMinor % stepMinor, rule);
+    final ids = {...whole.keys, ...rest.keys}.toList()..sort();
+    return {
+      for (final id in ids) id: (whole[id] ?? 0) * stepMinor + (rest[id] ?? 0),
+    };
   }
   final Map<String, int> out;
   switch (rule) {

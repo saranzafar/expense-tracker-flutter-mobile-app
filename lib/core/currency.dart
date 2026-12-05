@@ -125,6 +125,10 @@ int? parseMoneyMinor(String input, CurrencyOption currency) {
   return (whole.isEmpty ? 0 : int.parse(whole)) * 100 + int.parse(paddedFrac);
 }
 
+/// The smallest share a split may produce in [c], in minor units: a whole
+/// unit (100) for a currency with no fraction, else one minor unit.
+int splitStepMinor(CurrencyOption c) => c.decimals == 0 ? 100 : 1;
+
 String formatMoneySigned(int minor, CurrencyOption c,
     {required bool negative}) {
   final s = formatMoney(minor.abs(), c);

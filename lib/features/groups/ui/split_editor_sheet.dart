@@ -63,11 +63,15 @@ class SplitDraft {
             }
           : null;
 
-  /// Shares for [totalMinor], or the reason there are none.
-  SplitResult evaluate(int totalMinor) {
+  /// Shares for [totalMinor], or the reason there are none. [stepMinor] is
+  /// `splitStepMinor(currency)`, so zero-decimal currencies split in whole
+  /// units.
+  SplitResult evaluate(int totalMinor, {int stepMinor = 1}) {
     if (totalMinor <= 0) return const SplitResult.needsAmount();
     try {
-      return SplitResult.ok(computeShares(totalMinor, toRule()));
+      return SplitResult.ok(
+        computeShares(totalMinor, toRule(), stepMinor: stepMinor),
+      );
     } on SplitError catch (e) {
       return SplitResult.error(e);
     }
@@ -186,7 +190,10 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final result = _draft.evaluate(widget.totalMinor);
+    final result = _draft.evaluate(
+      widget.totalMinor,
+      stepMinor: splitStepMinor(widget.currency),
+    );
     final p = context.palette;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -355,7 +362,11 @@ class _SplitEditorState extends State<SplitEditor> {
       case SplitMode.exact:
         values = _memory[m] ??
             (widget.totalMinor > 0
-                ? computeShares(widget.totalMinor, EqualSplit(seed))
+                ? computeShares(
+                    widget.totalMinor,
+                    EqualSplit(seed),
+                    stepMinor: splitStepMinor(widget.currency),
+                  )
                 : {});
       case SplitMode.percent:
         values = _memory[m] ?? computeShares(10000, EqualSplit(seed));
@@ -431,7 +442,10 @@ class _SplitEditorState extends State<SplitEditor> {
   @override
   Widget build(BuildContext context) {
     final d = _d;
-    final result = d.evaluate(widget.totalMinor);
+    final result = d.evaluate(
+      widget.totalMinor,
+      stepMinor: splitStepMinor(widget.currency),
+    );
     final typed = d.mode == SplitMode.exact || d.mode == SplitMode.percent;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
