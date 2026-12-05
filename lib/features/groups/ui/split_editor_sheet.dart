@@ -564,11 +564,14 @@ class _StripItem extends StatelessWidget {
                     ),
                     // Shares mode: the weight sits on the avatar, so after a
                     // few taps you can still see who has 2 or 3 shares (the
-                    // line below shows money once there is an amount).
+                    // line below shows money once there is an amount). It is
+                    // a corner badge hanging off the bottom-right, clear of
+                    // the centred initial; the strip item is wider than the
+                    // avatar, so the overhang stays inside the tap area.
                     if (mode == SplitMode.shares && weight > 0)
-                      Positioned(
-                        top: -AppSpacing.xxs,
-                        right: -AppSpacing.xxs,
+                      PositionedDirectional(
+                        bottom: -AppSpacing.xxs,
+                        end: -AppSpacing.md,
                         child: _WeightBadge(weight: weight),
                       ),
                   ],
@@ -602,7 +605,8 @@ class _StripItem extends StatelessWidget {
   }
 }
 
-/// "×2" in an ink pill on the top-right of a Shares-mode avatar.
+/// "×2" in an ink pill on the bottom-right corner of a Shares-mode avatar,
+/// ringed in the card colour so it reads as sitting on top of the circle.
 class _WeightBadge extends StatelessWidget {
   const _WeightBadge({required this.weight});
   final int weight;

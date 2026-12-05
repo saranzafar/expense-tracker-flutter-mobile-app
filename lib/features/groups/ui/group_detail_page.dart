@@ -26,6 +26,7 @@ import '../../shared/loading.dart';
 import '../../shared/money.dart';
 import '../../shared/monogram_avatar.dart';
 import '../../shared/section_header.dart';
+import '../../shared/segment_line.dart';
 import '../data/group_providers.dart';
 import 'balances_tab.dart';
 import 'expense_drawer.dart';
@@ -439,14 +440,25 @@ class _Hero extends ConsumerWidget {
               semanticsPrefix: label,
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Spent\u00A0${_nb(maskedMoney(ledger.spent, cur, hidden))} · '
-            'you\u00A0paid\u00A0${_nb(maskedMoney(ledger.paidBy(me), cur, hidden))}'
-            ' · your\u00A0share\u00A0'
-            '${_nb(maskedMoney(ledger.shareOf(me), cur, hidden))}',
-            // Breaks only at the " · " joins and is never clamped: an
-            // ellipsis here would cut a money figure.
+          // The rolling number sits tight on its line box, so the subline
+          // needs a real gap or it reads as part of the figure.
+          const SizedBox(height: AppSpacing.sm),
+          SegmentLine(
+            key: const ValueKey('group-hero-subline'),
+            segments: [
+              TextSpan(
+                text:
+                    'Spent\u00A0${_nb(maskedMoney(ledger.spent, cur, hidden))}',
+              ),
+              TextSpan(
+                text:
+                    'you\u00A0paid\u00A0${_nb(maskedMoney(ledger.paidBy(me), cur, hidden))}',
+              ),
+              TextSpan(
+                text:
+                    'your\u00A0share\u00A0${_nb(maskedMoney(ledger.shareOf(me), cur, hidden))}',
+              ),
+            ],
             style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
           ),
           if (active.isNotEmpty) ...[
@@ -969,4 +981,3 @@ class _SettlementRow extends StatelessWidget {
     );
   }
 }
-
