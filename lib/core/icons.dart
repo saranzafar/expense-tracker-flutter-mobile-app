@@ -26,6 +26,11 @@ abstract final class AppIcons {
   static const groups = Icons.groups_rounded;
   static const settingsOff = Icons.settings_outlined;
   static const settings = Icons.settings_rounded;
+  static const activityOff = Icons.notes_outlined;
+  static const activity = Icons.notes_rounded;
+  static const moneyTabOff = Icons.account_balance_wallet_outlined;
+  static const moneyTab = Icons.account_balance_wallet_rounded;
+  static const split = Icons.call_split_rounded;
 
   // ── Domain ──────────────────────────────────────────────────────────────
   static const expense = Icons.arrow_upward_rounded;
@@ -109,6 +114,7 @@ abstract final class AppIcons {
   /// Money you owe.
   static const youOwe = Icons.call_made_rounded;
   static const receipt = Icons.receipt_rounded;
+  static const backspace = Icons.backspace_rounded;
 }
 
 /// Icon size scale. Nothing outside this list.

@@ -7,135 +7,168 @@ import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
-import '../../shared/app_sheet.dart';
+import '../../shared/family_drawer.dart';
 import '../../shared/pill_chip.dart';
 import '../data/group_providers.dart';
+import 'group_widgets.dart';
+import 'invite_page.dart';
 
-/// Resolves to the new group's id, or null if dismissed.
-Future<String?> showCreateGroupSheet(BuildContext context) =>
-    AppSheet.show<String>(context, builder: (_) => const CreateGroupSheet());
-
-class CreateGroupSheet extends ConsumerStatefulWidget {
-  const CreateGroupSheet({super.key});
-
-  @override
-  ConsumerState<CreateGroupSheet> createState() => _CreateGroupSheetState();
+/// Creates a group in a drawer that ends on its invite ticket. Resolves to
+/// the new group's id once it exists (even if the ticket is then closed with
+/// ✕), or null if dismissed before creating.
+Future<String?> showCreateGroupSheet(BuildContext context) async {
+  final flow = _CreateFlow();
+  await showFamilyDrawer<String>(
+    context,
+    semanticsLabel: 'New group',
+    steps: [
+      FamilyDrawerStep(
+        title: 'New group',
+        builder: (context, _) => _CreateForm(flow: flow),
+        actions: (context, c) => _CreateButton(flow: flow, controller: c),
+      ),
+      FamilyDrawerStep(
+        title: 'Invite people',
+        builder: (context, _) => ListenableBuilder(
+          listenable: flow,
+          builder: (context, _) => flow.createdId == null
+              ? const SizedBox.shrink()
+              : InviteTicket(groupId: flow.createdId!),
+        ),
+        actions: (context, c) => ListenableBuilder(
+          listenable: flow,
+          builder: (context, _) => flow.createdId == null
+              ? const SizedBox.shrink()
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    InviteActions(groupId: flow.createdId!),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: context.palette.label,
+                        minimumSize: const Size(0, AppSpacing.tapTarget),
+                      ),
+                      onPressed: () => c.close(flow.createdId),
+                      child: const Text('Open the group'),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    ],
+  );
+  final id = flow.createdId;
+  flow.dispose();
+  return id;
 }
 
-class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
-  final _name = TextEditingController();
+class _CreateFlow extends ChangeNotifier {
+  String name = '';
+  String? currency;
+  final people = <String>[];
+  String pendingPerson = '';
+  String? error;
+  bool busy = false;
+  String? createdId;
+
+  void update(VoidCallback f) {
+    f();
+    notifyListeners();
+  }
+}
+
+class _CreateForm extends ConsumerStatefulWidget {
+  const _CreateForm({required this.flow});
+  final _CreateFlow flow;
+
+  @override
+  ConsumerState<_CreateForm> createState() => _CreateFormState();
+}
+
+class _CreateFormState extends ConsumerState<_CreateForm> {
   final _person = TextEditingController();
-  late String _currency = ref.read(currencyProvider).code;
-  final _people = <String>[];
-  bool _busy = false;
-  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.flow.currency ??= ref.read(currencyProvider).code;
+  }
 
   @override
   void dispose() {
-    _name.dispose();
     _person.dispose();
     super.dispose();
   }
 
   void _addPerson() {
+    final flow = widget.flow;
     final n = _person.text.trim();
-    if (n.isEmpty) return;
-    if (_people.any((p) => p.toLowerCase() == n.toLowerCase())) {
-      _person.clear();
-      return;
-    }
-    AppHaptics.selection();
-    setState(() => _people.add(n));
     _person.clear();
-  }
-
-  Future<void> _create() async {
-    final name = _name.text.trim();
-    if (name.isEmpty) {
-      setState(() => _error = 'Give the group a name');
-      return;
-    }
-    final uid = ref.read(currentUserIdProvider);
-    if (uid == null) {
-      setState(() => _error = 'Sign in to create a group');
-      return;
-    }
-    // A name typed but not yet "added" still counts.
-    final pending = _person.text.trim();
-    final people = [
-      ..._people,
-      if (pending.isNotEmpty &&
-          !_people.any((p) => p.toLowerCase() == pending.toLowerCase()))
-        pending,
-    ];
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    final display = ref.read(displayNameProvider).trim();
-    final id = await ref.read(databaseProvider).createGroupLocal(
-          name: name,
-          currency: _currency,
-          ownerUserId: uid,
-          ownerDisplayName: display.isEmpty ? 'Me' : display,
-          placeholderNames: people,
-        );
-    AppHaptics.success();
-    ref.read(groupSyncServiceProvider).drain(force: true);
-    if (!mounted) return;
-    Navigator.of(context).pop(id);
+    flow.update(() => flow.pendingPerson = '');
+    if (n.isEmpty) return;
+    if (flow.people.any((p) => p.toLowerCase() == n.toLowerCase())) return;
+    AppHaptics.selection();
+    flow.update(() => flow.people.add(n));
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final bottom = MediaQuery.viewInsetsOf(context).bottom;
-
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-          AppSpacing.xl, AppSpacing.xs, AppSpacing.xl, AppSpacing.xl + bottom),
-      child: Column(
+    final flow = widget.flow;
+    return ListenableBuilder(
+      listenable: flow,
+      builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('New group',
-              style: AppTextStyles.rowTitle.copyWith(color: p.label)),
-          const SizedBox(height: AppSpacing.lg),
           TextField(
-            controller: _name,
             autofocus: true,
             maxLength: 40,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.next,
+            onChanged: (v) => flow.update(() {
+              flow.name = v;
+              flow.error = null;
+            }),
             decoration: InputDecoration(
               labelText: 'Group name',
               hintText: 'Flat 4B, Goa trip…',
-              errorText: _error,
+              errorText: flow.error,
               counterText: '',
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          Text('Currency',
-              style: AppTextStyles.caption.copyWith(color: p.labelSecondary)),
+          Text(
+            'Currency',
+            style: AppTextStyles.sectionHeader.copyWith(
+              color: p.labelSecondary,
+            ),
+          ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
               for (final c in kCurrencies)
                 PillChip(
                   label: c.code,
                   size: PillSize.compact,
-                  selected: c.code == _currency,
+                  selected: c.code == flow.currency,
                   onTap: () {
                     AppHaptics.selection();
-                    setState(() => _currency = c.code);
+                    flow.update(() => flow.currency = c.code);
                   },
                 ),
             ],
           ),
           const SizedBox(height: AppSpacing.xl),
-          Text('Add people who aren’t on the app yet',
-              style: AppTextStyles.caption.copyWith(color: p.labelSecondary)),
+          Text(
+            'People who aren’t on the app yet',
+            style: AppTextStyles.sectionHeader.copyWith(
+              color: p.labelSecondary,
+            ),
+          ),
           const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
@@ -145,51 +178,106 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
                   maxLength: 40,
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.done,
+                  onChanged: (v) => flow.pendingPerson = v,
                   onSubmitted: (_) => _addPerson(),
                   decoration: const InputDecoration(
-                      hintText: 'Name', counterText: ''),
+                    hintText: 'Name',
+                    counterText: '',
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               IconButton(
                 tooltip: 'Add person',
                 constraints: const BoxConstraints(
-                    minWidth: AppSpacing.tapTarget,
-                    minHeight: AppSpacing.tapTarget),
+                  minWidth: AppSpacing.tapTarget,
+                  minHeight: AppSpacing.tapTarget,
+                ),
                 onPressed: _addPerson,
-                icon: const Icon(AppIcons.add),
+                icon: Icon(AppIcons.add, color: p.label),
               ),
             ],
           ),
-          if (_people.isNotEmpty) ...[
+          if (flow.people.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
             Wrap(
               spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
               children: [
-                for (final n in _people)
+                for (final n in flow.people)
                   InputChip(
                     label: Text(n),
-                    onDeleted: () => setState(() => _people.remove(n)),
+                    onDeleted: () => flow.update(() => flow.people.remove(n)),
                     deleteButtonTooltipMessage: 'Remove $n',
                   ),
               ],
             ),
           ],
-          const SizedBox(height: AppSpacing.xl),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: p.label,
-                foregroundColor: p.onLabel,
-                minimumSize: const Size(0, AppSpacing.tapTarget),
-              ),
-              onPressed: _busy ? null : _create,
-              child: const Text('Create group'),
-            ),
-          ),
         ],
       ),
     );
   }
+}
+
+class _CreateButton extends ConsumerWidget {
+  const _CreateButton({required this.flow, required this.controller});
+  final _CreateFlow flow;
+  final FamilyDrawerController<String> controller;
+
+  Future<void> _create(WidgetRef ref) async {
+    final name = flow.name.trim();
+    if (name.isEmpty) {
+      flow.update(() => flow.error = 'Give the group a name');
+      return;
+    }
+    final uid = ref.read(currentUserIdProvider);
+    if (uid == null) {
+      flow.update(() => flow.error = 'Sign in to create a group');
+      return;
+    }
+    // A name typed but not yet "added" still counts.
+    final pending = flow.pendingPerson.trim();
+    final people = [
+      ...flow.people,
+      if (pending.isNotEmpty &&
+          !flow.people.any((p) => p.toLowerCase() == pending.toLowerCase()))
+        pending,
+    ];
+    flow.update(() {
+      flow.busy = true;
+      flow.error = null;
+    });
+    final display = ref.read(displayNameProvider).trim();
+    final id = await ref
+        .read(databaseProvider)
+        .createGroupLocal(
+          name: name,
+          currency: flow.currency ?? ref.read(currencyProvider).code,
+          ownerUserId: uid,
+          ownerDisplayName: display.isEmpty ? 'Me' : display,
+          placeholderNames: people,
+        );
+    AppHaptics.success();
+    ref
+        .read(groupSyncServiceProvider)
+        .drain(force: true)
+        .then<void>((_) {}, onError: (_) {});
+    flow.update(() {
+      flow.busy = false;
+      flow.createdId = id;
+    });
+    controller.next();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ListenableBuilder(
+    listenable: flow,
+    builder: (context, _) => SizedBox(
+      width: double.infinity,
+      child: InkButton(
+        label: 'Create group',
+        onPressed: flow.busy ? null : () => _create(ref),
+      ),
+    ),
+  );
 }

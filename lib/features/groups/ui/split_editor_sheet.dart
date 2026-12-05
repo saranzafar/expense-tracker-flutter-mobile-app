@@ -6,8 +6,9 @@ import '../../../core/icons.dart';
 import '../../../core/money_input.dart';
 import '../../../core/split.dart';
 import '../../../core/theme.dart';
-import '../../shared/app_sheet.dart';
-import '../../shared/pill_chip.dart';
+import '../../../core/widgets/sliding_segment.dart';
+import '../../shared/family_drawer.dart';
+import '../../shared/monogram_avatar.dart';
 
 /// How an expense is divided. `name` is the wire value of
 /// `group_expenses.split_mode`.
@@ -127,7 +128,9 @@ String splitProblemText(SplitResult r, SplitDraft draft, CurrencyOption c) {
   }
 }
 
-/// Opens the editor. Returns the confirmed draft, or null when dismissed.
+/// Opens the editor on its own (a one-step drawer). Returns the confirmed
+/// draft, or null when dismissed. The record form embeds [SplitEditor]
+/// directly instead.
 Future<SplitDraft?> showSplitEditor(
   BuildContext context, {
   required int totalMinor,
@@ -135,16 +138,24 @@ Future<SplitDraft?> showSplitEditor(
   required CurrencyOption currency,
   required SplitDraft initial,
 }) =>
-    AppSheet.show<SplitDraft>(
+    showFamilyDrawer<SplitDraft>(
       context,
-      builder: (_) => SplitEditorSheet(
-        totalMinor: totalMinor,
-        members: members,
-        currency: currency,
-        initial: initial,
-      ),
+      steps: [
+        FamilyDrawerStep<SplitDraft>(
+          title: 'Split',
+          builder: (_, controller) => SplitEditorSheet(
+            totalMinor: totalMinor,
+            members: members,
+            currency: currency,
+            initial: initial,
+            onDone: controller.close,
+          ),
+        ),
+      ],
     );
 
+/// [SplitEditor] plus its own "Adds up" line and a Done button: the body of
+/// [showSplitEditor].
 class SplitEditorSheet extends StatefulWidget {
   const SplitEditorSheet({
     super.key,
@@ -152,6 +163,7 @@ class SplitEditorSheet extends StatefulWidget {
     required this.members,
     required this.currency,
     required this.initial,
+    this.onDone,
   });
 
   final int totalMinor;
@@ -159,76 +171,230 @@ class SplitEditorSheet extends StatefulWidget {
   final CurrencyOption currency;
   final SplitDraft initial;
 
+  /// Defaults to popping the enclosing route with the draft.
+  final ValueChanged<SplitDraft>? onDone;
+
   @override
   State<SplitEditorSheet> createState() => _SplitEditorSheetState();
 }
 
 class _SplitEditorSheetState extends State<SplitEditorSheet> {
-  late SplitMode _mode;
-  late Set<String> _included;
-
-  /// Typed values per mode, so flipping tabs and back loses nothing.
-  final Map<SplitMode, Map<String, int>> _values = {};
-
-  /// Percent is typed with two decimals ("33.33"), stored as basis points.
-  static final _twoDecimals = currencyByCode('USD');
+  late SplitDraft _draft = widget.initial.mode == SplitMode.equal &&
+          widget.initial.included.isEmpty
+      ? SplitDraft.equal(widget.members.map((m) => m.id))
+      : widget.initial;
 
   @override
-  void initState() {
-    super.initState();
-    _mode = widget.initial.mode;
-    _included = Set.of(widget.initial.included);
-    if (_included.isEmpty && widget.initial.mode == SplitMode.equal) {
-      _included = {for (final m in widget.members) m.id};
-    }
-    if (widget.initial.mode != SplitMode.equal) {
-      _values[_mode] = Map.of(widget.initial.values);
-    }
+  Widget build(BuildContext context) {
+    final result = _draft.evaluate(widget.totalMinor);
+    final p = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SplitEditor(
+          totalMinor: widget.totalMinor,
+          members: widget.members,
+          currency: widget.currency,
+          draft: _draft,
+          onChanged: (d) => setState(() => _draft = d),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Row(
+                  children: [
+                    // The icon carries the meaning too, never colour alone.
+                    Icon(
+                      result.isOk ? AppIcons.checkCircle : AppIcons.info,
+                      size: AppIconSize.dense,
+                      color: result.isOk ? p.label : p.negative,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        result.isOk
+                            ? 'Adds up'
+                            : splitProblemText(result, _draft, widget.currency),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.rowTitle.copyWith(
+                            color: result.isOk ? p.label : p.negative),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                // The theme's button is full-width; in a Row it must not be.
+                minimumSize: const Size(_kDoneMinWidth, AppSpacing.tapTarget),
+                backgroundColor: p.label,
+                foregroundColor: p.onLabel,
+              ),
+              onPressed: result.isOk
+                  ? () => (widget.onDone ??
+                      (d) => Navigator.of(context).pop(d))(_draft)
+                  : null,
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+const double _kDoneMinWidth = 96;
+
+/// Avatar size in the member strip, and the width each member gets.
+const double _kAvatar = 44;
+const double _kStripItemWidth = 68;
+
+/// Height of the proportion bar.
+const double _kBarHeight = 8;
+
+/// The highest weight a tap cycles to in Shares mode before going back to 0.
+const int _kMaxTapShares = 4;
+
+/// Ink opacities for the proportion bar segments, cycled (brief §6).
+const List<double> _kBarAlphas = [1, 0.6, 0.38, 0.22];
+
+/// Order of the mode segments (brief §6). The enum order is untouched: its
+/// names are wire values.
+const List<SplitMode> _kModeOrder = [
+  SplitMode.equal,
+  SplitMode.shares,
+  SplitMode.exact,
+  SplitMode.percent,
+];
+
+/// Percent is typed with two decimals ("33.33"), stored as basis points.
+final CurrencyOption _twoDecimals = currencyByCode('USD');
+
+/// The split, inline: Equal / Shares / Exact / % segment, an avatar strip
+/// with each person's live share, value fields for Exact and %, and a
+/// proportion bar.
+///
+/// Controlled: [draft] is the truth and every change goes out through
+/// [onChanged]. It only remembers the values typed in modes you've left, so
+/// flipping Equal → Exact → Equal → Exact loses nothing.
+///
+/// Tapping an avatar: Equal toggles the person in or out; Shares cycles their
+/// weight 0 → 1 → … → $_kMaxTapShares → 0; Exact and % give them whatever is
+/// left to assign, or take theirs back to zero.
+class SplitEditor extends StatefulWidget {
+  const SplitEditor({
+    super.key,
+    required this.totalMinor,
+    required this.members,
+    required this.currency,
+    required this.draft,
+    required this.onChanged,
+  });
+
+  final int totalMinor;
+  final List<SplitMember> members;
+  final CurrencyOption currency;
+  final SplitDraft draft;
+  final ValueChanged<SplitDraft> onChanged;
+
+  @override
+  State<SplitEditor> createState() => _SplitEditorState();
+}
+
+class _SplitEditorState extends State<SplitEditor> {
+  /// Values of the modes not currently shown.
+  final Map<SplitMode, Map<String, int>> _memory = {};
+
+  /// Bumped when a tap (not typing) changes someone's value, so their field
+  /// is rebuilt with the new text.
+  final Map<String, int> _rev = {};
+
+  /// The last draft sent out, until the parent hands it back. Two taps in one
+  /// frame must build on each other, not both on the stale [widget.draft].
+  SplitDraft? _sent;
+
+  SplitDraft get _d => _sent ?? widget.draft;
+
+  @override
+  void didUpdateWidget(covariant SplitEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sent = null;
   }
 
-  SplitDraft get _draft => SplitDraft(
-        mode: _mode,
-        included: _included,
-        values: _mode == SplitMode.equal ? const {} : (_values[_mode] ?? {}),
-      );
+  void _emit(SplitDraft d) {
+    _sent = d;
+    widget.onChanged(d);
+  }
 
-  /// First visit to a mode: start from an even split so the user adjusts
+  /// First visit to a mode starts from an even split, so the user adjusts
   /// numbers instead of typing them all.
   void _setMode(SplitMode m) {
-    if (m == _mode) return;
-    final ids = (_mode == SplitMode.equal
-            ? _included
-            : (_values[_mode] ?? {}).entries
+    final d = _d;
+    if (m == d.mode) return;
+    if (d.mode != SplitMode.equal) _memory[d.mode] = Map.of(d.values);
+    final ids = (d.mode == SplitMode.equal
+            ? d.included
+            : d.values.entries
                 .where((e) => e.value > 0)
                 .map((e) => e.key)
                 .toSet())
         .toList();
-    final seedIds = ids.isEmpty ? widget.members.map((x) => x.id).toList() : ids;
-    if (m != SplitMode.equal && _values[m] == null) {
-      switch (m) {
-        case SplitMode.exact:
-          _values[m] = widget.totalMinor > 0
-              ? computeShares(widget.totalMinor, EqualSplit(seedIds.toSet()))
-              : {};
-        case SplitMode.percent:
-          _values[m] = computeShares(10000, EqualSplit(seedIds.toSet()));
-        case SplitMode.shares:
-          _values[m] = {for (final id in seedIds) id: 1};
-        case SplitMode.equal:
-          break;
-      }
+    final seed =
+        (ids.isEmpty ? widget.members.map((x) => x.id) : ids).toSet();
+    var included = d.included;
+    var values = const <String, int>{};
+    switch (m) {
+      case SplitMode.equal:
+        if (included.isEmpty) included = seed;
+      case SplitMode.exact:
+        values = _memory[m] ??
+            (widget.totalMinor > 0
+                ? computeShares(widget.totalMinor, EqualSplit(seed))
+                : {});
+      case SplitMode.percent:
+        values = _memory[m] ?? computeShares(10000, EqualSplit(seed));
+      case SplitMode.shares:
+        values = _memory[m] ?? {for (final id in seed) id: 1};
     }
-    if (m == SplitMode.equal && _included.isEmpty) {
-      _included = seedIds.toSet();
-    }
-    setState(() => _mode = m);
+    _emit(SplitDraft(mode: m, included: included, values: values));
   }
 
-  void _setValue(String id, int v) {
-    setState(() => (_values[_mode] ??= {})[id] = v);
+  void _setValue(String id, int v) => _emit(SplitDraft(
+        mode: _d.mode,
+        included: _d.included,
+        values: {..._d.values, id: v},
+      ));
+
+  void _tap(String id) {
+    final d = _d;
+    switch (d.mode) {
+      case SplitMode.equal:
+        final next = Set.of(d.included);
+        next.contains(id) ? next.remove(id) : next.add(id);
+        _emit(SplitDraft(mode: d.mode, included: next, values: d.values));
+      case SplitMode.shares:
+        final w = d.values[id] ?? 0;
+        _setValue(id, w >= _kMaxTapShares ? 0 : w + 1);
+      case SplitMode.exact || SplitMode.percent:
+        final whole =
+            d.mode == SplitMode.exact ? widget.totalMinor : 10000;
+        final mine = d.values[id] ?? 0;
+        final others = d.values.entries
+            .where((e) => e.key != id)
+            .fold(0, (a, e) => a + e.value);
+        final rest = whole - others;
+        _rev[id] = (_rev[id] ?? 0) + 1;
+        _setValue(id, mine > 0 ? 0 : (rest > 0 ? rest : 0));
+    }
   }
 
-  int _parse(String text) => switch (_mode) {
+  int _parse(String text) => switch (_d.mode) {
         SplitMode.exact => parseMoneyMinor(text, widget.currency) ?? 0,
         SplitMode.percent => parseMoneyMinor(text, _twoDecimals) ?? 0,
         _ => int.tryParse(text.trim()) ?? 0,
@@ -236,173 +402,217 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
 
   String _initialText(int v) {
     if (v == 0) return '';
-    return switch (_mode) {
+    return switch (_d.mode) {
       SplitMode.exact => minorToInputText(v, widget.currency),
       SplitMode.percent => minorToInputText(v, _twoDecimals),
       _ => '$v',
     };
   }
 
+  bool _isIn(String id) => switch (_d.mode) {
+        SplitMode.equal => _d.included.contains(id),
+        _ => (_d.values[id] ?? 0) > 0,
+      };
+
+  /// The line under a person's name: their share when the split adds up,
+  /// otherwise what has been typed for them so far.
+  String _shareLine(String id, SplitResult r) {
+    final s = r.shares?[id];
+    if (s != null) return s == 0 ? '—' : formatMoney(s, widget.currency);
+    final v = _d.values[id] ?? 0;
+    return switch (_d.mode) {
+      SplitMode.equal => _isIn(id) ? '…' : '—',
+      SplitMode.exact => v == 0 ? '—' : formatMoney(v, widget.currency),
+      SplitMode.percent => v == 0 ? '—' : _percent(v),
+      SplitMode.shares => v == 0 ? '—' : '×$v',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final draft = _draft;
-    final result = draft.evaluate(widget.totalMinor);
-    final currency = widget.currency;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-              child: Text('Split',
-                  style: AppTextStyles.headline.copyWith(color: context.ink)),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-              child: Row(
-                children: [
-                  for (final m in SplitMode.values) ...[
-                    PillChip(
-                      size: PillSize.compact,
-                      label: m.label,
-                      selected: _mode == m,
-                      onTap: () => _setMode(m),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-                children: [
-                  for (final m in widget.members)
-                    _mode == SplitMode.equal
-                        ? _EqualRow(
-                            member: m,
-                            checked: _included.contains(m.id),
-                            share: result.shares?[m.id],
-                            currency: currency,
-                            onChanged: (on) => setState(() {
-                              on ? _included.add(m.id) : _included.remove(m.id);
-                            }),
-                          )
-                        : _ValueRow(
-                            // Key by mode so a tab flip rebuilds the field with
-                            // that mode's text instead of reusing stale state.
-                            key: ValueKey('${_mode.name}-${m.id}'),
-                            member: m,
-                            mode: _mode,
-                            currency: currency,
-                            initialText:
-                                _initialText(_values[_mode]?[m.id] ?? 0),
-                            onChanged: (t) => _setValue(m.id, _parse(t)),
-                          ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Row(
-                        children: [
-                          Icon(
-                            result.isOk ? AppIcons.checkCircle : AppIcons.info,
-                            size: AppIconSize.dense,
-                            color: result.isOk
-                                ? context.palette.positive
-                                : context.palette.negative,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              result.isOk
-                                  ? 'Adds up'
-                                  : splitProblemText(result, draft, currency),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.body.copyWith(
-                                color: result.isOk
-                                    ? context.palette.positive
-                                    : context.palette.negative,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      // The theme's button is full-width; in a Row it must not be.
-                      minimumSize: const Size(_kDoneMinWidth, _kDoneHeight),
-                      backgroundColor: context.palette.label,
-                      foregroundColor: context.palette.onLabel,
-                    ),
-                    onPressed:
-                        result.isOk ? () => Navigator.of(context).pop(draft) : null,
-                    child: const Text('Done'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
+    final d = _d;
+    final result = d.evaluate(widget.totalMinor);
+    final typed = d.mode == SplitMode.exact || d.mode == SplitMode.percent;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SlidingSegment<SplitMode>(
+          options: [
+            for (final m in _kModeOrder) SegmentOption(m, m.label),
           ],
+          selected: d.mode,
+          onChanged: _setMode,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final m in widget.members)
+                _StripItem(
+                  member: m,
+                  included: _isIn(m.id),
+                  line: _shareLine(m.id, result),
+                  mode: d.mode,
+                  weight: d.values[m.id] ?? 0,
+                  onTap: () => _tap(m.id),
+                ),
+            ],
+          ),
+        ),
+        if (typed) ...[
+          const SizedBox(height: AppSpacing.sm),
+          for (final m in widget.members)
+            _ValueRow(
+              // Key by mode so a mode flip rebuilds the field with that
+              // mode's text instead of reusing stale state.
+              key: ValueKey('${d.mode.name}-${m.id}'),
+              fieldKey: ValueKey(_rev[m.id] ?? 0),
+              member: m,
+              mode: d.mode,
+              currency: widget.currency,
+              initialText: _initialText(d.values[m.id] ?? 0),
+              onChanged: (t) => _setValue(m.id, _parse(t)),
+            ),
+        ],
+        const SizedBox(height: AppSpacing.md),
+        ProportionBar(
+          parts: [
+            for (final m in widget.members)
+              result.shares?[m.id] ??
+                  (d.mode == SplitMode.equal
+                      ? (_isIn(m.id) ? 1 : 0)
+                      : (d.values[m.id] ?? 0)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One person in the strip: avatar (ringed when in the split), name, share.
+class _StripItem extends StatelessWidget {
+  const _StripItem({
+    required this.member,
+    required this.included,
+    required this.line,
+    required this.mode,
+    required this.weight,
+    required this.onTap,
+  });
+
+  final SplitMember member;
+  final bool included;
+  final String line;
+  final SplitMode mode;
+  final int weight;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final name = member.isMe ? 'You' : member.name;
+    final hint = switch (mode) {
+      SplitMode.equal => included ? 'Tap to leave out' : 'Tap to include',
+      SplitMode.shares => 'Tap to change shares',
+      _ => included ? 'Tap to clear' : 'Tap to give the rest',
+    };
+    return Semantics(
+      button: true,
+      selected: included,
+      label: '$name, $line',
+      hint: hint,
+      excludeSemantics: true,
+      child: InkResponse(
+        onTap: onTap,
+        radius: _kStripItemWidth / 2,
+        child: SizedBox(
+          width: _kStripItemWidth,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MonogramAvatar(
+                  name: member.name,
+                  initials: member.isMe ? 'Y' : null,
+                  size: _kAvatar,
+                  selected: included,
+                  semanticLabel: '',
+                ),
+                const SizedBox(height: AppSpacing.tight),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption.copyWith(
+                    color: included ? p.label : p.labelSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  line,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption
+                      .copyWith(color: p.labelSecondary),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-const double _kDoneMinWidth = 96;
-const double _kDoneHeight = 48;
+/// Who pays what, as one bar: a segment per person, ink at 100 / 60 / 38 /
+/// 22% opacity in turn, 2dp gaps. The fills are blended onto the surface
+/// once, so they stay opaque (see CLAUDE.md on translucent fills).
+class ProportionBar extends StatelessWidget {
+  const ProportionBar({super.key, required this.parts});
 
-String _label(SplitMember m) => m.isMe ? '${m.name} (you)' : m.name;
-
-class _EqualRow extends StatelessWidget {
-  const _EqualRow({
-    required this.member,
-    required this.checked,
-    required this.share,
-    required this.currency,
-    required this.onChanged,
-  });
-  final SplitMember member;
-  final bool checked;
-  final int? share;
-  final CurrencyOption currency;
-  final ValueChanged<bool> onChanged;
+  /// One entry per person, in strip order. Zero parts are skipped.
+  final List<int> parts;
 
   @override
   Widget build(BuildContext context) {
-    return CheckboxListTile(
-      contentPadding: EdgeInsets.zero,
-      controlAffinity: ListTileControlAffinity.leading,
-      value: checked,
-      onChanged: (v) => onChanged(v ?? false),
-      title: Text(_label(member),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.body.copyWith(color: context.ink)),
-      secondary: share == null || !checked
-          ? null
-          : Text(formatMoney(share!, currency),
-              style: AppTextStyles.body.copyWith(color: context.inkMuted)),
+    final p = context.palette;
+    final base = p.raised;
+    final shown = [
+      for (var i = 0; i < parts.length; i++)
+        if (parts[i] > 0) (i, parts[i]),
+    ];
+    const radius = BorderRadius.all(Radius.circular(AppRadii.handle));
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: _kBarHeight,
+        child: shown.isEmpty
+            ? DecoratedBox(
+                decoration: BoxDecoration(color: p.fill, borderRadius: radius))
+            : Row(
+                children: [
+                  for (var j = 0; j < shown.length; j++) ...[
+                    if (j > 0) const SizedBox(width: AppSpacing.xxs),
+                    Expanded(
+                      // Flex is an int; minor units fit, and the ratio is all
+                      // that matters.
+                      flex: shown[j].$2,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: radius,
+                          color: Color.alphaBlend(
+                            p.label.withValues(
+                                alpha: _kBarAlphas[j % _kBarAlphas.length]),
+                            base,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+      ),
     );
   }
 }
@@ -413,12 +623,14 @@ const double _kValueFieldWidth = 120;
 class _ValueRow extends StatelessWidget {
   const _ValueRow({
     super.key,
+    required this.fieldKey,
     required this.member,
     required this.mode,
     required this.currency,
     required this.initialText,
     required this.onChanged,
   });
+  final Key fieldKey;
   final SplitMember member;
   final SplitMode mode;
   final CurrencyOption currency;
@@ -427,42 +639,43 @@ class _ValueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final suffix = switch (mode) {
-      SplitMode.percent => '%',
-      SplitMode.shares => 'x',
-      _ => null,
-    };
+    final p = context.palette;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
       child: Row(
         children: [
+          MonogramAvatar(
+            name: member.name,
+            initials: member.isMe ? 'Y' : null,
+            semanticLabel: '',
+          ),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Text(_label(member),
+            child: Text(member.isMe ? 'You' : member.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.body.copyWith(color: context.ink)),
+                style: AppTextStyles.rowTitle.copyWith(color: p.label)),
           ),
           const SizedBox(width: AppSpacing.md),
           SizedBox(
             width: _kValueFieldWidth,
             child: TextFormField(
+              key: fieldKey,
               initialValue: initialText,
               textAlign: TextAlign.end,
               onChanged: onChanged,
-              keyboardType: mode == SplitMode.shares
-                  ? const TextInputType.numberWithOptions(decimal: false)
-                  : const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: mode == SplitMode.shares
                   ? [FilteringTextInputFormatter.digitsOnly]
                   : moneyInputFormatters(
-                      mode == SplitMode.percent
-                          ? currencyByCode('USD')
-                          : currency),
+                      mode == SplitMode.percent ? _twoDecimals : currency),
+              style: AppTextStyles.amount.copyWith(color: p.label),
               decoration: InputDecoration(
                 hintText: '0',
                 isDense: true,
-                suffixText: suffix,
-                prefixText: mode == SplitMode.exact ? '${currency.symbol} ' : null,
+                suffixText: mode == SplitMode.percent ? '%' : null,
+                prefixText:
+                    mode == SplitMode.exact ? '${currency.symbol} ' : null,
               ),
             ),
           ),

@@ -3,34 +3,106 @@ import 'dart:async';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
+import '../../../core/category_icons.dart';
 import '../../../core/currency.dart';
 import '../../../core/formatters.dart';
-import '../../../core/money_input.dart';
-import '../../../core/motion.dart';
 import '../../../core/haptics.dart';
 import '../../../core/hero.dart';
-import '../../../core/category_icons.dart';
 import '../../../core/icons.dart';
+import '../../../core/money_input.dart';
+import '../../../core/motion.dart';
+import '../../../core/routes.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/icon_badge.dart';
+import '../../../core/widgets/sliding_segment.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
-import 'package:uuid/uuid.dart';
-
 import '../../account/data/account_providers.dart';
 import '../../groups/data/group_providers.dart';
 import '../../groups/data/split_prefs.dart';
+import '../../groups/ui/group_detail_page.dart';
 import '../../groups/ui/split_editor_sheet.dart';
-import '../../shared/pill_chip.dart';
 import '../../shared/app_dialogs.dart';
+import '../../shared/category_glyph.dart';
+import '../../shared/family_drawer.dart';
+import '../../shared/island/island.dart';
+import '../../shared/pill_chip.dart';
+import 'amount_keypad.dart';
 import 'split_section.dart';
 
 const _uuid = Uuid();
 const _sharedExpenseMessage =
     'Shared expense — open it to edit or delete for everyone';
 
+/// Opens the add / edit record drawer (brief §6): step 1 is the type, the
+/// amount on a keypad, note, date, category and loan fields; step 2 is the
+/// split. Completes when the drawer closes.
+///
+/// [existing] opens it prefilled. A record mirrored from a group expense
+/// opens in group mode: the whole bill, payer and split, and "Delete for
+/// everyone". [presetGroupId] starts a new expense already split with that
+/// group; [startWithSplit] opens straight on the split step (the "+" tray's
+/// Split). Both fall back to a personal expense when no group qualifies.
+Future<void> openRecordForm(
+  BuildContext context, {
+  required RecordType type,
+  RecordRow? existing,
+  String? presetGroupId,
+  bool startWithSplit = false,
+}) {
+  final form = RecordFormModel(
+    container: ProviderScope.containerOf(context, listen: false),
+    type: type,
+    existing: existing,
+    presetGroupId: presetGroupId,
+    startWithSplit: startWithSplit,
+  );
+  final splitFirst =
+      startWithSplit && existing == null && type == RecordType.expense;
+  RecordFormNav nav(FamilyDrawerController<void> c) => RecordFormNav(
+        toSplit: () => c.next(1),
+        back: () {
+          if (!c.back()) c.next(0);
+        },
+        close: () => c.close(),
+      );
+  return showFamilyDrawer<void>(
+    context,
+    initialStep: splitFirst ? 1 : 0,
+    semanticsLabel: form.detailsTitle.value,
+    steps: [
+      FamilyDrawerStep<void>(
+        titleListenable: form.detailsTitle,
+        builder: (_, c) => RecordDetailsStep(form: form, nav: nav(c)),
+        actions: (_, c) => RecordDetailsActions(form: form, nav: nav(c)),
+      ),
+      FamilyDrawerStep<void>(
+        titleListenable: form.splitTitle,
+        builder: (_, c) => RecordSplitStep(form: form),
+        actions: (_, c) => RecordSplitActions(form: form, nav: nav(c)),
+      ),
+    ],
+  );
+}
+
+/// How a step moves: the drawer's controller, or [RecordFormPage]'s own
+/// step index.
+class RecordFormNav {
+  const RecordFormNav({
+    required this.toSplit,
+    required this.back,
+    required this.close,
+  });
+  final VoidCallback toSplit;
+  final VoidCallback back;
+  final VoidCallback close;
+}
+
+/// The record form as a pushed page: the same two steps as the drawer, for
+/// call sites that still push a page. New code should call [openRecordForm].
 class RecordFormPage extends ConsumerStatefulWidget {
   const RecordFormPage({
     super.key,
@@ -38,18 +110,19 @@ class RecordFormPage extends ConsumerStatefulWidget {
     this.existing,
     this.heroTag,
     this.presetGroupId,
+    this.startWithSplit = false,
   });
 
   final RecordType type;
   final RecordRow? existing;
 
-  /// Opens the form with "Split with group" already on for this group — the
-  /// group page's Add expense button. Null everywhere else.
+  /// Opens the form with the split already on for this group — the group
+  /// page's Add expense button. Null everywhere else.
   final String? presetGroupId;
+  final bool startWithSplit;
 
   /// Supplied by the list that pushed this page, so the row's badge can fly
-  /// here. Null for pushes with no origin (deep links, the empty-state CTA),
-  /// in which case there is simply no flight.
+  /// here. Null for pushes with no origin, in which case there is no flight.
   final Object? heroTag;
 
   @override
@@ -57,94 +130,310 @@ class RecordFormPage extends ConsumerStatefulWidget {
 }
 
 class _RecordFormPageState extends ConsumerState<RecordFormPage> {
-  final _formKey = GlobalKey<FormState>();
-  late TextEditingController _amount;
-  late TextEditingController _description;
-  late TextEditingController _counterparty;
-  late DateTime _occurredAt;
-  DateTime? _expectedReturnAt;
-  late RecordType _type;
-  String? _selectedCategoryId;
+  late final RecordFormModel _form = RecordFormModel(
+    container: ProviderScope.containerOf(context, listen: false),
+    type: widget.type,
+    existing: widget.existing,
+    presetGroupId: widget.presetGroupId,
+    startWithSplit: widget.startWithSplit,
+  );
+  late int _step = widget.startWithSplit &&
+          widget.existing == null &&
+          widget.type == RecordType.expense
+      ? 1
+      : 0;
 
-  // ── Split with group ──
-  bool _splitOn = false;
-  String? _groupId;
-  String? _paidById;
+  late final RecordFormNav _nav = RecordFormNav(
+    toSplit: () => setState(() => _step = 1),
+    back: () => _step == 1
+        ? setState(() => _step = 0)
+        : Navigator.of(context).maybePop(),
+    close: () {
+      if (mounted) Navigator.of(context).pop();
+    },
+  );
+
+  @override
+  void dispose() {
+    _form.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final title = _step == 0 ? _form.detailsTitle : _form.splitTitle;
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _step = 0);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: ValueListenableBuilder<String>(
+            valueListenable: title,
+            builder: (_, t, _) => Text(t),
+          ),
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, AppSpacing.lg),
+                child: AnimatedSwitcher(
+                  duration: reduce ? AppMotion.instant : AppMotion.enterDuration,
+                  switchInCurve: AppMotion.enter,
+                  switchOutCurve: AppMotion.exit,
+                  child: _step == 0
+                      ? RecordDetailsStep(
+                          key: const ValueKey(0),
+                          form: _form,
+                          nav: _nav,
+                          heroTag: widget.heroTag,
+                        )
+                      : RecordSplitStep(key: const ValueKey(1), form: _form),
+                ),
+              ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg),
+                child: _step == 0
+                    ? RecordDetailsActions(form: _form, nav: _nav)
+                    : RecordSplitActions(form: _form, nav: _nav),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// State
+// ─────────────────────────────────────────────────────────────────────────
+
+/// Everything the record drawer has typed or picked, plus the save paths.
+///
+/// Holds plain values only (no TextEditingControllers): the text fields own
+/// their controllers and dispose them with their own State, because the
+/// drawer keeps painting for a moment after its future completes. For the
+/// same reason the drawer never disposes this model; it has no resources of
+/// its own and goes with its last listener.
+class RecordFormModel extends ChangeNotifier {
+  RecordFormModel({
+    required this.container,
+    required RecordType type,
+    this.existing,
+    String? presetGroupId,
+    bool startWithSplit = false,
+  })  : type = existing?.type ?? type,
+        amountText = existing == null
+            ? ''
+            : minorToInputText(
+                existing.amountMinor, container.read(currencyProvider)),
+        note = existing?.description ?? '',
+        counterparty = existing?.counterparty ?? '',
+        occurredAt = existing?.occurredAt ?? DateTime.now(),
+        expectedReturnAt = existing?.expectedReturnAt,
+        categoryId = existing?.categoryId {
+    if (isMirror) {
+      splitOn = true;
+      mirrorReady = false;
+      unawaited(_loadMirror());
+    } else if (!isEdit && (presetGroupId != null || startWithSplit)) {
+      splitOn = true;
+      groupId = presetGroupId;
+    }
+    if (!isEdit) unawaited(_loadLastGroup());
+    _retitle();
+  }
+
+  final ProviderContainer container;
+  final RecordRow? existing;
+
+  RecordType type;
+  String amountText;
+  String note;
+  String counterparty;
+  DateTime occurredAt;
+  DateTime? expectedReturnAt;
+  String? categoryId;
+
+  bool splitOn = false;
+  String? groupId;
+  String? paidById;
 
   /// Null = the default: equal among every active member.
-  SplitDraft? _draft;
-  String? _lastGroupId;
+  SplitDraft? draft;
+  String? lastGroupId;
 
   /// Editing a group-mirrored record: the expense is the source of truth, so
   /// Save is held until it has loaded.
-  bool _mirrorReady = true;
-  String? _editedBy;
-  bool get _isMirror => widget.existing?.groupExpenseId != null;
+  bool mirrorReady = true;
+  String? editedBy;
+  bool saving = false;
 
-  bool get _isLoan =>
-      _type == RecordType.loanGiven || _type == RecordType.loanTaken;
-  bool get _isEdit => widget.existing != null;
+  /// Bumped when values are loaded from outside (the mirror), so text fields
+  /// that own their controllers know to take the new text.
+  int loadGeneration = 0;
+
+  final ValueNotifier<String> detailsTitle = ValueNotifier('');
+  final ValueNotifier<String> splitTitle = ValueNotifier('Split');
+
+  bool _disposed = false;
+
+  bool get isEdit => existing != null;
+  bool get isMirror => existing?.groupExpenseId != null;
+  bool get isLoan =>
+      type == RecordType.loanGiven || type == RecordType.loanTaken;
+
+  CurrencyOption get currency => container.read(currencyProvider);
+  int get amountMinor => parseMoneyMinor(amountText, currency) ?? 0;
+
+  bool get canSave =>
+      mirrorReady &&
+      !saving &&
+      amountMinor > 0 &&
+      (!isLoan || counterparty.trim().isNotEmpty);
 
   @override
-  void initState() {
-    super.initState();
-    final e = widget.existing;
-    _type = widget.type;
-    _amount = TextEditingController(
-        text: e == null ? '' : minorToInputText(e.amountMinor, ref.read(currencyProvider)));
-    _description = TextEditingController(text: e?.description ?? '');
-    _counterparty = TextEditingController(text: e?.counterparty ?? '');
-    _occurredAt = e?.occurredAt ?? DateTime.now();
-    _expectedReturnAt = e?.expectedReturnAt;
-    _selectedCategoryId = e?.categoryId;
-    if (_isMirror) {
-      _splitOn = true;
-      _mirrorReady = false;
-      unawaited(_loadMirror());
-    } else if (widget.presetGroupId != null && !_isEdit) {
-      _splitOn = true;
-      _groupId = widget.presetGroupId;
+  void dispose() {
+    _disposed = true;
+    detailsTitle.dispose();
+    splitTitle.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (_disposed) return;
+    _retitle();
+    notifyListeners();
+  }
+
+  void _retitle() {
+    final action = isEdit ? 'Edit' : 'New';
+    detailsTitle.value = switch (type) {
+      RecordType.expense => '$action expense',
+      RecordType.income => '$action income',
+      RecordType.loanGiven => '$action loan given',
+      RecordType.loanTaken => '$action loan taken',
+    };
+    final m = amountMinor;
+    splitTitle.value = m > 0 ? 'Split ${formatMoney(m, currency)}' : 'Split';
+  }
+
+  void setType(RecordType t) {
+    if (t == type) return;
+    type = t;
+    _changed();
+  }
+
+  void pressKey(String key) {
+    final next = applyKeypadKey(amountText, key, currency);
+    if (next == amountText) return;
+    amountText = next;
+    _changed();
+  }
+
+  void setNote(String v) => note = v;
+
+  void setCounterparty(String v) {
+    final wasEmpty = counterparty.trim().isEmpty;
+    counterparty = v;
+    if (wasEmpty != v.trim().isEmpty) _changed();
+  }
+
+  void setDate(DateTime d) {
+    occurredAt = d;
+    _changed();
+  }
+
+  void setExpected(DateTime? d) {
+    expectedReturnAt = d;
+    _changed();
+  }
+
+  void setCategory(String? id) {
+    categoryId = id;
+    _changed();
+  }
+
+  void setSplit(bool on, {String? group}) {
+    splitOn = on;
+    if (on) groupId ??= group;
+    _changed();
+  }
+
+  void setGroup(String id) {
+    groupId = id;
+    draft = null;
+    paidById = null;
+    _changed();
+  }
+
+  void setPaidBy(String id) {
+    paidById = id;
+    _changed();
+  }
+
+  void setDraft(SplitDraft d) {
+    draft = d;
+    _changed();
+  }
+
+  /// Reads a provider's future while holding a listener, so an autoDispose
+  /// provider can't be torn down before it resolves.
+  Future<T> _readFuture<T>(ProviderListenable<Future<T>> p) async {
+    final sub = container.listen<Future<T>>(p, (_, _) {});
+    try {
+      return await sub.read();
+    } finally {
+      sub.close();
     }
-    if (!_isEdit) unawaited(_loadLastGroup());
   }
 
   Future<void> _loadLastGroup() async {
-    final id = await readLastSplitGroup();
-    if (mounted) setState(() => _lastGroupId = id);
+    lastGroupId = await readLastSplitGroup();
+    _changed();
   }
 
   /// Fills the form from the group expense behind a mirrored record: the
   /// record only holds my share, but the amount here is the whole bill.
   Future<void> _loadMirror() async {
-    final id = widget.existing!.groupExpenseId!;
-    final e = await ref.read(groupExpenseByIdProvider(id).future);
+    final id = existing!.groupExpenseId!;
+    final e = await _readFuture(groupExpenseByIdProvider(id).future);
     if (e == null || e.deletedAt != null) {
-      if (mounted) setState(() => _mirrorReady = true);
+      mirrorReady = true;
+      _changed();
       return;
     }
-    final shares = await ref.read(groupSharesForExpenseProvider(id).future);
-    final members = await ref.read(groupMembersProvider(e.groupId).future);
-    final myId = await ref.read(myMemberIdProvider(e.groupId).future);
-    if (!mounted) return;
+    final shares = await _readFuture(groupSharesForExpenseProvider(id).future);
+    final members = await _readFuture(groupMembersProvider(e.groupId).future);
+    final myId = await _readFuture(myMemberIdProvider(e.groupId).future);
     final owed = {for (final s in shares) s.memberId: s.owedMinor};
     final weights = {
       for (final s in shares)
         if (s.weight != null) s.memberId: s.weight!.round(),
     };
-    final SplitDraft draft;
+    final SplitDraft d;
     switch (e.splitMode) {
       case 'percent' || 'shares'
           when weights.length == shares.length && weights.isNotEmpty:
-        draft = SplitDraft(
+        d = SplitDraft(
           mode: e.splitMode == 'percent' ? SplitMode.percent : SplitMode.shares,
           values: weights,
         );
       case 'equal':
-        draft = SplitDraft.equal(owed.keys);
+        d = SplitDraft.equal(owed.keys);
       default:
         // Exact, or a percent / shares expense from a client that did not keep
         // the weights: the owed amounts are the truth.
-        draft = SplitDraft(mode: SplitMode.exact, values: owed);
+        d = SplitDraft(mode: SplitMode.exact, values: owed);
     }
     String? by;
     if (myId != null && e.updatedByMemberId != myId) {
@@ -154,433 +443,207 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
           .firstOrNull;
       if (name != null) by = 'Edited by $name · ${timeAgo(e.updatedAt)}';
     }
-    setState(() {
-      _amount.text = minorToInputText(e.amountMinor, ref.read(currencyProvider));
-      _description.text = e.description ?? '';
-      _occurredAt = e.occurredAt;
-      _groupId = e.groupId;
-      _paidById = e.paidByMemberId;
-      _draft = draft;
-      _editedBy = by;
-      _mirrorReady = true;
-    });
+    amountText = minorToInputText(e.amountMinor, currency);
+    note = e.description ?? '';
+    occurredAt = e.occurredAt;
+    groupId = e.groupId;
+    paidById = e.paidByMemberId;
+    draft = d;
+    editedBy = by;
+    mirrorReady = true;
+    loadGeneration++;
+    _changed();
   }
 
-  @override
-  void dispose() {
-    _amount.dispose();
-    _description.dispose();
-    _counterparty.dispose();
-    super.dispose();
-  }
-
-  String get _title {
-    final action = _isEdit ? 'Edit' : 'New';
-    switch (_type) {
-      case RecordType.expense:
-        return '$action expense';
-      case RecordType.income:
-        return '$action income';
-      case RecordType.loanGiven:
-        return '$action loan given';
-      case RecordType.loanTaken:
-        return '$action loan taken';
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final currency = ref.watch(currencyProvider);
-    final captionMuted =
-        AppTextStyles.caption.copyWith(color: context.inkMuted);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_title),
-        actions: [
-          if (_isEdit)
-            IconButton(
-              tooltip: _isMirror ? 'Delete for everyone' : 'Delete record',
-              icon: const Icon(AppIcons.delete),
-              onPressed: _confirmDelete,
-            ),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, AppSpacing.xxxl),
-          children: [
-            if (widget.heroTag != null) ...[
-              Center(
-                child: MaybeHero(
-                  tag: widget.heroTag,
-                  // Must resolve to the SAME glyph as the source row, or the
-                  // badge visibly swaps icon mid-flight.
-                  child: IconBadge(_badgeIcon(ref),
-                      tinted: _type != RecordType.expense),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-            ],
-            Text('Amount (${currency.code})', style: captionMuted),
-            const SizedBox(height: AppSpacing.sm),
-            TextFormField(
-              controller: _amount,
-              autofocus: !_isEdit,
-              style: AppTextStyles.amountInput.copyWith(color: context.ink),
-              decoration: InputDecoration(
-                prefixText: '${currency.symbol}  ',
-                hintText: '0',
-              ),
-              keyboardType: moneyKeyboard(currency),
-              inputFormatters: moneyInputFormatters(currency),
-              validator: moneyValidator(currency),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            AnimatedSize(
-              duration: AppMotion.med,
-              curve: AppMotion.enter,
-              alignment: Alignment.topCenter,
-              child: !_isLoan
-                  ? const SizedBox(width: double.infinity)
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          _type == RecordType.loanTaken
-                              ? 'From whom'
-                              : 'To whom',
-                          style: captionMuted,
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        TextFormField(
-                          controller: _counterparty,
-                          decoration: const InputDecoration(hintText: 'Name'),
-                          validator: (v) {
-                            if (!_isLoan) return null;
-                            if (v == null || v.trim().isEmpty) return 'Required';
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                      ],
-                    ),
-            ),
-            Text('Description', style: captionMuted),
-            const SizedBox(height: AppSpacing.sm),
-            TextFormField(
-              controller: _description,
-              decoration: const InputDecoration(
-                hintText: 'Optional note',
-              ),
-              maxLines: 2,
-            ),
-            AnimatedSize(
-              duration: AppMotion.med,
-              curve: AppMotion.enter,
-              alignment: Alignment.topCenter,
-              child: _isLoan
-                  ? const SizedBox(width: double.infinity)
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: AppSpacing.xl),
-                        Text('Category', style: captionMuted),
-                        const SizedBox(height: AppSpacing.sm),
-                        _CategoryPicker(
-                          selected: _selectedCategoryId,
-                          onChanged: (id) =>
-                              setState(() => _selectedCategoryId = id),
-                          onAdd: _addCategory,
-                        ),
-                      ],
-                    ),
-            ),
-            _buildSplit(currency),
-            const SizedBox(height: AppSpacing.xl),
-            Text('Date', style: captionMuted),
-            const SizedBox(height: AppSpacing.sm),
-            _DateField(
-              value: _occurredAt,
-              onPick: (d) => setState(() => _occurredAt = d),
-            ),
-            AnimatedSize(
-              duration: AppMotion.med,
-              curve: AppMotion.enter,
-              alignment: Alignment.topCenter,
-              child: !_isLoan
-                  ? const SizedBox(width: double.infinity)
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: AppSpacing.xl),
-                        Text(
-                          _type == RecordType.loanTaken
-                              ? 'Expected repayment date'
-                              : 'Expected return date',
-                          style: captionMuted,
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        _DateField(
-                          value: _expectedReturnAt,
-                          placeholder: 'Pick a date',
-                          onPick: (d) =>
-                              setState(() => _expectedReturnAt = d),
-                          onClear: () =>
-                              setState(() => _expectedReturnAt = null),
-                        ),
-                      ],
-                    ),
-            ),
-            const SizedBox(height: AppSpacing.xxxl),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: context.palette.label,
-                foregroundColor: context.palette.onLabel,
-              ),
-              onPressed: _mirrorReady ? _save : null,
-              child: Text(_isEdit ? 'Save changes' : 'Save'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Mirrors `RecordTile`'s choice: loans keep their directional glyph,
-  /// categorised money rows use the category's icon.
-  IconData _badgeIcon(WidgetRef ref) {
-    if (_type == RecordType.loanGiven) return AppIcons.loanGiven;
-    if (_type == RecordType.loanTaken) return AppIcons.loanTaken;
-    final cats = ref.watch(categoriesProvider).valueOrNull ?? const [];
-    final name = _selectedCategoryId == null
-        ? null
-        : cats.where((c) => c.id == _selectedCategoryId).map((c) => c.name).firstOrNull;
-    if (name != null) return iconForCategory(name);
-    return _type == RecordType.expense ? AppIcons.expense : AppIcons.income;
-  }
-
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-    final minor = parseMoneyMinor(_amount.text, ref.read(currencyProvider))!;
-    final db = ref.read(databaseProvider);
-    if (_isMirror || (_splitOn && _splitVisible)) {
-      await _saveGroup(minor);
-      return;
-    }
-    final id = widget.existing?.id;
-    try {
-      await _savePersonal(db, id, minor);
-    } on GroupMirrorLockedException {
-      if (mounted) _snack(_sharedExpenseMessage);
-    }
-  }
-
-  Future<void> _savePersonal(AppDatabase db, String? id, int minor) async {
-    await db.upsertRecord(RecordsCompanion(
-      id: id == null ? const Value.absent() : Value(id),
-      amountMinor: Value(minor),
-      type: Value(_type),
-      description: Value(_description.text.trim().isEmpty
-          ? null
-          : _description.text.trim()),
-      occurredAt: Value(_occurredAt),
-      counterparty: Value(_isLoan && _counterparty.text.trim().isNotEmpty
-          ? _counterparty.text.trim()
-          : null),
-      expectedReturnAt: Value(_isLoan ? _expectedReturnAt : null),
-      returned: Value(widget.existing?.returned ?? false),
-      returnedAt: Value(widget.existing?.returnedAt),
-      categoryId: Value(!_isLoan ? _selectedCategoryId : null),
-    ));
-    // If this income record mirrors a project payment, keep the payment's
-    // amount and date in sync so the project's totals don't drift.
-    final paymentId = widget.existing?.projectPaymentId;
-    if (paymentId != null) {
-      await db.syncProjectPaymentFromRecord(
-        paymentId,
-        amountMinor: minor,
-        paidAt: _occurredAt,
-      );
-    }
-    AppHaptics.success();
-    if (mounted) Navigator.of(context).pop();
-  }
-
-  void _snack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  /// Saves through the group path: one transaction (expense, shares, my
-  /// mirror, outbox op), then a drain that the UI does not wait for.
-  Future<void> _saveGroup(int minor) async {
-    if (!_mirrorReady) return;
-    final db = ref.read(databaseProvider);
-    final sync = ref.read(groupSyncServiceProvider);
-    final currency = ref.read(currencyProvider);
-    final gid = _isMirror
-        ? (await ref
-                    .read(groupExpenseByIdProvider(widget.existing!.groupExpenseId!)
-                        .future))
-                ?.groupId ??
-            _groupId
-        : _effectiveGroup(_eligibleGroups());
-    if (gid == null) return;
-    final myId = await ref.read(myMemberIdProvider(gid).future);
-    final members = await ref.read(groupMembersProvider(gid).future);
-    if (!mounted) return;
-    if (myId == null) {
-      _snack('This group is still syncing — try again in a moment');
-      return;
-    }
-    final draft = _draft ??
-        SplitDraft.equal(
-            members.where((m) => m.leftAt == null).map((m) => m.id));
-    final result = draft.evaluate(minor);
-    if (!result.isOk) {
-      _snack(splitProblemText(result, draft, currency));
-      return;
-    }
-    var paidBy = _paidById ?? myId;
-    if (!members.any((m) => m.id == paidBy)) paidBy = myId;
-    final cats = ref.read(categoriesProvider).valueOrNull ?? const [];
-    final catName = cats
-        .where((c) => c.id == _selectedCategoryId)
-        .map((c) => c.name)
-        .firstOrNull;
-    final desc = _description.text.trim();
-    await db.saveGroupExpense(
-      expense: GroupExpensesCompanion.insert(
-        id: widget.existing?.groupExpenseId ?? _uuid.v4(),
-        groupId: gid,
-        paidByMemberId: paidBy,
-        amountMinor: minor,
-        description: Value(desc.isEmpty ? null : desc),
-        categoryName: Value(catName),
-        occurredAt: _occurredAt,
-        splitMode: draft.mode.name,
-        createdByMemberId: myId,
-        updatedByMemberId: myId,
-      ),
-      shares: result.shares!,
-      myMemberId: myId,
-      localCategoryId: _selectedCategoryId,
-      weights: draft.weights,
-      appCurrencyCode: currency.code,
-    );
-    unawaited(writeLastSplitGroup(gid));
-    unawaited(sync.drain().then<void>((_) {}, onError: (_) {}));
-    AppHaptics.success();
-    if (mounted) Navigator.of(context).pop();
-  }
-
-  // ── Split section ──
-
-  bool get _signedIn =>
-      ref.watch(supabaseEnabledProvider) && ref.watch(isSignedInProvider);
+  // ── Split eligibility ──
 
   /// Groups a new expense can be split with: the group's amounts are in its
   /// own currency, so only groups in the app currency qualify (see the mirror
-  /// invariant in CLAUDE.md).
-  List<GroupRow> _eligibleGroups() {
-    final code = ref.read(currencyProvider).code;
-    final all = ref.read(groupsProvider).valueOrNull ?? const <GroupRow>[];
-    if (_isMirror) return all;
+  /// invariant in CLAUDE.md). A mirror keeps its own group whatever it is.
+  List<GroupRow> eligibleGroups(List<GroupRow> all) {
+    if (isMirror) return all;
+    final code = currency.code;
     return [
       for (final g in all)
         if (g.deletedAt == null && g.currency == code) g,
     ];
   }
 
-  bool get _splitVisible {
-    if (_type != RecordType.expense) return false;
-    if (_isMirror) return true;
-    if (_isEdit) return false;
-    final enabled =
-        ref.read(supabaseEnabledProvider) && ref.read(isSignedInProvider);
-    return enabled && _eligibleGroups().isNotEmpty;
+  /// Whether this record can be split at all: an expense, and either already
+  /// a mirror or new, signed in, with a group in the app currency. A personal
+  /// record cannot be converted into a split.
+  bool splitAllowed({
+    required bool signedIn,
+    required List<GroupRow> groups,
+  }) {
+    if (type != RecordType.expense) return false;
+    if (isMirror) return true;
+    if (isEdit) return false;
+    return signedIn && eligibleGroups(groups).isNotEmpty;
   }
 
-  String? _effectiveGroup(List<GroupRow> groups) {
+  String? effectiveGroup(List<GroupRow> groups) {
     if (groups.isEmpty) return null;
-    for (final id in [_groupId, _lastGroupId]) {
+    for (final id in [groupId, lastGroupId]) {
       if (id != null && groups.any((g) => g.id == id)) return id;
     }
     return groups.first.id;
   }
 
-  Widget _buildSplit(CurrencyOption currency) {
-    final signedIn = _signedIn; // watches, so sign-out hides the block
-    final groups = _isMirror
-        ? (ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[])
-        : [
-            for (final g
-                in ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[])
-              if (g.deletedAt == null && g.currency == currency.code) g,
-          ];
-    final visible = _type == RecordType.expense &&
-        (_isMirror || (!_isEdit && signedIn && groups.isNotEmpty));
-    final gid = visible ? _effectiveGroup(groups) : null;
-    return AnimatedSize(
-      duration: AppMotion.med,
-      curve: AppMotion.enter,
-      alignment: Alignment.topCenter,
-      child: gid == null
-          ? const SizedBox(width: double.infinity)
-          : Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xl),
-              child: _SplitBlock(
-                key: ValueKey('split-$gid'),
-                groups: groups,
-                groupId: gid,
-                on: _splitOn,
-                locked: _isMirror,
-                amount: _amount,
-                currency: currency,
-                draft: _draft,
-                paidById: _paidById,
-                editedBy: _editedBy,
-                onToggle: (v) => setState(() {
-                  _splitOn = v;
-                  if (v) _groupId ??= gid;
-                }),
-                onGroup: (id) => setState(() {
-                  _groupId = id;
-                  _draft = null;
-                  _paidById = null;
-                }),
-                onPaidBy: (id) => setState(() => _paidById = id),
-                onDraft: (d) => setState(() => _draft = d),
-              ),
-            ),
-    );
+  bool _splitAllowedNow() => splitAllowed(
+        signedIn: container.read(supabaseEnabledProvider) &&
+            container.read(isSignedInProvider),
+        groups: container.read(groupsProvider).valueOrNull ?? const [],
+      );
+
+  String? _categoryName() {
+    final cats = container.read(categoriesProvider).valueOrNull ?? const [];
+    return cats.where((c) => c.id == categoryId).map((c) => c.name).firstOrNull;
   }
 
-  Future<void> _addCategory() async {
-    final cats = ref.read(categoriesProvider).valueOrNull ?? [];
-    final name = await promptForText(
-      context,
-      title: 'New category',
-      hint: 'e.g. Food, Transport',
-      confirmLabel: 'Add',
-    );
-    if (name == null || name.isEmpty || !mounted) return;
-    final existing =
-        cats.where((c) => c.name.toLowerCase() == name.toLowerCase());
-    if (existing.isNotEmpty) {
-      setState(() => _selectedCategoryId = existing.first.id);
+  // ── Save ──
+
+  /// Saves and closes. Group path when split (or a mirror), personal path
+  /// otherwise; then one success haptic and an island confirmation.
+  Future<void> save(BuildContext context, RecordFormNav nav) async {
+    if (!canSave) return;
+    final minor = amountMinor;
+    saving = true;
+    _changed();
+    try {
+      if (isMirror || (splitOn && _splitAllowedNow())) {
+        await _saveGroup(context, nav, minor);
+      } else {
+        await _savePersonal(context, nav, minor);
+      }
+    } finally {
+      saving = false;
+      _changed();
+    }
+  }
+
+  Future<void> _savePersonal(
+      BuildContext context, RecordFormNav nav, int minor) async {
+    final db = container.read(databaseProvider);
+    final desc = note.trim();
+    final who = counterparty.trim();
+    try {
+      await db.upsertRecord(RecordsCompanion(
+        id: existing == null ? const Value.absent() : Value(existing!.id),
+        amountMinor: Value(minor),
+        type: Value(type),
+        description: Value(desc.isEmpty ? null : desc),
+        occurredAt: Value(occurredAt),
+        counterparty: Value(isLoan && who.isNotEmpty ? who : null),
+        expectedReturnAt: Value(isLoan ? expectedReturnAt : null),
+        returned: Value(existing?.returned ?? false),
+        returnedAt: Value(existing?.returnedAt),
+        categoryId: Value(!isLoan ? categoryId : null),
+      ));
+    } on GroupMirrorLockedException {
+      if (context.mounted) await _explainLocked(context, nav, forDelete: false);
       return;
     }
-    final row = await ref.read(databaseProvider).addCategory(name);
-    if (!mounted) return;
-    setState(() => _selectedCategoryId = row.id);
+    // If this income record mirrors a project payment, keep the payment's
+    // amount and date in sync so the project's totals don't drift.
+    final paymentId = existing?.projectPaymentId;
+    if (paymentId != null) {
+      await db.syncProjectPaymentFromRecord(
+        paymentId,
+        amountMinor: minor,
+        paidAt: occurredAt,
+      );
+    }
+    AppHaptics.success();
+    nav.close();
+    final what = switch (type) {
+      RecordType.loanGiven => 'lent to $who',
+      RecordType.loanTaken => 'borrowed from $who',
+      RecordType.income => _categoryName() ?? 'Income',
+      RecordType.expense => _categoryName() ?? 'Expense',
+    };
+    container
+        .read(islandProvider.notifier)
+        .showSaved('Saved', subtitle: '${formatMoney(minor, currency)} $what');
   }
 
-  Future<void> _confirmDelete() async {
-    final db = ref.read(databaseProvider);
-    final gid = widget.existing!.groupExpenseId;
+  /// Saves through the group path: one transaction (expense, shares, my
+  /// mirror, outbox op), then a drain that the UI does not wait for.
+  Future<void> _saveGroup(
+      BuildContext context, RecordFormNav nav, int minor) async {
+    final island = container.read(islandProvider.notifier);
+    final gid = isMirror
+        ? (await _readFuture(
+                    groupExpenseByIdProvider(existing!.groupExpenseId!).future))
+                ?.groupId ??
+            groupId
+        : effectiveGroup(eligibleGroups(
+            container.read(groupsProvider).valueOrNull ?? const []));
+    if (gid == null) return;
+    final myId = await _readFuture(myMemberIdProvider(gid).future);
+    final members = await _readFuture(groupMembersProvider(gid).future);
+    if (myId == null) {
+      island.showInfo(
+          AppIcons.sync, 'This group is still syncing — try again in a moment');
+      return;
+    }
+    final d = draft ??
+        SplitDraft.equal(
+            members.where((m) => m.leftAt == null).map((m) => m.id));
+    final result = d.evaluate(minor);
+    if (!result.isOk) {
+      // The split step shows what is wrong, in place.
+      nav.toSplit();
+      return;
+    }
+    var paidBy = paidById ?? myId;
+    if (!members.any((m) => m.id == paidBy)) paidBy = myId;
+    final desc = note.trim();
+    final db = container.read(databaseProvider);
+    await db.saveGroupExpense(
+      expense: GroupExpensesCompanion.insert(
+        id: existing?.groupExpenseId ?? _uuid.v4(),
+        groupId: gid,
+        paidByMemberId: paidBy,
+        amountMinor: minor,
+        description: Value(desc.isEmpty ? null : desc),
+        categoryName: Value(_categoryName()),
+        occurredAt: occurredAt,
+        splitMode: d.mode.name,
+        createdByMemberId: myId,
+        updatedByMemberId: myId,
+      ),
+      shares: result.shares!,
+      myMemberId: myId,
+      localCategoryId: categoryId,
+      weights: d.weights,
+      appCurrencyCode: currency.code,
+    );
+    unawaited(writeLastSplitGroup(gid));
+    unawaited(container
+        .read(groupSyncServiceProvider)
+        .drain()
+        .then<void>((_) {}, onError: (_) {}));
+    AppHaptics.success();
+    nav.close();
+    final groups = container.read(groupsProvider).valueOrNull ?? const [];
+    final name =
+        groups.where((g) => g.id == gid).map((g) => g.name).firstOrNull;
+    final o = splitOutcome(d, minor, myId, paidBy);
+    final sub = o == null
+        ? null
+        : o.iPaid
+            ? (o.lent > 0 ? 'you lent ${formatMoney(o.lent, currency)}' : null)
+            : (o.owe > 0 ? 'you owe ${formatMoney(o.owe, currency)}' : null);
+    island.showSaved(name == null ? 'Split saved' : 'Split with $name',
+        subtitle: sub);
+  }
+
+  // ── Delete ──
+
+  Future<void> delete(BuildContext context, RecordFormNav nav) async {
+    final db = container.read(databaseProvider);
+    final gid = existing!.groupExpenseId;
     if (gid != null) {
       final ok = await confirmDestructive(
         context,
@@ -589,213 +652,843 @@ class _RecordFormPageState extends ConsumerState<RecordFormPage> {
         confirmLabel: 'Delete for everyone',
       );
       if (!ok) return;
-      final sync = ref.read(groupSyncServiceProvider);
       await db.deleteGroupExpense(gid);
-      unawaited(sync.drain().then<void>((_) {}, onError: (_) {}));
-      if (mounted) Navigator.of(context).pop();
+      unawaited(container
+          .read(groupSyncServiceProvider)
+          .drain()
+          .then<void>((_) {}, onError: (_) {}));
+      nav.close();
       return;
     }
     final ok = await confirmDestructive(context, title: 'Delete record?');
     if (!ok) return;
     try {
-      await db.deleteRecord(widget.existing!.id);
+      await db.deleteRecord(existing!.id);
     } on GroupMirrorLockedException {
-      if (mounted) _snack(_sharedExpenseMessage);
+      if (context.mounted) await _explainLocked(context, nav, forDelete: true);
       return;
     }
-    if (mounted) Navigator.of(context).pop();
+    nav.close();
+  }
+
+  /// The record turned out to mirror a group expense (it became one after
+  /// this form opened): it can only be changed from the group. Offers the way
+  /// there.
+  Future<void> _explainLocked(BuildContext context, RecordFormNav nav,
+      {required bool forDelete}) async {
+    final db = container.read(databaseProvider);
+    final row = await (db.select(db.records)
+          ..where((r) => r.id.equals(existing!.id)))
+        .getSingleOrNull();
+    final expenseId = row?.groupExpenseId;
+    final expense = expenseId == null
+        ? null
+        : await _readFuture(groupExpenseByIdProvider(expenseId).future);
+    if (!context.mounted) return;
+    final navigator = Navigator.of(context);
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final p = ctx.palette;
+        return AlertDialog(
+          backgroundColor: p.raised,
+          surfaceTintColor: p.raised,
+          title: const Text('Shared expense'),
+          titleTextStyle: AppTextStyles.title.copyWith(color: p.label),
+          content: const Text(_sharedExpenseMessage),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            if (expense != null)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(forDelete ? 'Open in group' : 'Edit in group'),
+              ),
+          ],
+        );
+      },
+    );
+    if (go != true || expense == null) return;
+    nav.close();
+    unawaited(navigator
+        .push(AppRoute.page<void>(GroupDetailPage(groupId: expense.groupId))));
   }
 }
 
-class _CategoryPicker extends ConsumerWidget {
-  const _CategoryPicker({
-    required this.selected,
-    required this.onChanged,
-    required this.onAdd,
+// ─────────────────────────────────────────────────────────────────────────
+// Step 1: details
+// ─────────────────────────────────────────────────────────────────────────
+
+const _typeOptions = [
+  SegmentOption(RecordType.expense, 'Expense'),
+  SegmentOption(RecordType.income, 'Income'),
+  SegmentOption(RecordType.loanGiven, 'Lent'),
+  SegmentOption(RecordType.loanTaken, 'Borrowed'),
+];
+
+/// Wraps [child] in an AnimatedSize, left out under reduced motion (a
+/// zero-duration AnimatedSize asserts).
+Widget _grow(BuildContext context, Widget child) =>
+    MediaQuery.disableAnimationsOf(context)
+        ? child
+        : AnimatedSize(
+            duration: AppMotion.height,
+            curve: AppMotion.heightCurve,
+            alignment: Alignment.topCenter,
+            child: child,
+          );
+
+/// Step 1 of the record drawer: type, amount + keypad, note and date,
+/// loan fields or category chips, and the split card when split is on.
+class RecordDetailsStep extends ConsumerWidget {
+  const RecordDetailsStep({
+    super.key,
+    required this.form,
+    required this.nav,
+    this.heroTag,
   });
-  final String? selected;
-  final ValueChanged<String?> onChanged;
-  final VoidCallback onAdd;
+
+  final RecordFormModel form;
+  final RecordFormNav nav;
+  final Object? heroTag;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cats = ref.watch(categoriesProvider).valueOrNull ?? [];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final cat in cats) ...[
-            PillChip(
-              size: PillSize.compact,
-              label: cat.name,
-              selected: selected == cat.id,
-              onTap: () => onChanged(selected == cat.id ? null : cat.id),
+    final currency = ref.watch(currencyProvider);
+    final signedIn =
+        ref.watch(supabaseEnabledProvider) && ref.watch(isSignedInProvider);
+    final allGroups =
+        ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[];
+    final p = context.palette;
+    return ListenableBuilder(
+      listenable: form,
+      builder: (context, _) {
+        final splitShown = form.splitOn &&
+            form.splitAllowed(signedIn: signedIn, groups: allGroups);
+        final groups = form.eligibleGroups(allGroups);
+        final gid = splitShown ? form.effectiveGroup(groups) : null;
+        final hint = form.amountMinor == 0
+            ? 'Enter an amount'
+            : (form.isLoan && form.counterparty.trim().isEmpty
+                ? (form.type == RecordType.loanTaken
+                    ? 'Add who you borrowed from'
+                    : 'Add who you lent to')
+                : null);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (heroTag != null) ...[
+              Center(
+                child: MaybeHero(
+                  tag: heroTag,
+                  // Must resolve to the SAME glyph as the source row, or the
+                  // badge visibly swaps icon mid-flight.
+                  child: IconBadge(_badgeIcon(ref),
+                      tinted: form.type != RecordType.expense),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            // Changing a saved record's type would strand what hangs off it
+            // (instalments, a project payment), so edits keep their type.
+            if (!form.isEdit) ...[
+              SlidingSegment<RecordType>(
+                options: _typeOptions,
+                selected: form.type,
+                onChanged: form.setType,
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            Center(
+              child: AmountDisplay(
+                key: const ValueKey('record-amount'),
+                text: form.amountText,
+                currency: currency,
+              ),
             ),
-            const SizedBox(width: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(child: _NoteField(form: form)),
+                const SizedBox(width: AppSpacing.sm),
+                _DateChip(
+                  value: form.occurredAt,
+                  semanticPrefix: 'Date',
+                  onPick: form.setDate,
+                ),
+              ],
+            ),
+            _grow(
+              context,
+              !form.isLoan
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _CounterpartyField(form: form),
+                          const SizedBox(height: AppSpacing.sm),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: _DateChip(
+                              value: form.expectedReturnAt,
+                              semanticPrefix: form.type == RecordType.loanTaken
+                                  ? 'Expected repayment date'
+                                  : 'Expected return date',
+                              placeholder: form.type == RecordType.loanTaken
+                                  ? 'Repay by…'
+                                  : 'Expected back…',
+                              onPick: form.setExpected,
+                              onClear: () => form.setExpected(null),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+            _grow(
+              context,
+              form.isLoan
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.xs),
+                      child: _CategoryChips(form: form),
+                    ),
+            ),
+            _grow(
+              context,
+              gid == null
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
+                      child: _SplitCard(
+                        form: form,
+                        groups: groups,
+                        groupId: gid,
+                        onOpen: nav.toSplit,
+                      ),
+                    ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AmountKeypad(currency: currency, onKey: form.pressKey),
+            if (hint != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              // Why Save is off, said once, in words.
+              Text(
+                hint,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+              ),
+            ],
           ],
-          AddPillChip(size: PillSize.compact, onTap: onAdd),
-        ],
+        );
+      },
+    );
+  }
+
+  /// Mirrors RecordTile's choice: loans keep their directional glyph,
+  /// categorised money rows use the category's icon.
+  IconData _badgeIcon(WidgetRef ref) {
+    if (form.type == RecordType.loanGiven) return AppIcons.loanGiven;
+    if (form.type == RecordType.loanTaken) return AppIcons.loanTaken;
+    final cats = ref.watch(categoriesProvider).valueOrNull ?? const [];
+    final name = cats
+        .where((c) => c.id == form.categoryId)
+        .map((c) => c.name)
+        .firstOrNull;
+    if (name != null) return iconForCategory(name);
+    return form.type == RecordType.expense ? AppIcons.expense : AppIcons.income;
+  }
+}
+
+/// The pinned action row of step 1: [Delete] [Split…] [Save].
+class RecordDetailsActions extends ConsumerWidget {
+  const RecordDetailsActions({
+    super.key,
+    required this.form,
+    required this.nav,
+  });
+
+  final RecordFormModel form;
+  final RecordFormNav nav;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final signedIn =
+        ref.watch(supabaseEnabledProvider) && ref.watch(isSignedInProvider);
+    final allGroups =
+        ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[];
+    return ListenableBuilder(
+      listenable: form,
+      builder: (context, _) {
+        final allowed =
+            form.splitAllowed(signedIn: signedIn, groups: allGroups);
+        final splitting = allowed && form.splitOn;
+        return Row(
+          children: [
+            if (form.isEdit) ...[
+              _DeleteButton(
+                tooltip:
+                    form.isMirror ? 'Delete for everyone' : 'Delete record',
+                onPressed: () => form.delete(context, nav),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            if (allowed && !form.splitOn) ...[
+              Expanded(
+                child: _SecondaryButton(
+                  key: const ValueKey('record-split'),
+                  icon: AppIcons.split,
+                  label: 'Split…',
+                  tooltip: 'Split with group',
+                  onPressed: () {
+                    form.setSplit(true,
+                        group: form
+                            .effectiveGroup(form.eligibleGroups(allGroups)));
+                    nav.toSplit();
+                  },
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            Expanded(
+              child: _PrimaryButton(
+                label: form.isEdit
+                    ? 'Save changes'
+                    : (splitting ? 'Save split' : 'Save'),
+                onPressed: form.canSave ? () => form.save(context, nav) : null,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Step 2: split
+// ─────────────────────────────────────────────────────────────────────────
+
+/// Resolves the group's members for the split UI and the default draft.
+({List<SplitMember> members, SplitDraft draft, String? myId}) _resolveSplit(
+    WidgetRef ref, RecordFormModel form, String groupId) {
+  final rows = ref.watch(groupMembersProvider(groupId)).valueOrNull ??
+      const <GroupMemberRow>[];
+  final myId = ref.watch(myMemberIdProvider(groupId)).valueOrNull;
+  final d = form.draft ??
+      SplitDraft.equal(rows.where((m) => m.leftAt == null).map((m) => m.id));
+  final involved = {...d.included, ...d.values.keys, ?form.paidById};
+  final members = [
+    for (final m in rows)
+      if (m.leftAt == null || involved.contains(m.id))
+        SplitMember(m.id, m.displayName, isMe: m.id == myId),
+  ];
+  // "You" first: the strip reads from your point of view. (Stable sort.)
+  final ordered = [
+    ...members.where((m) => m.isMe),
+    ...members.where((m) => !m.isMe),
+  ];
+  return (members: ordered, draft: d, myId: myId);
+}
+
+class _SplitCard extends ConsumerWidget {
+  const _SplitCard({
+    required this.form,
+    required this.groups,
+    required this.groupId,
+    required this.onOpen,
+  });
+
+  final RecordFormModel form;
+  final List<GroupRow> groups;
+  final String groupId;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = _resolveSplit(ref, form, groupId);
+    final currency = ref.watch(currencyProvider);
+    final total = form.amountMinor;
+    final res = s.draft.evaluate(total);
+    final mine = s.myId == null ? null : res.shares?[s.myId];
+    final name =
+        groups.where((g) => g.id == groupId).map((g) => g.name).firstOrNull ??
+            'group';
+    return SplitSummaryCard(
+      groupName: name,
+      summary: splitModeSummary(s.draft, total, s.myId, currency),
+      summaryIsProblem: !res.isOk && !res.needsAmount,
+      editedBy: form.editedBy,
+      notInSplitNote: res.isOk && (mine ?? 0) == 0
+          ? "You're not in this split — it won't appear in your spending."
+          : null,
+      onOpen: onOpen,
+      onRemove: form.isMirror ? null : () => form.setSplit(false),
+    );
+  }
+}
+
+/// Step 2 of the record drawer: group, payer, and how the bill is divided.
+class RecordSplitStep extends ConsumerWidget {
+  const RecordSplitStep({super.key, required this.form});
+  final RecordFormModel form;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currency = ref.watch(currencyProvider);
+    final allGroups =
+        ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[];
+    return ListenableBuilder(
+      listenable: form,
+      builder: (context, _) {
+        final groups = form.eligibleGroups(allGroups);
+        final gid = form.effectiveGroup(groups);
+        if (gid == null) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            child: Text(
+              'No group in ${currency.code} to split with yet.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.rowTitle
+                  .copyWith(color: context.palette.labelSecondary),
+            ),
+          );
+        }
+        return Consumer(
+          builder: (context, ref, _) {
+            final s = _resolveSplit(ref, form, gid);
+            return SplitSection(
+              key: ValueKey('split-$gid'),
+              groups: groups,
+              groupId: gid,
+              locked: form.isMirror,
+              onGroup: form.setGroup,
+              members: s.members,
+              myId: s.myId,
+              paidById: form.paidById,
+              onPaidBy: form.setPaidBy,
+              totalMinor: form.amountMinor,
+              currency: currency,
+              draft: s.draft,
+              onDraft: form.setDraft,
+              editedBy: form.editedBy,
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// The pinned action row of step 2: [‹ Back] [Save split].
+class RecordSplitActions extends ConsumerWidget {
+  const RecordSplitActions({
+    super.key,
+    required this.form,
+    required this.nav,
+  });
+
+  final RecordFormModel form;
+  final RecordFormNav nav;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final allGroups =
+        ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[];
+    return ListenableBuilder(
+      listenable: form,
+      builder: (context, _) => Consumer(
+        builder: (context, ref, _) {
+          final gid = form.effectiveGroup(form.eligibleGroups(allGroups));
+          final ok = gid != null &&
+              _resolveSplit(ref, form, gid)
+                  .draft
+                  .evaluate(form.amountMinor)
+                  .isOk;
+          return Row(
+            children: [
+              Expanded(
+                child: _SecondaryButton(
+                  icon: AppIcons.back,
+                  label: 'Back',
+                  onPressed: nav.back,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _PrimaryButton(
+                  label: form.isEdit ? 'Save changes' : 'Save split',
+                  onPressed:
+                      ok && form.canSave ? () => form.save(context, nav) : null,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
-class _DateField extends StatelessWidget {
-  const _DateField({
+// ─────────────────────────────────────────────────────────────────────────
+// Pieces
+// ─────────────────────────────────────────────────────────────────────────
+
+/// Ink fill, card-coloured text (brief §1 primary button).
+class _PrimaryButton extends StatelessWidget {
+  const _PrimaryButton({required this.label, required this.onPressed});
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return FilledButton(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(AppSpacing.tapTarget),
+        backgroundColor: p.label,
+        foregroundColor: p.onLabel,
+        disabledBackgroundColor: p.fill,
+        disabledForegroundColor: p.labelTertiary,
+        textStyle: AppTextStyles.button,
+      ),
+      onPressed: onPressed,
+      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+  }
+}
+
+/// Fill, ink text (brief §1 secondary button).
+class _SecondaryButton extends StatelessWidget {
+  const _SecondaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.tooltip,
+  });
+  final String label;
+  final IconData? icon;
+  final String? tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final button = FilledButton(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(AppSpacing.tapTarget),
+        backgroundColor: p.fill,
+        foregroundColor: p.label,
+        textStyle: AppTextStyles.button,
+      ),
+      onPressed: onPressed,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: AppIconSize.sm),
+            const SizedBox(width: AppSpacing.tight),
+          ],
+          Flexible(
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ],
+      ),
+    );
+    if (tooltip == null) return button;
+    return Tooltip(message: tooltip!, child: button);
+  }
+}
+
+class _DeleteButton extends StatelessWidget {
+  const _DeleteButton({required this.tooltip, required this.onPressed});
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: p.fill,
+        minimumSize: const Size.square(AppSpacing.tapTarget),
+      ),
+      icon: Icon(AppIcons.delete, color: p.negative, size: AppIconSize.md),
+    );
+  }
+}
+
+/// A borderless note field that owns its controller (see [RecordFormModel]).
+class _NoteField extends StatefulWidget {
+  const _NoteField({required this.form});
+  final RecordFormModel form;
+
+  @override
+  State<_NoteField> createState() => _NoteFieldState();
+}
+
+class _NoteFieldState extends State<_NoteField> {
+  late final TextEditingController _c =
+      TextEditingController(text: widget.form.note);
+  late int _gen = widget.form.loadGeneration;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = widget.form;
+    if (f.loadGeneration != _gen) {
+      _gen = f.loadGeneration;
+      _c.text = f.note;
+    }
+    final p = context.palette;
+    return TextField(
+      controller: _c,
+      onChanged: f.setNote,
+      maxLines: 1,
+      textCapitalization: TextCapitalization.sentences,
+      style: AppTextStyles.rowTitle.copyWith(color: p.label),
+      decoration: InputDecoration(
+        hintText: 'Add a note',
+        hintStyle: AppTextStyles.rowTitle.copyWith(color: p.labelTertiary),
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        filled: false,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      ),
+    );
+  }
+}
+
+class _CounterpartyField extends StatefulWidget {
+  const _CounterpartyField({required this.form});
+  final RecordFormModel form;
+
+  @override
+  State<_CounterpartyField> createState() => _CounterpartyFieldState();
+}
+
+class _CounterpartyFieldState extends State<_CounterpartyField> {
+  late final TextEditingController _c =
+      TextEditingController(text: widget.form.counterparty);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = widget.form;
+    return TextField(
+      key: const ValueKey('record-counterparty'),
+      controller: _c,
+      onChanged: f.setCounterparty,
+      textCapitalization: TextCapitalization.words,
+      style: AppTextStyles.rowTitle.copyWith(color: context.palette.label),
+      decoration: InputDecoration(
+        hintText: f.type == RecordType.loanTaken ? 'From whom' : 'To whom',
+        prefixIcon: const Icon(AppIcons.person, size: AppIconSize.dense),
+      ),
+    );
+  }
+}
+
+/// "Today" / "5 Dec 2026" as a tappable chip that opens the date picker.
+class _DateChip extends StatelessWidget {
+  const _DateChip({
     required this.value,
     required this.onPick,
+    required this.semanticPrefix,
     this.placeholder,
     this.onClear,
   });
   final DateTime? value;
-  final String? placeholder;
   final ValueChanged<DateTime> onPick;
+  final String semanticPrefix;
+  final String? placeholder;
   final VoidCallback? onClear;
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () async {
-        final picked = await showDatePicker(
-          context: context,
-          initialDate: value ?? DateTime.now(),
-          firstDate: DateTime(2000),
-          lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
-        );
-        if (picked != null) onPick(picked);
-      },
-      borderRadius: BorderRadius.circular(AppRadii.inner),
-      child: Container(
-        height: 56,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        decoration: BoxDecoration(
-          border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(AppRadii.inner),
-        ),
-        child: Row(
-          children: [
-            Icon(AppIcons.calendar,
-                size: AppIconSize.dense, color: context.ink),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(
-                value != null
-                    ? formatDate(value!)
-                    : (placeholder ?? 'Pick a date'),
-                style: AppTextStyles.body.copyWith(
-                    color: value != null
-                        ? context.ink
-                        : context.inkSubtle),
+    final p = context.palette;
+    final v = value;
+    final text = v == null
+        ? (placeholder ?? 'Pick a date')
+        : (_sameDay(v, DateTime.now()) ? 'Today' : formatDate(v));
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          button: true,
+          label: '$semanticPrefix, $text',
+          excludeSemantics: true,
+          child: Material(
+            color: p.fill,
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              onTap: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: v ?? DateTime.now(),
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+                );
+                if (picked != null) onPick(picked);
+              },
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(minHeight: AppSpacing.tapTarget),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(AppIcons.calendar,
+                          size: AppIconSize.sm, color: p.label),
+                      const SizedBox(width: AppSpacing.tight),
+                      Text(
+                        text,
+                        style: AppTextStyles.rowDetail.copyWith(
+                            color: v == null ? p.labelSecondary : p.label),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            if (value != null && onClear != null)
-              IconButton(
-                tooltip: 'Clear date',
-                icon: const Icon(AppIcons.close, size: AppIconSize.dense),
-                onPressed: onClear,
-              ),
-          ],
+          ),
         ),
-      ),
+        if (v != null && onClear != null)
+          IconButton(
+            tooltip: 'Clear date',
+            icon: Icon(AppIcons.close,
+                size: AppIconSize.dense, color: p.labelSecondary),
+            onPressed: onClear,
+          ),
+      ],
     );
   }
 }
 
-/// Resolves members / summary for the section. Its own widget so the live
-/// summary rebuilds on every keystroke without rebuilding the whole form.
-class _SplitBlock extends ConsumerWidget {
-  const _SplitBlock({
-    super.key,
-    required this.groups,
-    required this.groupId,
-    required this.on,
-    required this.locked,
-    required this.amount,
-    required this.currency,
-    required this.draft,
-    required this.paidById,
-    required this.editedBy,
-    required this.onToggle,
-    required this.onGroup,
-    required this.onPaidBy,
-    required this.onDraft,
-  });
-
-  final List<GroupRow> groups;
-  final String groupId;
-  final bool on;
-  final bool locked;
-  final TextEditingController amount;
-  final CurrencyOption currency;
-  final SplitDraft? draft;
-  final String? paidById;
-  final String? editedBy;
-  final ValueChanged<bool> onToggle;
-  final ValueChanged<String> onGroup;
-  final ValueChanged<String> onPaidBy;
-  final ValueChanged<SplitDraft> onDraft;
+class _CategoryChips extends ConsumerWidget {
+  const _CategoryChips({required this.form});
+  final RecordFormModel form;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rows = ref.watch(groupMembersProvider(groupId)).valueOrNull ??
-        const <GroupMemberRow>[];
-    final myId = ref.watch(myMemberIdProvider(groupId)).valueOrNull;
-    final d = draft ??
-        SplitDraft.equal(rows.where((m) => m.leftAt == null).map((m) => m.id));
-    final involved = {...d.included, ...d.values.keys, ?paidById};
-    final members = [
-      for (final m in rows)
-        if (m.leftAt == null || involved.contains(m.id))
-          SplitMember(m.id, m.displayName, isMe: m.id == myId),
-    ];
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: amount,
-      builder: (context, v, _) {
-        final total = parseMoneyMinor(v.text, currency) ?? 0;
-        final res = d.evaluate(total);
-        final mode = switch (d.mode) {
-          SplitMode.equal => 'Equally among ${d.included.length}',
-          SplitMode.exact => 'Exact amounts',
-          SplitMode.percent => 'By percentage',
-          SplitMode.shares => 'By shares',
-        };
-        final mine = myId == null ? null : res.shares?[myId];
-        final String summary;
-        if (res.needsAmount) {
-          summary = mode;
-        } else if (!res.isOk) {
-          summary = splitProblemText(res, d, currency);
-        } else {
-          summary = '$mode · you owe ${formatMoney(mine ?? 0, currency)}';
-        }
-        return SplitSection(
-          on: on,
-          onToggle: onToggle,
-          locked: locked,
-          groups: groups,
-          groupId: groupId,
-          onGroup: onGroup,
-          members: members,
-          paidById: paidById ?? myId,
-          onPaidBy: onPaidBy,
-          summary: summary,
-          summaryIsProblem: !res.isOk && !res.needsAmount,
-          editedBy: editedBy,
-          notInSplitNote: res.isOk && (mine ?? 0) == 0
-              ? "You're not in this split — it won't appear in your spending."
-              : null,
-          onEdit: () async {
-            final out = await showSplitEditor(
-              context,
-              totalMinor: total,
-              members: members,
-              currency: currency,
-              initial: d,
-            );
-            if (out != null) onDraft(out);
-          },
-        );
-      },
+    final cats = ref.watch(categoriesProvider).valueOrNull ?? const [];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final c in cats) ...[
+            _CategoryChip(
+              name: c.name,
+              selected: form.categoryId == c.id,
+              onTap: () =>
+                  form.setCategory(form.categoryId == c.id ? null : c.id),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          AddPillChip(size: PillSize.compact, onTap: () => _add(context, ref)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final cats = ref.read(categoriesProvider).valueOrNull ?? [];
+    final db = ref.read(databaseProvider);
+    final name = await promptForText(
+      context,
+      title: 'New category',
+      hint: 'e.g. Food, Transport',
+      confirmLabel: 'Add',
+    );
+    if (name == null || name.isEmpty) return;
+    final existing =
+        cats.where((c) => c.name.toLowerCase() == name.toLowerCase());
+    if (existing.isNotEmpty) {
+      form.setCategory(existing.first.id);
+      return;
+    }
+    final row = await db.addCategory(name);
+    form.setCategory(row.id);
+  }
+}
+
+/// CategoryGlyph + name. Selected = ink fill (brief §6); no colour per
+/// category.
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({
+    required this.name,
+    required this.selected,
+    required this.onTap,
+  });
+  final String name;
+  final bool selected;
+  final VoidCallback onTap;
+
+  static const double _glyph = 26;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: name,
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSpacing.tapTarget),
+        child: Center(
+          widthFactor: 1,
+          child: Material(
+            color: selected ? p.label : p.fill,
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xs, AppSpacing.xs, AppSpacing.md, AppSpacing.xs),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CategoryGlyph(name: name, size: _glyph),
+                    const SizedBox(width: AppSpacing.tight),
+                    Text(
+                      name,
+                      style: AppTextStyles.rowDetail.copyWith(
+                        color: selected ? p.onLabel : p.label,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

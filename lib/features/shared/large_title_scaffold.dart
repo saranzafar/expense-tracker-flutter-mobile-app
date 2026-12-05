@@ -32,6 +32,8 @@ class LargeTitleScaffold extends StatefulWidget {
     this.onRefresh,
     this.controller,
     this.bottomPadding = AppSpacing.navClearance,
+    this.appBarBuilder,
+    this.pinTopInset = false,
   });
 
   final String title;
@@ -69,6 +71,20 @@ class LargeTitleScaffold extends StatefulWidget {
   /// Clearance after the last sliver. Tab pages keep the nav-bar clearance;
   /// pushed pages (no dock) can pass something smaller.
   final double bottomPadding;
+
+  /// Replaces the default glass bar, for a page whose bar does more than show
+  /// a title (Activity's in-bar search). Receives the compact title's opacity
+  /// so the replacement can fade its own title in as the large one collapses.
+  /// [actions], [leading] and the back button are then the builder's job.
+  final PreferredSizeWidget Function(
+          BuildContext context, Animation<double> compactTitleOpacity)?
+      appBarBuilder;
+
+  /// Lays the status-bar + toolbar inset out as a pinned, transparent header
+  /// instead of padding. At rest it looks the same; the difference is that
+  /// pinned slivers further down (Activity's sticky day headers) then stick
+  /// *below* the glass bar instead of sliding under it.
+  final bool pinTopInset;
 
   @override
   State<LargeTitleScaffold> createState() => _LargeTitleScaffoldState();
@@ -154,9 +170,14 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold>
       controller: widget.controller,
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
+        if (widget.pinTopInset)
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _InsetSpacer(topInset),
+          ),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(
-              AppSpacing.xl, topInset, AppSpacing.xl, AppSpacing.md),
+          padding: EdgeInsets.fromLTRB(AppSpacing.xl,
+              widget.pinTopInset ? 0 : topInset, AppSpacing.xl, AppSpacing.md),
           sliver: SliverToBoxAdapter(
             child: _LargeTitle(
               title: widget.title,
@@ -186,7 +207,8 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold>
     return Scaffold(
       backgroundColor: p.canvas,
       extendBodyBehindAppBar: true,
-      appBar: GlassAppBar(disabled: glassDisabled(context), appBar: bar),
+      appBar: widget.appBarBuilder?.call(context, _compactOpacity) ??
+          GlassAppBar(disabled: glassDisabled(context), appBar: bar),
       body: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
         child: scroll,
@@ -196,6 +218,26 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold>
 
   /// Room for the arrow plus a short label ("Home", "Groups").
   static const double _labelledBackWidth = 112;
+}
+
+/// Empty space the height of the glass bar, pinned so it stacks above any
+/// later pinned header ([LargeTitleScaffold.pinTopInset]). Paints nothing, so
+/// content still scrolls visibly under the glass.
+class _InsetSpacer extends SliverPersistentHeaderDelegate {
+  _InsetSpacer(this.extent);
+  final double extent;
+
+  @override
+  double get minExtent => extent;
+  @override
+  double get maxExtent => extent;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) =>
+      const SizedBox.expand();
+
+  @override
+  bool shouldRebuild(_InsetSpacer old) => old.extent != extent;
 }
 
 class _LargeTitle extends StatelessWidget {

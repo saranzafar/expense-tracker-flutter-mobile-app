@@ -1,21 +1,40 @@
+import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/material.dart';
-import '../../../core/money_input.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/currency.dart';
 import '../../../core/formatters.dart';
-import '../../../core/theme.dart';
-import '../../shared/app_dialogs.dart';
-import '../../shared/app_sheet.dart';
-import '../../shared/loading.dart';
-import '../../shared/timeline_step.dart';
-import '../../../data/database.dart';
-import '../../../data/providers.dart';
-import '../../../data/settings_repo.dart';
-import 'project_form_page.dart';
+import '../../../core/haptics.dart';
 import '../../../core/icons.dart';
 import '../../../core/routes.dart';
+import '../../../core/theme.dart';
+import '../../../core/widgets/swipe_action_row.dart';
+import '../../../data/database.dart';
+import '../../../data/providers.dart';
+import '../../../data/screen_common.dart';
+import '../../../data/settings_repo.dart';
+import '../../money/ui/money_common.dart';
+import '../../money/ui/payment_drawer.dart';
+import '../../shared/app_dialogs.dart';
+import '../../shared/app_list_row.dart';
+import '../../shared/category_glyph.dart';
+import '../../shared/empty_state.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/island/island.dart';
+import '../../shared/large_title_scaffold.dart';
+import '../../shared/loading.dart';
+import '../../shared/money.dart';
+import '../data/project_providers.dart';
+import 'project_form_page.dart';
+import 'project_widgets.dart';
 
+/// A project and its payment timeline.
+///
+/// Hero card: state chip, what has been received (the hero number), the
+/// segmented payment bar and Total / Received / Left. Every payment is also
+/// an income record (the project-payment ↔ income invariant, kept by the
+/// database methods this page calls), so adding or deleting one moves the
+/// balance too.
 class ProjectDetailPage extends ConsumerWidget {
   const ProjectDetailPage({super.key, required this.initialProject});
 
@@ -25,303 +44,323 @@ class ProjectDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
     final project =
         ref.watch(projectByIdProvider(initialProject.id)).valueOrNull ??
-            initialProject;
-    final isCompleted = project.completedAt != null;
+        initialProject;
     final paymentsAsync = ref.watch(projectPaymentsProvider(project.id));
     final currency = ref.watch(currencyProvider);
-    final cats = ref.watch(categoriesProvider).valueOrNull ?? [];
-    final catName = cats
-        .where((c) => c.id == project.categoryId)
-        .map((c) => c.name)
-        .firstOrNull;
+    final hidden = ref.watch(balanceHiddenProvider);
+    final now = ref.watch(clockProvider)();
+    final catName = ref.watch(
+      categoryMapProvider.select((m) => m[project.categoryId]?.name),
+    );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(project.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          IconButton(
-            tooltip: 'Edit project',
-            icon: const Icon(AppIcons.edit),
-            onPressed: () =>
-                AppRoute.push<void>(context, ProjectFormPage(existing: project)),
+    final state = projectState(
+      completedAt: project.completedAt,
+      endDate: project.endDate,
+      now: now,
+    );
+    final payments = paymentsAsync.valueOrNull;
+
+    final List<Widget> body;
+    if (paymentsAsync.hasError) {
+      body = [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: EmptyState(
+              icon: AppIcons.errorOutline,
+              title: "Couldn't load the payments",
+              message: 'Your data is safe on this phone. Try again.',
+              actionLabel: 'Retry',
+              onAction: () =>
+                  ref.invalidate(projectPaymentsProvider(project.id)),
+              compact: true,
+            ),
           ),
-          PopupMenuButton<String>(
-            tooltip: 'More actions',
-            icon: const Icon(AppIcons.more),
-            onSelected: (v) {
-              if (v == 'status') {
-                _toggleCompleted(context, ref, project);
-              } else if (v == 'delete') {
-                _confirmDelete(context, ref);
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'status',
-                child: Row(
-                  children: [
-                    Icon(
-                      isCompleted
-                          ? AppIcons.undo
-                          : AppIcons.checkCircleOutline,
-                      size: AppIconSize.md,
-                      color: context.ink,
+        ),
+      ];
+    } else if (payments == null) {
+      body = const [
+        SliverToBoxAdapter(
+          child: DelayedVisible(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+              child: SkeletonRows(rows: 3),
+            ),
+          ),
+        ),
+      ];
+    } else {
+      final paid = payments.fold<int>(0, (s, x) => s + x.amountMinor);
+      final left = project.totalAmountMinor - paid;
+      final hero = Container(
+        decoration: groupedCardDecoration(p),
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CategoryGlyph(
+                  name: catName,
+                  icon: catName == null ? AppIcons.projects : null,
+                ),
+                const SizedBox(width: AppSpacing.snug),
+                Expanded(
+                  child: Text(
+                    catName ?? 'Project',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.rowDetail.copyWith(
+                      color: p.labelSecondary,
                     ),
-                    const SizedBox(width: AppSpacing.md),
-                    Text(isCompleted ? 'Re-open project' : 'Mark complete'),
-                  ],
+                  ),
                 ),
+                ProjectStateChip(state: state),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'Received',
+              style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: AppRollingMoney(minor: paid, semanticsPrefix: 'Received'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            SegmentedPaymentBar(
+              amounts: [for (final x in payments) x.amountMinor],
+              totalMinor: project.totalAmountMinor,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                _Figure(
+                  label: 'Total',
+                  value: maskedMoney(
+                    project.totalAmountMinor,
+                    currency,
+                    hidden,
+                  ),
+                ),
+                _Figure(
+                  label: left < 0 ? 'Extra' : 'Left',
+                  value: maskedMoney(left, currency, hidden),
+                  color: left > 0 ? p.positive : null,
+                ),
+                _Figure(
+                  label: 'Payments',
+                  value: '${payments.length}',
+                  end: true,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            const GroupedDivider(indent: 0),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              project.endDate == null
+                  ? 'Started ${formatDate(project.startDate)}'
+                  : '${formatDate(project.startDate)} → '
+                        '${formatDate(project.endDate!)}',
+              style: AppTextStyles.caption.copyWith(
+                color: state == ProjectState.overdue
+                    ? p.negative
+                    : p.labelSecondary,
               ),
-              PopupMenuItem(
-                value: 'delete',
-                child: Row(
-                  children: [
-                    Icon(AppIcons.delete,
-                        size: AppIconSize.md, color: context.palette.negative),
-                    const SizedBox(width: AppSpacing.md),
-                    Text('Delete',
-                        style: TextStyle(color: context.palette.negative)),
-                  ],
-                ),
+            ),
+            if (project.description?.trim().isNotEmpty == true) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                project.description!.trim(),
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.rowDetail.copyWith(color: p.label),
               ),
             ],
-          ),
-        ],
-      ),
-      body: paymentsAsync.when(
-        loading: () =>
-            const DelayedVisible(
-              child: Center(child: CircularProgressIndicator())),
-        error: (e, _) => Center(child: Text('$e')),
-        data: (payments) {
-          final paidMinor =
-              payments.fold(0, (s, p) => s + p.amountMinor);
-          final remaining = project.totalAmountMinor - paidMinor;
-          final progress =
-              (paidMinor / project.totalAmountMinor).clamp(0.0, 1.0);
-          final isDone = remaining <= 0;
+          ],
+        ),
+      );
 
-          return CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, 0),
-                sliver: SliverList.list(
-                  children: [
-              // ── Header card ───────────────────────────────────────────────
-              Container(
-                margin: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.xxl),
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                decoration: BoxDecoration(
-                  color:
-                      isCompleted ? context.palette.fill : Colors.transparent,
-                  border: Border.all(color: context.hairline),
-                  borderRadius: BorderRadius.circular(AppRadii.card),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (catName != null)
-                                Container(
-                                  margin: const EdgeInsets.only(bottom: AppSpacing.tight),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
-                                  decoration: BoxDecoration(
-                                    color: context.palette.fill,
-                                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                                  ),
-                                  child: Text(catName,
-                                      style: AppTextStyles.micro.copyWith(color: context.ink,
-                                          fontWeight: FontWeight.w700)),
-                                ),
-                              Text(project.name,
-                                  style: AppTextStyles.headline
-                                      .copyWith(color: context.ink)),
-                              if (project.description?.isNotEmpty == true)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: AppSpacing.xs),
-                                  child: Text(project.description!,
-                                      style: AppTextStyles.body.copyWith(
-                                          color: context.inkMuted)),
-                                ),
-                            ],
-                          ),
-                        ),
-                        // Two different ideas: `isCompleted` is the user's
-                        // explicit mark, `isDone` is purely "fully paid".
-                        if (isCompleted || isDone)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.snug, vertical: AppSpacing.tight),
-                            decoration: BoxDecoration(
-                              color: isCompleted
-                                  ? context.palette.label
-                                  : context.palette.fill,
-                              borderRadius: BorderRadius.circular(AppRadii.pill),
-                            ),
-                            child: Text(
-                              isCompleted ? 'Completed' : 'Fully paid',
-                              style: AppTextStyles.caption.copyWith(
-                                  color: isCompleted
-                                      ? context.palette.onLabel
-                                      : context.ink,
-                                  fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                      ],
-                    ),
-                    if (project.endDate != null) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        '${formatShortDate(project.startDate)} → ${formatShortDate(project.endDate!)}',
-                        style: AppTextStyles.caption
-                            .copyWith(color: context.inkMuted),
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.lg),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 8,
-                        backgroundColor: context.hairline,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                            context.palette.label),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        _StatChip(
-                          label: 'Total',
-                          value: formatMoney(
-                              project.totalAmountMinor, currency),
-                          color: context.inkMuted,
-                        ),
-                        _StatChip(
-                          label: 'Paid',
-                          value: formatMoney(paidMinor, currency),
-                          color: context.palette.positive,
-                        ),
-                        _StatChip(
-                          label: isDone ? 'Extra' : 'Remaining',
-                          value: formatMoney(remaining.abs(), currency),
-                          color: isDone
-                              ? context.palette.positive
-                              : context.inkMuted,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              // ── Timeline ──────────────────────────────────────────────────
+      body = [
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          sliver: SliverList.list(
+            children: [
+              hero,
+              const SizedBox(height: AppSpacing.lg),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Payment history',
-                      style: AppTextStyles.rowTitle
-                          .copyWith(color: context.ink)),
-                  TextButton.icon(
-                    onPressed: () =>
-                        _showAddPaymentSheet(context, ref, project),
-                    icon: const Icon(AppIcons.add, size: AppIconSize.dense),
-                    label: const Text('Add'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: context.palette.label,
+                  Expanded(
+                    child: MoneyButton(
+                      label: 'Add payment',
+                      onPressed: () => _addPayment(context, ref, project, left),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: MoneyButton(
+                      primary: false,
+                      label: project.completedAt == null
+                          ? 'Mark delivered'
+                          : 'Re-open',
+                      onPressed: () => _toggleDelivered(ref, project),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.lg),
-
-                  if (payments.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-                  child: Center(
-                    child: Text(
-                      'No payments yet',
-                      style: AppTextStyles.body
-                          .copyWith(color: context.inkMuted),
-                    ),
-                  ),
-                )
-                  ],
-                ),
-              ),
-              // Lazy: only the visible payments are built.
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-                sliver: SliverList.builder(
-                  itemCount: payments.length,
-                  itemBuilder: (context, i) => TimelineStep(
-                    key: ValueKey(payments[i].id),
-                    stepNumber: i + 1,
-                    isLast: i == payments.length - 1 && isDone,
-                    child: _PaymentCard(
-                      payment: payments[i],
-                      currency: currency,
-                      onDelete: () => ref
-                          .read(databaseProvider)
-                          .deleteProjectPayment(payments[i].id),
-                    ),
-                  ),
-                ),
-              ),
-              // Remaining step (if not done)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.navClearance),
-                sliver: SliverToBoxAdapter(
-                  child: !isDone && payments.isNotEmpty
-                      ? _RemainingStep(remaining: remaining, currency: currency)
-                      : null,
-                ),
-              ),
+              const SizedBox(height: AppSpacing.xl),
             ],
-          );
-        },
-      ),
+          ),
+        ),
+        if (payments.isEmpty)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: EmptyState(
+                icon: AppIcons.money,
+                title: 'No payments yet',
+                message: 'Each payment is also recorded as income.',
+                compact: true,
+                boxed: true,
+              ),
+            ),
+          )
+        else ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                0,
+                AppSpacing.xl,
+                AppSpacing.sm,
+              ),
+              child: Text(
+                'Payments',
+                style: AppTextStyles.sectionHeader.copyWith(
+                  color: p.labelSecondary,
+                ),
+              ),
+            ),
+          ),
+          SliverGroupedSection(
+            itemCount: payments.length,
+            itemBuilder: (context, i) {
+              final pay = payments[payments.length - 1 - i];
+              return _PaymentRow(
+                key: ValueKey(pay.id),
+                payment: pay,
+                project: project,
+                number: payments.length - i,
+              );
+            },
+          ),
+        ],
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xl),
+            child: GroupedSection(
+              children: [
+                AppListRow(
+                  leading: CategoryGlyph(
+                    icon: AppIcons.delete,
+                    color: p.negative,
+                  ),
+                  title: 'Delete project',
+                  detail: 'Removes its payments and their income records',
+                  onTap: () => _confirmDelete(context, ref),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
+
+    return LargeTitleScaffold(
+      title: project.name,
+      bottomPadding: AppSpacing.xxxl,
+      actions: [
+        CircleIconButton(
+          icon: AppIcons.edit,
+          tooltip: 'Edit project',
+          onPressed: () =>
+              AppRoute.push<void>(context, ProjectFormPage(existing: project)),
+        ),
+      ],
+      slivers: body,
     );
   }
 
-  /// Flips the explicit completion mark. Reversible, so no confirm dialog —
-  /// an Undo action on the snackbar instead. Payments are untouched.
-  Future<void> _toggleCompleted(
-      BuildContext context, WidgetRef ref, ProjectRow project) async {
-    final wasCompleted = project.completedAt != null;
+  Future<void> _addPayment(
+    BuildContext context,
+    WidgetRef ref,
+    ProjectRow project,
+    int left,
+  ) async {
     final db = ref.read(databaseProvider);
-    final messenger = ScaffoldMessenger.of(context);
-    await db.setProjectCompleted(project.id, completed: !wasCompleted);
-    if (!context.mounted) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(wasCompleted ? 'Project re-opened' : 'Project completed'),
-        // Flutter keeps a snackbar with an action on screen until dismissed
-        // unless told otherwise; this is a passing offer, not a decision.
-        persist: false,
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () =>
-              db.setProjectCompleted(project.id, completed: wasCompleted),
-        ),
-      ));
+    final island = ref.read(islandProvider.notifier);
+    final currency = ref.read(currencyProvider);
+    final input = await showPaymentDrawer(
+      context,
+      title: 'Payment for ${project.name}',
+      currency: currency,
+      suggestedMinor: left > 0 ? left : null,
+      saveLabel: 'Save payment',
+      noteHint: 'e.g. second milestone',
+    );
+    if (input == null) return;
+    await db.addProjectPayment(
+      projectId: project.id,
+      projectName: project.name,
+      projectCategoryId: project.categoryId,
+      amountMinor: input.amountMinor,
+      note: input.note,
+      paidAt: input.paidAt,
+    );
+    AppHaptics.success();
+    final added =
+        await (db.select(db.projectPayments)
+              ..where((x) => x.projectId.equals(project.id))
+              ..orderBy([(x) => OrderingTerm.desc(x.createdAt)])
+              ..limit(1))
+            .getSingleOrNull();
+    final label =
+        'Payment ${formatMoney(input.amountMinor, currency)} · ${project.name}';
+    if (added == null) {
+      island.showSaved(label);
+    } else {
+      // deleteProjectPayment removes the mirrored income record too.
+      island.showUndo(label, () => db.deleteProjectPayment(added.id));
+    }
+  }
+
+  /// Flips the explicit completion mark. Reversible, so no confirm: island
+  /// undo instead. Payments are untouched.
+  Future<void> _toggleDelivered(WidgetRef ref, ProjectRow project) async {
+    final db = ref.read(databaseProvider);
+    final island = ref.read(islandProvider.notifier);
+    final was = project.completedAt != null;
+    await db.setProjectCompleted(project.id, completed: !was);
+    AppHaptics.success();
+    island.showUndo(
+      was ? 'Project re-opened' : 'Marked delivered',
+      () => db.setProjectCompleted(project.id, completed: was),
+    );
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final ok = await confirmDestructive(
       context,
       title: 'Delete project?',
-      message: 'This will delete the project and all payment history.',
+      message:
+          'This deletes the project, all its payments and the income '
+          'records they created.',
     );
     if (!ok) return;
     await ref.read(databaseProvider).deleteProject(initialProject.id);
@@ -329,286 +368,100 @@ class ProjectDetailPage extends ConsumerWidget {
   }
 }
 
-// ── Add Payment Sheet ─────────────────────────────────────────────────────────
-
-Future<void> _showAddPaymentSheet(
-    BuildContext context, WidgetRef ref, ProjectRow project) {
-  return AppSheet.show(
-      context,
-      transparent: true,
-      builder: (_) => _AddPaymentSheet(project: project),
-  );
-}
-
-class _AddPaymentSheet extends ConsumerStatefulWidget {
-  const _AddPaymentSheet({required this.project});
-  final ProjectRow project;
-
-  @override
-  ConsumerState<_AddPaymentSheet> createState() => _AddPaymentSheetState();
-}
-
-class _AddPaymentSheetState extends ConsumerState<_AddPaymentSheet> {
-  final _formKey = GlobalKey<FormState>();
-  final _amount = TextEditingController();
-  final _note = TextEditingController();
-  late DateTime _paidAt;
-
-  @override
-  void initState() {
-    super.initState();
-    _paidAt = DateTime.now();
-  }
-
-  @override
-  void dispose() {
-    _amount.dispose();
-    _note.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-    final minor = parseMoneyMinor(_amount.text, ref.read(currencyProvider))!;
-    await ref.read(databaseProvider).addProjectPayment(
-          projectId: widget.project.id,
-          projectName: widget.project.name,
-          projectCategoryId: widget.project.categoryId,
-          amountMinor: minor,
-          note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-          paidAt: _paidAt,
-        );
-    if (mounted) Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final currency = ref.watch(currencyProvider);
-    return GlassSheet(
-      padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SafeArea(
-        top: false,
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxxl),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: context.hairline,
-                      borderRadius: BorderRadius.circular(AppRadii.handle),
-                    ),
-                  ),
-                ),
-                Text('Add payment',
-                    style: AppTextStyles.headline
-                        .copyWith(color: context.ink)),
-                const SizedBox(height: AppSpacing.xl),
-                Text('Amount (${currency.code})',
-                    style: AppTextStyles.caption
-                        .copyWith(color: context.inkMuted)),
-                const SizedBox(height: AppSpacing.sm),
-                TextFormField(
-                  controller: _amount,
-                  autofocus: true,
-                  style: AppTextStyles.amountInput.copyWith(color: context.ink),
-                  decoration: InputDecoration(
-                    prefixText: '${currency.symbol}  ',
-                    hintText: '0',
-                  ),
-                  keyboardType: moneyKeyboard(currency),
-                  inputFormatters: moneyInputFormatters(currency),
-                  validator: moneyValidator(currency),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                Text('Note (optional)',
-                    style: AppTextStyles.caption
-                        .copyWith(color: context.inkMuted)),
-                const SizedBox(height: AppSpacing.sm),
-                TextFormField(
-                  controller: _note,
-                  decoration:
-                      const InputDecoration(hintText: 'e.g. Second installment'),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                Text('Date',
-                    style: AppTextStyles.caption
-                        .copyWith(color: context.inkMuted)),
-                const SizedBox(height: AppSpacing.sm),
-                InkWell(
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: _paidAt,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime.now(),
-                    );
-                    if (picked != null && mounted) {
-                      setState(() => _paidAt = picked);
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(AppRadii.inner),
-                  child: Container(
-                    height: 56,
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: context.hairline),
-                      borderRadius: BorderRadius.circular(AppRadii.inner),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(AppIcons.calendar,
-                            size: AppIconSize.dense, color: context.inkSubtle),
-                        const SizedBox(width: AppSpacing.md),
-                        Text(formatShortDate(_paidAt),
-                            style: AppTextStyles.body
-                                .copyWith(color: context.ink)),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.jumbo),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: context.palette.label,
-                    foregroundColor: context.palette.onLabel,
-                  ),
-                  onPressed: _save,
-                  child: const Text('Save payment'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Timeline Widgets ──────────────────────────────────────────────────────────
-
-class _PaymentCard extends StatelessWidget {
-  const _PaymentCard({
-    required this.payment,
-    required this.currency,
-    required this.onDelete,
+class _Figure extends StatelessWidget {
+  const _Figure({
+    required this.label,
+    required this.value,
+    this.color,
+    this.end = false,
   });
-  final ProjectPaymentRow payment;
-  final CurrencyOption currency;
-  final VoidCallback onDelete;
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.cozy),
-        decoration: BoxDecoration(
-          border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(AppRadii.inner),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    formatMoney(payment.amountMinor, currency),
-                    style: AppTextStyles.rowTitle.copyWith(color: context.ink),
-                  ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    formatShortDate(payment.paidAt),
-                    style: AppTextStyles.caption
-                        .copyWith(color: context.inkMuted),
-                  ),
-                  if (payment.note?.isNotEmpty == true) ...[
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      payment.note!,
-                      style: AppTextStyles.caption
-                          .copyWith(color: context.inkMuted),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            IconButton(
-              tooltip: 'Delete payment',
-              icon: Icon(AppIcons.delete,
-                  size: AppIconSize.dense, color: context.inkMuted),
-              onPressed: onDelete,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RemainingStep extends StatelessWidget {
-  const _RemainingStep({required this.remaining, required this.currency});
-  final int remaining;
-  final CurrencyOption currency;
-
-  @override
-  Widget build(BuildContext context) {
-    return TimelineStep(
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.cozy),
-          decoration: BoxDecoration(
-            color: context.hairline.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(AppRadii.inner),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${formatMoney(remaining, currency)} remaining',
-                style: AppTextStyles.body.copyWith(color: context.inkMuted),
-              ),
-              Text(
-                'Tap "Add" to record next payment',
-                style:
-                    AppTextStyles.caption.copyWith(color: context.inkMuted),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  const _StatChip(
-      {required this.label, required this.value, required this.color});
   final String label;
   final String value;
-  final Color color;
+  final Color? color;
+  final bool end;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: AppTextStyles.caption.copyWith(color: context.inkMuted)),
-        const SizedBox(height: AppSpacing.xxs),
-        Text(value,
-            style: AppTextStyles.rowTitle
-                .copyWith(color: color, fontWeight: FontWeight.w700)),
-      ],
+    final p = context.palette;
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: end
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.amount.copyWith(color: color ?? p.label),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaymentRow extends ConsumerWidget {
+  const _PaymentRow({
+    super.key,
+    required this.payment,
+    required this.project,
+    required this.number,
+  });
+
+  final ProjectPaymentRow payment;
+  final ProjectRow project;
+  final int number;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final note = payment.note?.trim();
+    return SwipeActionRow(
+      endAction: SwipeAction(
+        icon: AppIcons.delete,
+        label: 'Delete',
+        destructive: true,
+        onCommit: () => _delete(ref),
+      ),
+      child: ColoredBox(
+        color: p.card,
+        child: AppListRow(
+          leading: CategoryGlyph(icon: AppIcons.income),
+          title: note == null || note.isEmpty ? 'Payment $number' : note,
+          detail: formatDate(payment.paidAt),
+          trailing: AppMoneyText(
+            minor: payment.amountMinor,
+            tone: MoneyTone.positive,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Deletes the payment and its income record, with island undo that adds
+  /// the same amount, note and date back (a fresh income record with it).
+  Future<void> _delete(WidgetRef ref) async {
+    final db = ref.read(databaseProvider);
+    final island = ref.read(islandProvider.notifier);
+    final currency = ref.read(currencyProvider);
+    await db.deleteProjectPayment(payment.id);
+    island.showUndo(
+      'Payment ${formatMoney(payment.amountMinor, currency)} deleted',
+      () => db.addProjectPayment(
+        projectId: project.id,
+        projectName: project.name,
+        projectCategoryId: project.categoryId,
+        amountMinor: payment.amountMinor,
+        note: payment.note,
+        paidAt: payment.paidAt,
+      ),
     );
   }
 }

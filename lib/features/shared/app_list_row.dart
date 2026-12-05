@@ -28,6 +28,8 @@ class AppListRow extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.semanticLabel,
+    this.titleSpan,
+    this.detailSpan,
   });
 
   final Widget? leading;
@@ -55,6 +57,12 @@ class AppListRow extends StatefulWidget {
   /// Overrides the merged label (title, detail, amount) read by TalkBack.
   final String? semanticLabel;
 
+  /// Rich replacements for [title] / [detail] (search highlights, an inline
+  /// glyph). Their base style is filled in from the row; [title] is still
+  /// required as the plain-text fallback.
+  final InlineSpan? titleSpan;
+  final InlineSpan? detailSpan;
+
   static const double minHeight = 56;
 
   @override
@@ -78,16 +86,16 @@ class _AppListRowState extends State<AppListRow> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          w.title,
+        Text.rich(
+          w.titleSpan ?? TextSpan(text: w.title),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AppTextStyles.rowTitle.copyWith(color: p.label),
         ),
-        if (w.detail != null) ...[
+        if (w.detail != null || w.detailSpan != null) ...[
           const SizedBox(height: AppSpacing.xxs),
-          Text(
-            w.detail!,
+          Text.rich(
+            w.detailSpan ?? TextSpan(text: w.detail),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.rowDetail

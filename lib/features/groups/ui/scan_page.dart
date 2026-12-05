@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../../core/glass.dart';
 import '../../../core/haptics.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
+import '../../shared/grouped_section.dart';
+import 'group_widgets.dart';
+
+/// Side of the viewfinder square.
+const double _kFinder = 240;
 
 /// Full-screen QR scanner. Pops with the raw scanned text.
 ///
@@ -46,8 +52,14 @@ class _ScanPageState extends State<ScanPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final bottom = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
-      appBar: AppBar(title: const Text('Scan QR')),
+      backgroundColor: p.canvas,
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(
+        disabled: glassDisabled(context),
+        appBar: AppBar(title: const Text('Scan QR')),
+      ),
       body: Stack(
         children: [
           Positioned.fill(
@@ -57,20 +69,34 @@ class _ScanPageState extends State<ScanPage> {
               errorBuilder: (context, error) => _Fallback(error: error),
             ),
           ),
-          Positioned(
-            left: AppSpacing.xl,
-            right: AppSpacing.xl,
-            bottom: AppSpacing.xxxl,
-            child: Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: p.card,
-                borderRadius: BorderRadius.circular(AppRadii.inner),
+          // The viewfinder: where to hold the code. A light frame reads on
+          // any camera image; it is not content, so it doesn't theme.
+          Center(
+            child: IgnorePointer(
+              child: Container(
+                width: _kFinder,
+                height: _kFinder,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadii.hero),
+                  border: Border.all(
+                    color: AppColors.surface,
+                    width: kHairlineWidth * 4,
+                  ),
+                ),
               ),
+            ),
+          ),
+          Positioned(
+            left: AppSpacing.lg,
+            right: AppSpacing.lg,
+            bottom: bottom + AppSpacing.xl,
+            child: Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: groupCard(context),
               child: Text(
-                'Point the camera at the QR on your friend’s invite screen.',
+                'Point the camera at the QR on your friend’s invite.',
                 textAlign: TextAlign.center,
-                style: AppTextStyles.caption.copyWith(color: p.label),
+                style: AppTextStyles.rowDetail.copyWith(color: p.label),
               ),
             ),
           ),
@@ -95,27 +121,27 @@ class _Fallback extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(AppIcons.cameraAlt, size: AppIconSize.xl, color: p.labelSecondary),
+          Icon(
+            AppIcons.cameraAlt,
+            size: AppIconSize.xl,
+            color: p.labelSecondary,
+          ),
           const SizedBox(height: AppSpacing.lg),
           Text(
             denied ? 'Camera access is off' : 'The camera isn’t available',
-            style: AppTextStyles.rowTitle.copyWith(color: p.label),
+            textAlign: TextAlign.center,
+            style: AppTextStyles.title.copyWith(color: p.label),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             'You can still join by typing the code.',
             textAlign: TextAlign.center,
-            style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+            style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
           ),
           const SizedBox(height: AppSpacing.xl),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: p.label,
-              foregroundColor: p.onLabel,
-              minimumSize: const Size(0, AppSpacing.tapTarget),
-            ),
+          InkButton(
+            label: 'Type the code',
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Type the code'),
           ),
         ],
       ),

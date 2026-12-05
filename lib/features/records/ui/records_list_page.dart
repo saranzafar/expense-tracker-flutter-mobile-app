@@ -1,35 +1,57 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/icons.dart';
-import '../../../core/widgets/tap_target.dart';
-import '../../../core/hero.dart';
 import '../../../core/currency.dart';
 import '../../../core/date_range.dart';
+import '../../../core/debounce.dart';
 import '../../../core/formatters.dart';
+import '../../../core/hero.dart';
+import '../../../core/icons.dart';
 import '../../../core/motion.dart';
+import '../../../core/routes.dart';
+import '../../../core/search_text.dart';
 import '../../../core/theme.dart';
+import '../../../core/widgets/swipe_action_row.dart';
+import '../../../data/activity_filter.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
-import '../../shared/category_filter_sheet.dart';
-import '../../shared/pill_chip.dart';
-import '../../shared/app_dialogs.dart';
-import '../../shared/app_sheet.dart';
-import '../../shared/empty_state.dart';
-import '../../shared/loading.dart';
-import '../../shared/totals_strip.dart';
-import '../widgets/record_tile.dart';
-import '../../../core/debounce.dart';
-import '../../../core/search_text.dart';
+import '../../../shell/home_shell.dart';
+import '../../groups/ui/group_detail_page.dart';
 import '../../search/data/search_providers.dart';
 import '../../search/ui/searchable_app_bar.dart';
+import '../../shared/category_filter_sheet.dart';
+import '../../shared/empty_state.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/island/island.dart';
+import '../../shared/large_title_scaffold.dart';
+import '../../shared/loading.dart';
+import '../../shared/money.dart';
+import '../../shared/pill_chip.dart';
+import '../../shared/section_header.dart';
+import '../data/activity_data.dart';
+import '../widgets/record_tile.dart';
 import 'add_record_sheet.dart';
+import 'record_form_page.dart';
 
-// ── Page ─────────────────────────────────────────────────────────────────────
+/// The inline panel the filter toolbar has open, if any.
+enum _Panel { range, type, category, sort }
 
+/// The Activity tab: every income and expense, filtered by a toolbar of chips
+/// (date range, type, category, sort) whose panels open inline, a summary
+/// strip, and rows grouped under sticky day headers.
+///
+/// **Opening it filtered.** Two ways, same [ActivityFilter] value:
+///  * as the shell tab — `ref.read(activityFilterProvider.notifier)
+///    .request(ActivityFilter(...))` and switch to the tab. The page applies
+///    it once (consume) and keeps whatever the user changes afterwards;
+///  * as a pushed page — `RecordsListPage(initialFilter: ...)`.
+/// A null field leaves that part of the filter at its default; the default
+/// range is the current calendar month ([activityThisMonth]).
 class RecordsListPage extends ConsumerStatefulWidget {
-  const RecordsListPage({super.key});
+  const RecordsListPage({super.key, this.initialFilter});
+
+  final ActivityFilter? initialFilter;
 
   @override
   ConsumerState<RecordsListPage> createState() => _RecordsListPageState();
@@ -59,27 +81,39 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
   List<RecordRow>? _lastItems;
   RecordsTotals? _lastTotals;
 
+  // ── Filters ────────────────────────────────────────────────────────────────
   RecordsFilter _filter = RecordsFilter.all;
-  DateRangeFilter _range = DateRangeFilter.month;
+
+  /// The calendar month the page was opened in. Not "the last 30 days": a
+  /// month can be named ("Nothing in December"), a rolling window can't.
+  final DateRangeFilter _defaultRange = activityThisMonth(DateTime.now());
+  late DateRangeFilter _range = _defaultRange;
+
   /// A Set, not a single id: categories are multi-select. Empty == no
-  /// category filter, which is why 'All' is simply the empty selection
-  /// rather than a sentinel value.
-  Set<String> _selectedCategoryIds = {};
+  /// category filter. Passed to keys through [categoryKey], which sorts.
+  Set<String> _categoryIds = {};
+  RecordSort _sort = RecordSort.newest;
+  _Panel? _panel;
+
+  /// Bumped when a committed swipe turns out to be refused, so the collapsed
+  /// row is rebuilt fresh rather than left at zero height.
+  int _swipeEpoch = 0;
 
   // Pagination
   static const _pageSize = 50;
   int _limit = _pageSize;
-  // Tracks last emitted count so the scroll listener can decide whether to
-  // fetch more without needing a setState (safe direct mutation in build).
+  // Last emitted count, so the scroll listener can decide whether to fetch
+  // more without a setState.
   int _lastCount = 0;
-  late final ScrollController _scrollController;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _scrollController = ScrollController();
     _scrollController.addListener(_onScroll);
     _backInterceptor = ref.read(searchBackInterceptorProvider.notifier);
+    final f = widget.initialFilter;
+    if (f != null) _apply(f);
   }
 
   @override
@@ -93,6 +127,22 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     // Never leave a stale back-interceptor pointing at a dead State.
     _backInterceptor.state = null;
     super.dispose();
+  }
+
+  /// Applies a requested filter; null fields keep the current value.
+  void _apply(ActivityFilter f) {
+    if (f.type != null) _filter = f.type!;
+    if (f.categoryIds != null) _categoryIds = f.categoryIds!.toSet();
+    if (f.range != null) _range = f.range!;
+    _panel = null;
+    _limit = _pageSize;
+  }
+
+  void _update(VoidCallback change) {
+    setState(() {
+      change();
+      _limit = _pageSize; // every filter change restarts pagination
+    });
   }
 
   // ── Scoped search plumbing ─────────────────────────────────────────────────
@@ -114,24 +164,18 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
   void _clearSearch() {
     _searchController.clear();
     _searchDebounce.cancel();
-    setState(() {
-      _query = null;
-      _limit = _pageSize;
-    });
+    _update(() => _query = null);
     _closeSearch();
   }
 
   void _setQuery(String raw) {
     final next = normalizeQuery(raw);
     if (next == _query) return;
-    setState(() {
-      _query = next;
-      _limit = _pageSize; // a new query restarts pagination
-    });
+    _update(() => _query = next);
   }
 
   void _onScroll() {
-    // Only trigger when the last batch was full — if fewer came back we're done.
+    // Only when the last batch was full: if fewer came back we're done.
     if (_lastCount < _limit) return;
     final pos = _scrollController.position;
     if (pos.pixels >= pos.maxScrollExtent - 400) {
@@ -139,70 +183,123 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     }
   }
 
-  bool get _hasActiveFilters =>
-      _filter != RecordsFilter.all ||
-      _selectedCategoryIds.isNotEmpty ||
-      _range != DateRangeFilter.month;
+  bool get _narrowed => _filter != RecordsFilter.all || _categoryIds.isNotEmpty;
 
-  void _openFilterSheet() {
-    AppSheet.show(
-      context,
-      transparent: true,
-      builder: (_) => _FilterSheet(
-        initialType: _filter,
-        initialCategoryIds: _selectedCategoryIds,
-        initialRange: _range,
-        onChanged: (type, categoryIds, range) {
-          setState(() {
-            _filter = type;
-            _selectedCategoryIds = categoryIds;
-            _range = range;
-            _limit = _pageSize; // reset pagination on filter change
-          });
-        },
-        onReset: () => setState(() {
-          _filter = RecordsFilter.all;
-          _selectedCategoryIds = {};
-          _range = DateRangeFilter.month;
-          _limit = _pageSize; // reset pagination on filter reset
-        }),
-      ),
-    );
+  void _togglePanel(_Panel p) =>
+      setState(() => _panel = _panel == p ? null : p);
+
+  /// The one key for the list on screen. Pull-to-refresh awaits the same key.
+  RecordsQuery _currentQuery() => RecordsQuery(
+    type: _filter,
+    range: _range,
+    categoryIds: categoryKey(_categoryIds),
+    limit: _limit,
+    query: _query,
+    sort: _sort,
+  );
+
+  // ── Row actions ────────────────────────────────────────────────────────────
+
+  static String _nameOf(RecordRow r) {
+    final isLoan =
+        r.type == RecordType.loanGiven || r.type == RecordType.loanTaken;
+    final s = isLoan ? r.counterparty : r.description;
+    if (s != null && s.trim().isNotEmpty) return s.trim();
+    return switch (r.type) {
+      RecordType.income => 'Income',
+      RecordType.expense => 'Expense',
+      RecordType.loanGiven => 'Loan given',
+      RecordType.loanTaken => 'Loan taken',
+    };
   }
 
-  /// The one key for the list on screen. Pull-to-refresh awaits the same
-  /// key: building it twice let the refresh drop `query` and wait on a
-  /// throwaway provider while a search was active.
-  RecordsQuery _currentQuery() => RecordsQuery(
-        type: _filter,
-        range: _range,
-        categoryIds: categoryKey(_selectedCategoryIds),
-        limit: _limit,
-        query: _query,
+  Future<void> _delete(RecordRow r) async {
+    final db = ref.read(databaseProvider);
+    final island = ref.read(islandProvider.notifier);
+    try {
+      final snap = await db.deleteRecordForUndo(r.id);
+      if (snap == null) return;
+      // The undo closes over the database, not this State: it still works if
+      // the user has switched tabs in the 5s window.
+      island.showUndo(
+        'Deleted · ${_nameOf(r)}',
+        () => db.restoreDeletedRecord(snap),
       );
+    } on GroupMirrorLockedException {
+      // Became a mirror between the swipe and the delete (a sync landed).
+      if (!mounted) return;
+      setState(() => _swipeEpoch++);
+      island.showInfo(AppIcons.groups, 'Shared expense · open it in its group');
+    }
+  }
+
+  Future<void> _duplicate(RecordRow r) async {
+    final db = ref.read(databaseProvider);
+    final island = ref.read(islandProvider.notifier);
+    final id = await db.duplicateRecord(r, at: DateTime.now());
+    island.showUndo('Duplicated · ${_nameOf(r)}', () => db.deleteRecord(id));
+  }
+
+  void _openInGroup(RecordRow r) {
+    final mirror = ref
+        .read(recordMirrorsProvider)
+        .valueOrNull?[r.groupExpenseId];
+    if (mirror != null) {
+      AppRoute.push(context, GroupDetailPage(groupId: mirror.groupId));
+    } else {
+      // The group row has not synced down yet: the group-mode form is the
+      // other way into the same expense.
+      openRecordForm(context, type: r.type, existing: r);
+    }
+  }
+
+  Future<void> _pickCustomRange() async {
+    final now = DateTime.now();
+    final current = isCustomRange(_range) ? _range.resolve(now) : null;
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      initialDateRange: current,
+    );
+    if (picked == null || !mounted) return;
+    final end = DateTime(
+      picked.end.year,
+      picked.end.month,
+      picked.end.day + 1,
+    ).subtract(const Duration(microseconds: 1));
+    _update(() {
+      _range = DateRangeFilter.custom(picked.start, end);
+      _panel = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    // Deep-link from global search: arrive with the query already applied and
-    // the field open.
-    // Deep-link from global search. Uses `watch`, not `listen`: the shell's
-    // PageView builds pages lazily, so a page that had never been built yet
-    // would miss the change entirely — `listen` only fires on transitions
-    // observed while already listening. Applying post-frame (setState is
-    // illegal during build) and clearing the provider makes this run once.
+    // Re-tapping Activity in the dock scrolls to the top. This list owns its
+    // controller, so the shell's PrimaryScrollController doesn't reach it.
+    ref.listen<ShellReselect?>(shellReselectProvider, (_, e) {
+      if (e?.tab != ShellTab.records || !_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        0,
+        duration: AppMotion.resolve(context, AppMotion.med),
+        curve: AppMotion.emphasized,
+      );
+    });
+    // Deep-link from global search. `watch`, not `listen`: the shell builds
+    // pages lazily, so a page that had never been built would miss a change
+    // it was not yet listening for. Applied post-frame (setState is illegal
+    // during build) and cleared, so it runs once.
     final pending = ref.watch(pendingSearchProvider);
     if (pending != null && pending.tab == 1) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        setState(() {
+        _update(() {
           _query = pending.query;
           _searchController.text = pending.query;
           if (pending.recordsType != null) _filter = pending.recordsType!;
-          if (pending.categoryId != null) {
-            _selectedCategoryIds = {pending.categoryId!};
-          }
-          _limit = _pageSize;
+          if (pending.categoryId != null) _categoryIds = {pending.categoryId!};
         });
         _searchAnim.value = 1;
         ref.read(searchBackInterceptorProvider.notifier).state = _closeSearch;
@@ -210,294 +307,539 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
       });
     }
 
+    // A filtered open from Home / Insights. Same watch-then-consume pattern,
+    // for the same reason.
+    final request = ref.watch(activityFilterProvider);
+    if (request != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final r = ref.read(activityFilterProvider.notifier).consume();
+        if (r == null) return; // another frame already applied it
+        setState(() => _apply(r));
+        if (_scrollController.hasClients) _scrollController.jumpTo(0);
+      });
+    }
+
     final records = ref.watch(filteredRecordsProvider(_currentQuery()));
     final currency = ref.watch(currencyProvider);
-    // Unlimited, so the board stays exact regardless of pagination — and it
-    // carries the same query so list and totals can never disagree.
-    final totals = ref.watch(filteredTotalsProvider(RecordsTotalsQuery(
-      type: _filter,
-      range: _range,
-      categoryIds: categoryKey(_selectedCategoryIds),
-      query: _query,
-    )));
+    // Unlimited, so the strip stays exact regardless of pagination; same
+    // filter fields as the list, so the two can never disagree.
+    final totals = ref.watch(
+      filteredTotalsProvider(
+        RecordsTotalsQuery(
+          type: _filter,
+          range: _range,
+          categoryIds: categoryKey(_categoryIds),
+          query: _query,
+        ),
+      ),
+    );
     if (records.hasValue) _lastItems = records.value;
     if (totals.hasValue) _lastTotals = totals.value;
 
-    // Changing the query changes the autoDispose family key, which means a
-    // brand-new provider starting in AsyncLoading — a spinner flash on every
-    // keystroke. Substitute the last good value and dim instead.
-    final effectiveRecords = records.hasValue
-        ? records
-        : (_lastItems != null
-            ? AsyncData<List<RecordRow>>(_lastItems!)
-            : records);
-    final effectiveTotals = totals.hasValue
-        ? totals
-        : (_lastTotals != null
-            ? AsyncData<RecordsTotals>(_lastTotals!)
-            : totals);
+    // A new autoDispose key starts in AsyncLoading. Keep the last good value
+    // and dim it rather than flashing a spinner on every keystroke.
+    final items = records.valueOrNull ?? _lastItems;
+    final shownTotals = totals.valueOrNull ?? _lastTotals;
     final isStale = records.isLoading && _lastItems != null;
 
-    return Scaffold(
-      // Content passes beneath the glass bar; without this the bar has
-      // nothing to blur and the effect is an expensive flat fill.
-      extendBodyBehindAppBar: true,
-      appBar: SearchableAppBar(
-        title: 'Records',
-        animation: _searchAnim,
-        controller: _searchController,
-        focusNode: _searchFocus,
-        query: _query,
-        onQueryChanged: (raw) =>
-            _searchDebounce(() => mounted ? _setQuery(raw) : null),
-        onSubmitted: (raw) => _searchDebounce.flush(() => _setQuery(raw)),
-        onOpen: _openSearch,
-        onClose: _closeSearch,
-        onClear: _clearSearch,
-        actions: [
-          IconButton(
-            tooltip: 'Filter',
-            onPressed: _openFilterSheet,
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Icon(AppIcons.filter),
-                if (_hasActiveFilters)
-                  Positioned(
-                    right: -2,
-                    top: -2,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: context.palette.label,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Add record',
-            icon: const Icon(AppIcons.add),
-            onPressed: () => openAddRecordSheet(context),
-          ),
-        ],
-      ),
-      body: HeroScope(
-        name: 'records',
-        child: SafeArea(
-        // top: false — the list applies the inset itself as padding, so
-        // rows scroll *under* the bar instead of stopping below it.
-        top: false,
-        bottom: false,
-        child: RefreshIndicator(
-          color: context.palette.label,
-          onRefresh: () async {
-            ref.invalidate(filteredRecordsProvider);
-            ref.invalidate(filteredTotalsProvider);
-            await ref.read(filteredRecordsProvider(_currentQuery()).future);
-          },
-          child: AnimatedOpacity(
-            opacity: isStale ? 0.55 : 1,
-            duration: AppMotion.fast,
-            child: XSwitcher(
-          child: effectiveRecords.when(
-            skipLoadingOnReload: true,
-            loading: () => const DelayedVisible(
-                key: ValueKey('rec-loading'),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(AppSpacing.cozy, AppSpacing.md, AppSpacing.cozy, 0),
-                  child: SkeletonRows(),
-                )),
-            error: (e, _) =>
-                Center(key: const ValueKey('rec-error'), child: Text('$e')),
-            data: (items) {
-              // Track count for scroll listener (safe direct mutation — no rebuild).
-              _lastCount = items.length;
-
-              if (items.isEmpty) {
-                return EmptyState(
-                  icon: _query != null
-                      ? AppIcons.noResults
-                      : AppIcons.records,
-                  title: _query != null
-                      ? 'No records match "$_query"'
-                      : _hasActiveFilters
-                          ? 'No records here'
-                          : 'No records yet',
-                  message: _query != null
-                      ? 'Try a different word or clear the search.'
-                      : _hasActiveFilters
-                          ? 'Try adjusting your filters.'
-                          : 'Track your first expense or income.',
-                  actionLabel: (_query == null && !_hasActiveFilters)
-                      ? 'Add a record'
-                      : null,
-                  onAction: (_query == null && !_hasActiveFilters)
-                      ? () => openAddRecordSheet(context)
-                      : null,
-                ).scrollable(context);
-              }
-
-              final groups = _groupByDay(items);
-              final mayHaveMore = items.length >= _limit;
-
-              return ListView.builder(
-                key: const ValueKey('rec-list'),
-                controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(),
-                // Status bar inset *plus* the toolbar: rows still scroll under
-                // the glass bar, but at rest the first one clears it.
-                padding: EdgeInsets.only(
-                    top: MediaQuery.paddingOf(context).top + kToolbarHeight,
-                    bottom: AppSpacing.navClearance),
-                itemCount: groups.length + 2,
-                itemBuilder: (_, i) {
-                  // ── Totals strip (index 0) ────────────────────────────────
-                  if (i == 0) {
-                    return effectiveTotals.maybeWhen(
-                      data: (t) => t.incomeMinor == 0 && t.expenseMinor == 0
-                          ? const SizedBox.shrink()
-                          : _recordsBoard(context, t, currency),
-                      orElse: () => const SizedBox.shrink(),
-                    );
-                  }
-
-                  // ── Footer (last index) ───────────────────────────────────
-                  if (i == groups.length + 1) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                      child: Center(
-                        child: mayHaveMore
-                            ? SizedBox(
-                                width: AppSpacing.xl,
-                                height: AppSpacing.xl,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: context.palette.label,
-                                ),
-                              )
-                            : Text(
-                                '${items.length} record${items.length == 1 ? '' : 's'} total',
-                                style: AppTextStyles.caption
-                                    .copyWith(color: context.inkMuted),
-                              ),
-                      ),
-                    );
-                  }
-
-                  // ── Day group (shifted by 1) ──────────────────────────────
-                  final g = groups[i - 1];
-                  final dayNet = g.items.fold<int>(
-                    0,
-                    (s, r) => s +
-                        (r.type == RecordType.income
-                            ? r.amountMinor
-                            : r.type == RecordType.expense
-                                ? -r.amountMinor
-                                : 0),
-                  );
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.tight),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(formatDayHeader(g.day).toUpperCase(),
-                                style: AppTextStyles.overline
-                                    .copyWith(color: context.inkMuted)),
-                            if (dayNet != 0)
-                              Text(
-                                '${dayNet > 0 ? '+' : '−'} ${formatMoney(dayNet.abs(), currency)}',
-                                style: AppTextStyles.caption.copyWith(
-                                  color: dayNet > 0
-                                      ? context.palette.positive
-                                      : context.inkMuted,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      for (final r in g.items)
-                        FadeIn(
-                          key: ValueKey('fade-${r.id}'),
-                          child: Dismissible(
-                            key: ValueKey(r.id),
-                            direction: DismissDirection.endToStart,
-                            background: Container(
-                              color:
-                                  context.palette.negative.withValues(alpha: 0.1),
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.xxl),
-                              child: Icon(AppIcons.delete,
-                                  color: context.palette.negative),
-                            ),
-                            confirmDismiss: (_) {
-                              // A shared expense belongs to the group: refuse
-                              // the swipe and point at the form, which can
-                              // "Delete for everyone".
-                              if (r.groupExpenseId != null) {
-                                ScaffoldMessenger.of(context)
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(const SnackBar(
-                                      content: Text(
-                                          'Shared expense — open it to edit or delete for everyone')));
-                                return Future.value(false);
-                              }
-                              return confirmDestructive(
-                                context,
-                                title: 'Delete record?',
-                                message: 'This action cannot be undone.',
-                              );
-                            },
-                            // confirmDestructive already fired the haptic.
-                            onDismissed: (_) async {
-                              try {
-                                await ref
-                                    .read(databaseProvider)
-                                    .deleteRecord(r.id);
-                              } on GroupMirrorLockedException {
-                                // Became a mirror between confirm and delete
-                                // (a sync landed). The row stays.
-                              }
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.cozy),
-                              child:
-                                  RecordTile(record: r, currency: currency),
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              );
-            },
-          ),
-          ),
-          ),
+    return HeroScope(
+      name: 'records',
+      child: LargeTitleScaffold(
+        title: 'Activity',
+        controller: _scrollController,
+        pinTopInset: true,
+        appBarBuilder: (context, compactTitleOpacity) => SearchableAppBar(
+          title: 'Activity',
+          titleOpacity: compactTitleOpacity,
+          animation: _searchAnim,
+          controller: _searchController,
+          focusNode: _searchFocus,
+          query: _query,
+          onQueryChanged: (raw) =>
+              _searchDebounce(() => mounted ? _setQuery(raw) : null),
+          onSubmitted: (raw) => _searchDebounce.flush(() => _setQuery(raw)),
+          onOpen: _openSearch,
+          onClose: _closeSearch,
+          onClear: _clearSearch,
+          actions: const [],
         ),
-      ),
+        onRefresh: () async {
+          ref.invalidate(filteredRecordsProvider);
+          ref.invalidate(filteredTotalsProvider);
+          await ref.read(filteredRecordsProvider(_currentQuery()).future);
+        },
+        slivers: [
+          SliverToBoxAdapter(child: _toolbar(context)),
+          SliverToBoxAdapter(child: _panelArea(context)),
+          if (shownTotals != null && items != null && items.isNotEmpty)
+            SliverToBoxAdapter(child: _SummaryStrip(totals: shownTotals)),
+          ...switch ((items, records)) {
+            (final list?, _) => _content(context, list, isStale, currency),
+            (null, AsyncError()) => [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  icon: AppIcons.errorOutline,
+                  title: "Couldn't load your activity",
+                  message:
+                      'Your records are safe on this device. '
+                      'Try again in a moment.',
+                  actionLabel: 'Retry',
+                  onAction: () => ref.invalidate(filteredRecordsProvider),
+                ),
+              ),
+            ],
+            _ => [
+              const SliverToBoxAdapter(
+                child: DelayedVisible(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                    child: SkeletonRows(),
+                  ),
+                ),
+              ),
+            ],
+          },
+        ],
       ),
     );
   }
 
-  List<_DayGroup> _groupByDay(List<RecordRow> items) {
-    final map = <DateTime, List<RecordRow>>{};
-    for (final r in items) {
-      final d =
-          DateTime(r.occurredAt.year, r.occurredAt.month, r.occurredAt.day);
-      map.putIfAbsent(d, () => []).add(r);
+  // ── Toolbar ────────────────────────────────────────────────────────────────
+
+  String _typeLabel() => _filter == RecordsFilter.expenseOnly
+      ? 'Expenses'
+      : _filter == RecordsFilter.incomeOnly
+      ? 'Income'
+      : 'All types';
+
+  String _categoryLabel() {
+    if (_categoryIds.isEmpty) return 'Category';
+    if (_categoryIds.length > 1) return '${_categoryIds.length} categories';
+    return ref.read(categoryMapProvider)[_categoryIds.first]?.name ??
+        '1 category';
+  }
+
+  String _sortLabel() => switch (_sort) {
+    RecordSort.newest => 'Newest',
+    RecordSort.oldest => 'Oldest',
+    RecordSort.largest => 'Largest',
+  };
+
+  Widget _toolbar(BuildContext context) {
+    // Rebuild when category names change (the chip may show one).
+    ref.watch(categoryMapProvider);
+    final now = DateTime.now();
+    final chips = [
+      _ToolbarChip(
+        name: 'Date range',
+        label: activityRangeLabel(_range, now),
+        // The range always constrains the list unless it is all time, so it
+        // reads as active: the old page hid it in a sheet (audit #1).
+        active: !isAllTime(_range),
+        open: _panel == _Panel.range,
+        onTap: () => _togglePanel(_Panel.range),
+      ),
+      _ToolbarChip(
+        name: 'Type',
+        label: _typeLabel(),
+        active: _filter != RecordsFilter.all,
+        open: _panel == _Panel.type,
+        onTap: () => _togglePanel(_Panel.type),
+      ),
+      _ToolbarChip(
+        name: 'Category',
+        label: _categoryLabel(),
+        active: _categoryIds.isNotEmpty,
+        open: _panel == _Panel.category,
+        onTap: () => _togglePanel(_Panel.category),
+      ),
+      _ToolbarChip(
+        name: 'Sort',
+        label: _sortLabel(),
+        active: _sort != RecordSort.newest,
+        open: _panel == _Panel.sort,
+        onTap: () => _togglePanel(_Panel.sort),
+      ),
+    ];
+    return SizedBox(
+      height: MediaQuery.textScalerOf(context).scale(AppSpacing.tapTarget),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        itemCount: chips.length,
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
+        itemBuilder: (_, i) => chips[i],
+      ),
+    );
+  }
+
+  Widget _panelArea(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final panel = _panel;
+    return AnimatedSize(
+      duration: reduced ? AppMotion.reducedFade : AppMotion.height,
+      curve: AppMotion.heightCurve,
+      alignment: Alignment.topCenter,
+      child: panel == null
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.xs,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
+              child: Container(
+                width: double.infinity,
+                decoration: groupedCardDecoration(context.palette),
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: FadeIn(
+                  key: ValueKey(panel),
+                  child: _panelContent(panel),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _choices(List<(String, bool, VoidCallback)> options) => Wrap(
+    spacing: AppSpacing.sm,
+    runSpacing: AppSpacing.sm,
+    children: [
+      for (final (label, selected, onTap) in options)
+        PillChip(label: label, selected: selected, onTap: onTap),
+    ],
+  );
+
+  Widget _panelContent(_Panel panel) {
+    switch (panel) {
+      case _Panel.range:
+        final now = DateTime.now();
+        final presets = <(String, DateRangeFilter)>[
+          ('This month', activityThisMonth(now)),
+          ('Last month', activityMonthOf(now.year, now.month - 1)),
+          ('Last 7 days', DateRangeFilter.week),
+          ('Last 30 days', DateRangeFilter.month),
+          ('This year', DateRangeFilter.calendarYear(now.year)),
+          ('All time', DateRangeFilter.all),
+        ];
+        final isPreset = presets.any((e) => e.$2 == _range);
+        return _choices([
+          for (final (label, range) in presets)
+            (
+              label,
+              _range == range,
+              () => _update(() {
+                _range = range;
+                _panel = null;
+              }),
+            ),
+          (
+            isPreset || !isCustomRange(_range)
+                ? 'Custom…'
+                : activityRangeLabel(_range, now),
+            !isPreset && isCustomRange(_range),
+            _pickCustomRange,
+          ),
+        ]);
+      case _Panel.type:
+        return _choices([
+          for (final (label, f) in const [
+            ('All types', RecordsFilter.all),
+            ('Expenses', RecordsFilter.expenseOnly),
+            ('Income', RecordsFilter.incomeOnly),
+          ])
+            (
+              label,
+              _filter == f,
+              () => _update(() {
+                _filter = f;
+                _panel = null;
+              }),
+            ),
+        ]);
+      case _Panel.category:
+        // Multi-select, so the panel stays open while picking.
+        return CategoryFilterSection(
+          selected: _categoryIds,
+          hint: 'e.g. Food, Transport',
+          onChanged: (ids) => _update(() => _categoryIds = ids),
+        );
+      case _Panel.sort:
+        return _choices([
+          for (final (label, s) in const [
+            ('Newest first', RecordSort.newest),
+            ('Oldest first', RecordSort.oldest),
+            ('Largest first', RecordSort.largest),
+          ])
+            (
+              label,
+              _sort == s,
+              () => _update(() {
+                _sort = s;
+                _panel = null;
+              }),
+            ),
+        ]);
     }
-    final keys = map.keys.toList()..sort((a, b) => b.compareTo(a));
-    return [for (final k in keys) _DayGroup(k, map[k]!)];
+  }
+
+  // ── List ───────────────────────────────────────────────────────────────────
+
+  List<Widget> _content(
+    BuildContext context,
+    List<RecordRow> items,
+    bool isStale,
+    CurrencyOption currency,
+  ) {
+    _lastCount = items.length;
+    if (items.isEmpty) {
+      return [SliverFillRemaining(hasScrollBody: false, child: _emptyState())];
+    }
+    final mayHaveMore = items.length >= _limit;
+    final scaler = MediaQuery.textScalerOf(context);
+    final headerExtent =
+        scaler.scale(AppTextStyles.sectionHeader.fontSize!) * 1.5 +
+        AppSpacing.lg +
+        AppSpacing.sm;
+
+    final sections = <Widget>[];
+    if (_sort == RecordSort.largest) {
+      // Amount order cuts across days, so one section without day headers.
+      sections.add(
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.lg,
+              AppSpacing.xl,
+              AppSpacing.sm,
+            ),
+            child: SectionHeader('Largest first'),
+          ),
+        ),
+      );
+      sections.add(_section(items, currency, showTime: false));
+    } else {
+      for (final g in _groupByDay(items)) {
+        sections.add(
+          SliverMainAxisGroup(
+            key: ValueKey(g.day),
+            slivers: [
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _DayHeader(
+                  label: _dayLabel(g.day),
+                  total: g.items.fold<int>(0, (s, r) => s + cashDelta(r)),
+                  extent: headerExtent,
+                ),
+              ),
+              _section(g.items, currency, showTime: true),
+            ],
+          ),
+        );
+      }
+    }
+
+    return [
+      SliverAnimatedOpacity(
+        opacity: isStale ? 0.55 : 1,
+        duration: AppMotion.fast,
+        sliver: SliverMainAxisGroup(
+          slivers: [
+            ...sections,
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                child: Center(
+                  child: mayHaveMore
+                      ? SizedBox.square(
+                          dimension: AppSpacing.xl,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: context.palette.label,
+                          ),
+                        )
+                      : Text(
+                          '${items.length} record${items.length == 1 ? '' : 's'}',
+                          style: AppTextStyles.caption.copyWith(
+                            color: context.palette.labelSecondary,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Widget _section(
+    List<RecordRow> rows,
+    CurrencyOption currency, {
+    required bool showTime,
+  }) {
+    return SliverGroupedSection(
+      itemCount: rows.length,
+      itemBuilder: (context, i) => _row(
+        rows[i],
+        currency,
+        showTime: showTime,
+        first: i == 0,
+        last: i == rows.length - 1,
+      ),
+    );
+  }
+
+  Widget _row(
+    RecordRow r,
+    CurrencyOption currency, {
+    required bool showTime,
+    required bool first,
+    required bool last,
+  }) {
+    final isMirror = r.groupExpenseId != null;
+    // A copy of a mirror would be neither a share nor a payment; duplicating
+    // one makes no sense, so only plain records offer it.
+    final canDuplicate = !isMirror && r.projectPaymentId == null;
+    Widget row = SwipeActionRow(
+      key: ValueKey('swipe-${r.id}-$_swipeEpoch'),
+      startAction: canDuplicate
+          ? SwipeAction(
+              icon: AppIcons.copy,
+              label: 'Duplicate',
+              collapsesRow: false,
+              onCommit: () => _duplicate(r),
+            )
+          : null,
+      // A shared expense belongs to the group: deleting it here would remove
+      // it for nobody else, so the swipe points at the group instead.
+      endAction: isMirror
+          ? SwipeAction(
+              icon: AppIcons.groups,
+              label: 'Open in group',
+              collapsesRow: false,
+              onCommit: () => _openInGroup(r),
+            )
+          : SwipeAction(
+              icon: AppIcons.delete,
+              label: 'Delete',
+              destructive: true,
+              onCommit: () => _delete(r),
+            ),
+      child: ColoredBox(
+        // Opaque, so the revealed action never shows through the row.
+        color: context.palette.card,
+        child: RecordTile(record: r, currency: currency, showTime: showTime),
+      ),
+    );
+    if (first || last) {
+      // The section's card does not clip; the swipe background would
+      // otherwise square off its rounded corners.
+      const radius = Radius.circular(kGroupedRadius);
+      row = ClipRRect(
+        borderRadius: BorderRadius.vertical(
+          top: first ? radius : Radius.zero,
+          bottom: last ? radius : Radius.zero,
+        ),
+        child: row,
+      );
+    }
+    return row;
+  }
+
+  static String _dayLabel(DateTime day) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (day == today) return 'Today';
+    if (day == today.subtract(const Duration(days: 1))) return 'Yesterday';
+    return formatDayHeader(day);
+  }
+
+  List<_DayGroup> _groupByDay(List<RecordRow> items) {
+    // Rows arrive sorted (newest or oldest first), so days come out in order.
+    final groups = <_DayGroup>[];
+    for (final r in items) {
+      final d = DateTime(
+        r.occurredAt.year,
+        r.occurredAt.month,
+        r.occurredAt.day,
+      );
+      if (groups.isEmpty || groups.last.day != d) groups.add(_DayGroup(d, []));
+      groups.last.items.add(r);
+    }
+    return groups;
+  }
+
+  // ── Empty state ────────────────────────────────────────────────────────────
+
+  Widget _emptyState() {
+    final now = DateTime.now();
+    final allTime = isAllTime(_range);
+    final rangePhrase = activityRangePhrase(_range, now);
+    void showAllTime() => _update(() => _range = DateRangeFilter.all);
+    void clearFilters() => _update(() {
+      _filter = RecordsFilter.all;
+      _categoryIds = {};
+    });
+
+    if (_query != null) {
+      return EmptyState(
+        icon: AppIcons.noResults,
+        title: [
+          'No records match "$_query"',
+          rangePhrase,
+        ].where((s) => s.isNotEmpty).join(' '),
+        message: 'Try a different word or clear the search.',
+        actionLabel: allTime ? null : 'Show all time',
+        onAction: allTime ? null : showAllTime,
+        secondaryLabel: 'Clear search',
+        onSecondary: _clearSearch,
+      );
+    }
+
+    // Only an unfiltered, all-time list is truly empty. The default month is
+    // a filter too: the old page called that "No records yet" (audit #1).
+    if (allTime && !_narrowed) {
+      return EmptyState(
+        icon: AppIcons.records,
+        title: 'No records yet',
+        message: 'Track your first expense or income.',
+        actionLabel: 'Add a record',
+        onAction: () => openAddRecordSheet(context),
+      );
+    }
+
+    final subject = _filter == RecordsFilter.expenseOnly
+        ? 'No expenses'
+        : _filter == RecordsFilter.incomeOnly
+        ? 'No income'
+        : 'Nothing';
+    final catPhrase = _categoryIds.isEmpty
+        ? ''
+        : _categoryIds.length == 1
+        ? 'in ${ref.read(categoryMapProvider)[_categoryIds.first]?.name ?? 'this category'}'
+        : 'in ${_categoryIds.length} categories';
+    final title = [
+      subject,
+      catPhrase,
+      rangePhrase,
+    ].where((s) => s.isNotEmpty).join(' ');
+
+    return EmptyState(
+      icon: AppIcons.noFilterMatch,
+      title: title,
+      message: allTime
+          ? 'Try fewer filters.'
+          : 'Records from other dates are hidden by the date filter.',
+      actionLabel: allTime ? 'Clear filters' : 'Show all time',
+      onAction: allTime ? clearFilters : showAllTime,
+      secondaryLabel: !allTime && _narrowed ? 'Clear filters' : null,
+      onSecondary: !allTime && _narrowed ? clearFilters : null,
+    );
   }
 }
 
@@ -507,344 +849,166 @@ class _DayGroup {
   _DayGroup(this.day, this.items);
 }
 
-// ── Filter sheet ──────────────────────────────────────────────────────────────
+// ── Toolbar chip ──────────────────────────────────────────────────────────────
 
-class _FilterSheet extends ConsumerStatefulWidget {
-  const _FilterSheet({
-    required this.initialType,
-    required this.initialCategoryIds,
-    required this.initialRange,
-    required this.onChanged,
-    required this.onReset,
+/// A filter chip that opens an inline panel. Ink when its filter narrows the
+/// list, card with a hairline otherwise. 48dp target, smaller visual.
+class _ToolbarChip extends StatelessWidget {
+  const _ToolbarChip({
+    required this.name,
+    required this.label,
+    required this.active,
+    required this.open,
+    required this.onTap,
   });
-  final RecordsFilter initialType;
-  final Set<String> initialCategoryIds;
-  final DateRangeFilter initialRange;
-  final void Function(RecordsFilter, Set<String>, DateRangeFilter) onChanged;
-  final VoidCallback onReset;
 
-  @override
-  ConsumerState<_FilterSheet> createState() => _FilterSheetState();
-}
-
-class _FilterSheetState extends ConsumerState<_FilterSheet> {
-  late RecordsFilter _type;
-  late Set<String> _categoryIds;
-  late DateRangeFilter _quickRange;
-  bool _isCustom = false;
-  DateTime? _customStart;
-  DateTime? _customEnd;
-
-  @override
-  void initState() {
-    super.initState();
-    _type = widget.initialType;
-    _categoryIds = {...widget.initialCategoryIds};
-    if (isCustomRange(widget.initialRange)) {
-      _isCustom = true;
-      final r = widget.initialRange.resolve(DateTime.now());
-      _customStart = r.start;
-      _customEnd = r.end;
-      _quickRange = DateRangeFilter.month;
-    } else {
-      _quickRange = widget.initialRange;
-    }
-  }
-
-  DateRangeFilter get _effectiveRange {
-    if (_isCustom && _customStart != null && _customEnd != null) {
-      return DateRangeFilter.custom(_customStart!, _customEnd!);
-    }
-    return _isCustom ? _quickRange : _quickRange;
-  }
-
-  bool get _hasActiveFilters =>
-      _type != RecordsFilter.all ||
-      _categoryIds.isNotEmpty ||
-      _isCustom ||
-      _quickRange != DateRangeFilter.month;
-
-  void _notify() =>
-      widget.onChanged(_type, _categoryIds, _effectiveRange);
-
-  void _reset() {
-    setState(() {
-      _type = RecordsFilter.all;
-      _categoryIds = {};
-      _quickRange = DateRangeFilter.month;
-      _isCustom = false;
-      _customStart = null;
-      _customEnd = null;
-    });
-    widget.onReset();
-  }
-
-  Future<void> _pickDate({required bool isStart}) async {
-    final now = DateTime.now();
-    final initial = isStart
-        ? (_customStart ?? now)
-        : (_customEnd ?? _customStart ?? now);
-    final firstDate =
-        isStart ? DateTime(2020) : (_customStart ?? DateTime(2020));
-
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial.isAfter(now) ? now : initial,
-      firstDate: firstDate,
-      lastDate: now,
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      if (isStart) {
-        _customStart = picked;
-        if (_customEnd != null && _customEnd!.isBefore(picked)) {
-          _customEnd = null;
-        }
-      } else {
-        _customEnd = picked;
-      }
-    });
-    _notify();
-  }
+  /// What the chip filters, for screen readers ("Date range").
+  final String name;
+  final String label;
+  final bool active;
+  final bool open;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-
-    return GlassSheet(
-      padding:
-          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxxl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Drag handle
-              Center(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: context.hairline,
-                    borderRadius: BorderRadius.circular(AppRadii.handle),
+    final p = context.palette;
+    final fg = active ? p.card : p.label;
+    return Semantics(
+      button: true,
+      expanded: open,
+      label: '$name: $label',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(
+          widthFactor: 1,
+          child: AnimatedContainer(
+            duration: AppMotion.fast,
+            curve: AppMotion.enter,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.tight,
+              AppSpacing.sm,
+              AppSpacing.tight,
+            ),
+            decoration: BoxDecoration(
+              color: active ? p.label : p.card,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+              border: Border.all(
+                color: active ? p.label : p.hairline,
+                width: kHairlineWidth,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: AppTextStyles.rowDetail.copyWith(
+                    color: fg,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-
-              // Title row + reset icon
-              Row(
-                children: [
-                  Text('Filter Records',
-                      style: AppTextStyles.headline
-                          .copyWith(color: context.ink)),
-                  const Spacer(),
-                  AnimatedOpacity(
-                    opacity: _hasActiveFilters ? 1.0 : 0.0,
-                    duration: AppMotion.fast,
-                    child: TapTarget(
-                      onTap: _hasActiveFilters ? _reset : null,
-                      label: 'Reset filters',
-                      child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.sm),
-                        decoration: BoxDecoration(
-                          color: context.hairline,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(AppIcons.refresh,
-                            size: AppIconSize.dense, color: context.ink),
-                      ),
-                    ),
+                const SizedBox(width: AppSpacing.xxs),
+                AnimatedRotation(
+                  turns: open ? 0.5 : 0,
+                  duration: AppMotion.fast,
+                  curve: AppMotion.enter,
+                  child: Icon(
+                    AppIcons.dropdown,
+                    size: AppIconSize.sm,
+                    color: fg,
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xxl),
-
-              // ── Type ──────────────────────────────────────────────────────
-              _sectionLabel('Type'),
-              const SizedBox(height: AppSpacing.snug),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  PillChip(
-                    label: 'All',
-                    selected: _type == RecordsFilter.all,
-                    onTap: () {
-                      setState(() => _type = RecordsFilter.all);
-                      _notify();
-                    },
-                  ),
-                  PillChip(
-                    label: 'Income',
-                    selected: _type == RecordsFilter.incomeOnly,
-                    onTap: () {
-                      setState(() => _type = RecordsFilter.incomeOnly);
-                      _notify();
-                    },
-                  ),
-                  PillChip(
-                    label: 'Expense',
-                    selected: _type == RecordsFilter.expenseOnly,
-                    onTap: () {
-                      setState(() => _type = RecordsFilter.expenseOnly);
-                      _notify();
-                    },
-                  ),
-                ],
-              ),
-
-              // ── Category ──────────────────────────────────────────────────
-              const SizedBox(height: AppSpacing.xl),
-              CategoryFilterSection(
-                selected: _categoryIds,
-                hint: 'e.g. Food, Transport',
-                onChanged: (ids) {
-                  setState(() => _categoryIds = ids);
-                  _notify();
-                },
-              ),
-
-              // ── Date range ────────────────────────────────────────────────
-              const SizedBox(height: AppSpacing.xl),
-              _sectionLabel('Date Range'),
-              const SizedBox(height: AppSpacing.snug),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  PillChip(
-                    label: '1W',
-                    selected:
-                        !_isCustom && _quickRange == DateRangeFilter.week,
-                    onTap: () {
-                      setState(() {
-                        _isCustom = false;
-                        _quickRange = DateRangeFilter.week;
-                      });
-                      _notify();
-                    },
-                  ),
-                  PillChip(
-                    label: '1M',
-                    selected:
-                        !_isCustom && _quickRange == DateRangeFilter.month,
-                    onTap: () {
-                      setState(() {
-                        _isCustom = false;
-                        _quickRange = DateRangeFilter.month;
-                      });
-                      _notify();
-                    },
-                  ),
-                  PillChip(
-                    label: '1Y',
-                    selected:
-                        !_isCustom && _quickRange == DateRangeFilter.year,
-                    onTap: () {
-                      setState(() {
-                        _isCustom = false;
-                        _quickRange = DateRangeFilter.year;
-                      });
-                      _notify();
-                    },
-                  ),
-                  PillChip(
-                    label: 'Custom',
-                    selected: _isCustom,
-                    onTap: () {
-                      setState(() => _isCustom = !_isCustom);
-                      _notify();
-                    },
-                  ),
-                ],
-              ),
-
-              // ── Custom date pickers ────────────────────────────────────────
-              AnimatedSize(
-                duration: AppMotion.med,
-                curve: AppMotion.enter,
-                alignment: Alignment.topCenter,
-                child: _isCustom
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.md),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _DateTile(
-                                label: 'From',
-                                date: _customStart,
-                                onTap: () => _pickDate(isStart: true),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: _DateTile(
-                                label: 'To',
-                                date: _customEnd,
-                                onTap: () => _pickDate(isStart: false),
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    : const SizedBox(width: double.infinity),
-              ),
-
-              const SizedBox(height: AppSpacing.sm),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-
-  Widget _sectionLabel(String text) => Text(
-        text,
-        style: AppTextStyles.rowTitle.copyWith(color: context.ink),
-      );
 }
 
-// ── Date picker tile ──────────────────────────────────────────────────────────
+// ── Summary strip ─────────────────────────────────────────────────────────────
 
-class _DateTile extends StatelessWidget {
-  const _DateTile(
-      {required this.label, required this.date, required this.onTap});
-  final String label;
-  final DateTime? date;
-  final VoidCallback onTap;
+/// In / Out / Net / Count for the whole filter (unlimited totals provider),
+/// so it stays exact however far the list has paginated.
+class _SummaryStrip extends StatelessWidget {
+  const _SummaryStrip({required this.totals});
+
+  final RecordsTotals totals;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
+    final p = context.palette;
+    final net = totals.netMinor;
+    Widget cell(String label, Widget value) => Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          FittedBox(fit: BoxFit.scaleDown, child: value),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xs,
+        AppSpacing.lg,
+        AppSpacing.xs,
+      ),
       child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: AppSpacing.cozy, vertical: AppSpacing.md),
-        decoration: BoxDecoration(
-          border: Border.all(color: context.hairline),
-          borderRadius: BorderRadius.circular(AppRadii.chip),
+        decoration: groupedCardDecoration(p),
+        padding: const EdgeInsets.symmetric(
+          vertical: AppSpacing.md,
+          horizontal: AppSpacing.sm,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Text(label,
-                style: AppTextStyles.micro.copyWith(color: context.inkMuted)),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              children: [
-                Icon(AppIcons.calendar,
-                    size: AppIconSize.xs, color: context.inkSubtle),
-                const SizedBox(width: AppSpacing.tight),
-                Text(
-                  date != null ? formatShortDate(date!) : 'Select',
-                  style: AppTextStyles.body.copyWith(
-                    color:
-                        date != null ? context.ink : context.inkSubtle,
-                  ),
-                ),
-              ],
+            cell(
+              'In',
+              AppRollingMoney(
+                minor: totals.incomeMinor,
+                color: p.positive,
+                style: AppTextStyles.amount,
+                semanticsPrefix: 'In',
+              ),
+            ),
+            cell(
+              'Out',
+              AppRollingMoney(
+                minor: totals.expenseMinor,
+                style: AppTextStyles.amount,
+                semanticsPrefix: 'Out',
+              ),
+            ),
+            cell(
+              'Net',
+              AppRollingMoney(
+                minor: net,
+                showPlus: true,
+                // Green only when money came in on balance; a net spend is
+                // the ordinary case and stays ink, with its "−".
+                color: net > 0 ? p.positive : p.label,
+                style: AppTextStyles.amount,
+                semanticsPrefix: 'Net',
+              ),
+            ),
+            cell(
+              'Count',
+              Text(
+                '${totals.count}',
+                style: AppTextStyles.amount.copyWith(color: p.label),
+              ),
             ),
           ],
         ),
@@ -853,27 +1017,52 @@ class _DateTile extends StatelessWidget {
   }
 }
 
-// ── Totals strip ──────────────────────────────────────────────────────────────
+// ── Sticky day header ─────────────────────────────────────────────────────────
 
-Widget _recordsBoard(
-    BuildContext context, RecordsTotals totals, CurrencyOption currency) {
-  final net = totals.netMinor;
-  return SummaryBoard(
-    left: BoardStat(
-      icon: AppIcons.income,
-      color: context.palette.positive,
-      label: 'Income',
-      value: formatMoney(totals.incomeMinor, currency),
-    ),
-    middle: BoardStat(
-      icon: AppIcons.expense,
-      color: context.ink,
-      label: 'Expense',
-      value: formatMoney(totals.expenseMinor, currency),
-    ),
-    rightLabel: 'Net',
-    rightValue:
-        '${net >= 0 ? '+' : '−'} ${formatMoney(net.abs(), currency)}',
-    rightColor: net >= 0 ? context.palette.positive : context.ink,
-  );
+/// "Today ········ − Rs 1,200". The total is the sum of the rows' signed
+/// amounts (cash direction, loans included), so it always matches the rows
+/// under it (audit #17). Opaque canvas, so rows scroll beneath it cleanly.
+class _DayHeader extends SliverPersistentHeaderDelegate {
+  _DayHeader({required this.label, required this.total, required this.extent});
+
+  final String label;
+  final int total;
+  final double extent;
+
+  @override
+  double get minExtent => extent;
+  @override
+  double get maxExtent => extent;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
+    final p = context.palette;
+    return ColoredBox(
+      color: p.canvas,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.lg,
+          AppSpacing.xl,
+          AppSpacing.sm,
+        ),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: SectionHeader(
+            label,
+            trailing: AppMoneyText(
+              minor: total,
+              tone: total > 0 ? MoneyTone.positive : MoneyTone.neutral,
+              showSign: total != 0,
+              style: AppTextStyles.sectionHeader,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(_DayHeader old) =>
+      old.label != label || old.total != total || old.extent != extent;
 }

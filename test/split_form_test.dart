@@ -12,7 +12,9 @@ import 'package:xpense_traker/features/account/data/account_providers.dart';
 import 'package:xpense_traker/features/groups/data/group_providers.dart';
 import 'package:xpense_traker/features/groups/data/group_sync.dart';
 import 'package:xpense_traker/features/groups/ui/split_editor_sheet.dart';
+import 'package:xpense_traker/features/records/ui/amount_keypad.dart';
 import 'package:xpense_traker/features/records/ui/record_form_page.dart';
+import 'package:xpense_traker/features/records/data/activity_data.dart';
 import 'package:xpense_traker/features/records/ui/records_list_page.dart';
 
 class _FixedCurrency extends CurrencyNotifier {
@@ -49,6 +51,34 @@ final _members = [
   _member('c', 'Cy'),
   _member('d', 'Dee'),
 ];
+
+/// Types [amount] on the record form's keypad. A key the keypad doesn't have
+/// (the "." for a whole-unit currency) is skipped, as a user couldn't press it.
+Future<void> typeAmount(WidgetTester tester, String amount) async {
+  for (final ch in amount.split('')) {
+    final key = find.byKey(ValueKey('key-$ch'));
+    if (key.evaluate().isEmpty) continue;
+    await tester.ensureVisible(key);
+    await tester.tap(key);
+    await tester.pump();
+  }
+  await tester.pumpAndSettle();
+}
+
+/// Clears the keypad amount (long-press on backspace).
+Future<void> clearAmount(WidgetTester tester) async {
+  final del = find.byKey(const ValueKey('key-del'));
+  await tester.ensureVisible(del);
+  await tester.longPress(del);
+  await tester.pumpAndSettle();
+}
+
+/// The text typed into the record form's amount.
+String amountText(WidgetTester tester) =>
+    tester.widget<AmountDisplay>(find.byType(AmountDisplay)).text;
+
+/// The "Split…" button of the record form (labelled "Split with group").
+final splitButton = find.byTooltip('Split with group');
 
 void main() {
   late AppDatabase db;
@@ -98,21 +128,23 @@ void main() {
     testWidgets('defaults to equal among everyone and tracks the amount',
         (tester) async {
       await pumpForm(tester, overrides());
-      expect(find.text('Split with group'), findsOneWidget);
+      expect(splitButton, findsOneWidget);
       // Off by default: no summary yet.
       expect(find.textContaining('Equally among'), findsNothing);
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(splitButton);
       await tester.pumpAndSettle();
       expect(find.text('Equally among 5'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextFormField).first, '1000');
+      // The amount is typed on step 1; the split card there tracks it.
+      await tester.tap(find.text('Back'));
       await tester.pumpAndSettle();
+      await typeAmount(tester, '1000');
       final owe = formatMoney(20000, currencyByCode('PKR'));
       expect(find.text('Equally among 5 · you owe $owe'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextFormField).first, '500');
-      await tester.pumpAndSettle();
+      await clearAmount(tester);
+      await typeAmount(tester, '500');
       expect(
           find.text(
               'Equally among 5 · you owe ${formatMoney(10000, currencyByCode('PKR'))}'),
@@ -121,15 +153,15 @@ void main() {
 
     testWidgets('is hidden when signed out', (tester) async {
       await pumpForm(tester, overrides(signedIn: false));
-      expect(find.text('Split with group'), findsNothing);
+      expect(splitButton, findsNothing);
     });
 
     testWidgets('is hidden with no group, or only a foreign-currency group',
         (tester) async {
       await pumpForm(tester, overrides(withGroup: false));
-      expect(find.text('Split with group'), findsNothing);
+      expect(splitButton, findsNothing);
       await pumpForm(tester, overrides(groupCurrency: 'EUR'));
-      expect(find.text('Split with group'), findsNothing);
+      expect(splitButton, findsNothing);
     });
 
     testWidgets('is hidden for income', (tester) async {
@@ -141,7 +173,7 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Split with group'), findsNothing);
+      expect(splitButton, findsNothing);
     });
 
     testWidgets('a preset group opens with the toggle on', (tester) async {
@@ -183,15 +215,12 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
 
-      // A third fraction digit is refused by the input formatter.
-      await tester.enterText(find.byType(TextFormField).first, '12.345');
-      expect(
-          (tester.widget(find.byType(TextFormField).first) as TextFormField)
-              .controller!
-              .text,
-          isNot('12.345'));
+      // A third fraction digit is refused by the keypad.
+      await typeAmount(tester, '12.345');
+      expect(amountText(tester), isNot('12.345'));
 
-      await tester.enterText(find.byType(TextFormField).first, '12.5');
+      await clearAmount(tester);
+      await typeAmount(tester, '12.5');
       await tester.tap(find.text('Save'));
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 200)));
@@ -203,12 +232,8 @@ void main() {
 
     testWidgets('whole-unit currencies stay digits only', (tester) async {
       await pumpForm(tester, overrides());
-      await tester.enterText(find.byType(TextFormField).first, '12.5');
-      expect(
-          (tester.widget(find.byType(TextFormField).first) as TextFormField)
-              .controller!
-              .text,
-          '125');
+      await typeAmount(tester, '12.5');
+      expect(amountText(tester), '125');
     });
   });
 
@@ -339,11 +364,10 @@ void main() {
       ));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(Switch));
+      await typeAmount(tester, '1000');
+      await tester.tap(splitButton);
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField).first, '1000');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save split'));
       for (var i = 0; i < 10; i++) {
         await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -413,17 +437,25 @@ void main() {
       await tester.pumpAndSettle();
 
       // The amount is the whole bill (1000), not my share (500).
-      expect(
-          (tester.widget(find.byType(TextFormField).first) as TextFormField)
-              .controller!
-              .text,
-          '1000');
+      expect(amountText(tester), '1000');
       expect(find.text('Edited by Ali · 2h ago'), findsOneWidget);
       expect(find.byTooltip('Delete for everyone'), findsOneWidget);
       expect(find.text('Equally among 2 · you owe ${formatMoney(50000, currencyByCode('PKR'))}'),
           findsOneWidget);
-      // The group can't be changed from here.
-      expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
+      // The group can't be changed from here: no way to turn the split off,
+      // and the group chip on the split step is disabled.
+      expect(find.byTooltip("Don't split"), findsNothing);
+      await tester.tap(find.textContaining('Split with'));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<PopupMenuButton<String>>(find.descendant(
+                  of: find.byKey(const ValueKey('split-group')),
+                  matching: find.byType(PopupMenuButton<String>)))
+              .enabled,
+          isFalse);
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Delete for everyone'));
       await tester.pumpAndSettle();
@@ -432,7 +464,8 @@ void main() {
   });
 
   group('swipe to delete a shared expense', () {
-    testWidgets('is refused with a message and the row stays', (tester) async {
+    testWidgets('offers Open in group instead of Delete, and the row stays',
+        (tester) async {
       final mirrored = RecordRow(
         id: 'r1',
         amountMinor: 20000,
@@ -459,6 +492,13 @@ void main() {
         filteredTotalsProvider.overrideWith((ref, q) => Stream.value(
             const RecordsTotals(incomeMinor: 0, expenseMinor: 21000))),
         categoriesProvider.overrideWith((ref) => Stream.value(const [])),
+        recordMirrorsProvider.overrideWith((ref) => Stream.value(const {
+              'e1': RecordMirror(
+                  groupId: 'g1',
+                  groupName: 'Friends',
+                  totalMinor: 80000,
+                  currencyCode: 'PKR'),
+            })),
       ];
       await tester.pumpWidget(ProviderScope(
         key: const ValueKey('scope'),
@@ -471,14 +511,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Dinner'), findsOneWidget);
 
-      await tester.drag(find.text('Dinner'), const Offset(-600, 0));
+      // Brief §6 activity: the mirror's left swipe is "Open in group", never
+      // Delete (it used to refuse with a SnackBar). Drag past the threshold
+      // to reveal it, then back short of it so nothing commits.
+      final drag = await tester.startGesture(tester.getCenter(find.text('Dinner')));
+      for (var i = 0; i < 6; i++) {
+        await drag.moveBy(const Offset(-25, 0));
+        await tester.pump();
+      }
+      expect(find.text('Open in group'), findsOneWidget);
+      expect(find.text('Delete'), findsNothing);
+      for (var i = 0; i < 6; i++) {
+        await drag.moveBy(const Offset(25, 0));
+        await tester.pump();
+      }
+      await drag.up();
       await tester.pumpAndSettle();
-      expect(
-          find.text('Shared expense — open it to edit or delete for everyone'),
-          findsOneWidget);
       expect(find.text('Dinner'), findsOneWidget);
-      // No confirm dialog for the refused swipe.
+      // No confirm dialog and no delete for a shared expense.
       expect(find.text('Delete record?'), findsNothing);
+      final rows = await tester.runAsync(() => db.select(db.records).get());
+      expect(rows, isEmpty, reason: 'nothing was written by the swipe');
 
       // Let the snackbar time out, and unmount the page while its provider
       // scope is still alive (the page reads a provider in dispose()).

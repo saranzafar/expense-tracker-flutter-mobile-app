@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/motion.dart';
 import '../../../core/theme.dart';
 
 const kCodeLength = 6;
@@ -87,8 +89,10 @@ class _CodeBoxesState extends State<CodeBoxes> {
               for (var i = 0; i < kCodeLength; i++) ...[
                 if (i > 0) const SizedBox(width: AppSpacing.sm),
                 Expanded(
+                  // A stable key per slot keeps each box's pop animation
+                  // alive while the "active" marker moves along the row.
                   child: _Box(
-                    key: ValueKey(i == active ? 'code-box-active' : 'code-box-$i'),
+                    key: ValueKey('code-box-slot-$i'),
                     char: i < text.length ? text[i] : '',
                     active: i == active,
                     error: widget.hasError,
@@ -131,7 +135,9 @@ class _DigitsOnly extends TextInputFormatter {
 
   @override
   TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue, TextEditingValue newValue) {
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     var digits = newValue.text.replaceAll(RegExp(r'\D'), '');
     if (digits.length > max) digits = digits.substring(0, max);
     return TextEditingValue(
@@ -141,7 +147,17 @@ class _DigitsOnly extends TextInputFormatter {
   }
 }
 
-class _Box extends StatelessWidget {
+/// Height of one code cell. Square-ish at six across a phone width.
+const double _kBoxHeight = 56;
+
+/// Scale a cell starts its pop from when a digit lands in it; the pop spring
+/// overshoots slightly past 1 and settles.
+const double _kPopFrom = 0.86;
+
+/// Ring weight of the active (and error) cell.
+const double _kRingWidth = 1.5;
+
+class _Box extends StatefulWidget {
   const _Box({
     super.key,
     required this.char,
@@ -154,23 +170,69 @@ class _Box extends StatelessWidget {
   final bool error;
 
   @override
+  State<_Box> createState() => _BoxState();
+}
+
+class _BoxState extends State<_Box> with SingleTickerProviderStateMixin {
+  /// The cell's scale. Unbounded: the pop spring overshoots past 1.
+  late final AnimationController _scale = AnimationController.unbounded(
+    vsync: this,
+    value: 1,
+  );
+
+  @override
+  void didUpdateWidget(_Box old) {
+    super.didUpdateWidget(old);
+    // Pop only when a digit lands in an empty cell: a paste fills all six at
+    // once and they pop together, which reads as "accepted"; backspace and
+    // an unchanged rebuild do nothing.
+    if (old.char.isEmpty &&
+        widget.char.isNotEmpty &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _scale
+        ..value = _kPopFrom
+        ..animateWith(SpringSimulation(AppSprings.pop, _kPopFrom, 1, 0))
+        // The spring stops within its tolerance, a hair short of 1; land
+        // exactly so a settled cell is never resampled.
+        .whenCompleteOrCancel(() {
+          if (mounted && !_scale.isAnimating) _scale.value = 1;
+        });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final border = error
+    final ring = widget.error
         ? p.negative
-        : active
-            ? p.label
-            : context.hairline;
-    return Container(
-      height: 56,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: context.cardSurface,
-        borderRadius: BorderRadius.circular(AppRadii.inner),
-        border: Border.all(color: border, width: active ? 2 : 1),
+        : widget.active
+        ? p.label
+        : p.fill;
+    return ScaleTransition(
+      scale: _scale,
+      child: AnimatedContainer(
+        // The test harness finds the active cell by this key.
+        key: widget.active ? const ValueKey('code-box-active') : null,
+        duration: AppMotion.fast,
+        curve: AppMotion.enter,
+        height: _kBoxHeight,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: p.fill,
+          borderRadius: BorderRadius.circular(AppRadii.inner),
+          border: Border.all(color: ring, width: _kRingWidth),
+        ),
+        child: Text(
+          widget.char,
+          style: AppTextStyles.title.copyWith(color: p.label),
+        ),
       ),
-      child: Text(char,
-          style: AppTextStyles.rowTitle.copyWith(color: context.ink)),
     );
   }
 }

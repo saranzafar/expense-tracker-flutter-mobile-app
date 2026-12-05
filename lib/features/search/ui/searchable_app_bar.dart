@@ -28,6 +28,7 @@ class SearchableAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onClear,
     required this.actions,
     this.bottom,
+    this.titleOpacity,
   });
 
   final String title;
@@ -56,6 +57,10 @@ class SearchableAppBar extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget> actions;
 
   final PreferredSizeWidget? bottom;
+
+  /// Fades the resting title, for a page whose large title collapses into
+  /// the bar (`LargeTitleScaffold.appBarBuilder`). Null = always shown.
+  final Animation<double>? titleOpacity;
 
   @override
   Size get preferredSize =>
@@ -108,11 +113,13 @@ class SearchableAppBar extends StatelessWidget implements PreferredSizeWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).appBarTheme.titleTextStyle,
+                        child: _maybeFade(
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).appBarTheme.titleTextStyle,
+                          ),
                         ),
                       ),
                       if (query != null)
@@ -160,6 +167,14 @@ class SearchableAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
     );
   }
+}
+
+extension on SearchableAppBar {
+  Widget _maybeFade(Widget child) => titleOpacity == null
+      ? child
+      // The page's large title is the one in the semantics tree.
+      : ExcludeSemantics(
+          child: FadeTransition(opacity: titleOpacity!, child: child));
 }
 
 class _FieldRow extends StatelessWidget {

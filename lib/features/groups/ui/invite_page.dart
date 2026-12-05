@@ -7,15 +7,70 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/haptics.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
+import '../../shared/family_drawer.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/island/island.dart';
+import '../../shared/large_title_scaffold.dart';
+import '../../shared/monogram_avatar.dart';
 import '../data/group_providers.dart';
 import '../data/join_code.dart';
+import 'group_widgets.dart';
 
 /// What a QR for [code] encodes. The scanner also accepts the bare code and a
 /// future `https://…/j/<code>` link (see `normalizeJoinCode`).
 String inviteQrData(String code) => 'XPENSE:$code';
 
-class InvitePage extends ConsumerWidget {
+/// The QR's quiet-zone tile. A QR needs dark modules on a light ground in
+/// both themes or many scanners give up, so this is fixed, not themed.
+const double _kQrSize = 168;
+
+/// The invite as a drawer: the ticket, then Copy and Share.
+Future<void> showInviteDrawer(
+  BuildContext context, {
+  required String groupId,
+}) => showFamilyDrawer<void>(
+  context,
+  semanticsLabel: 'Invite people',
+  steps: [inviteStep(groupId)],
+);
+
+/// The ticket step, reused as the last step of creating a group.
+FamilyDrawerStep<T> inviteStep<T>(String groupId, {String? title}) =>
+    FamilyDrawerStep<T>(
+      title: title,
+      builder: (context, _) => InviteTicket(groupId: groupId),
+      actions: (context, _) => InviteActions(groupId: groupId),
+    );
+
+/// Kept as a route so anything that pushes "Invite people" still lands on
+/// the ticket. The group screen itself opens [showInviteDrawer].
+class InvitePage extends StatelessWidget {
   const InvitePage({super.key, required this.groupId});
+
+  final String groupId;
+
+  @override
+  Widget build(BuildContext context) => LargeTitleScaffold(
+    title: 'Invite people',
+    bottomPadding: AppSpacing.xxl,
+    slivers: [
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        sliver: SliverList.list(
+          children: [
+            InviteTicket(groupId: groupId),
+            const SizedBox(height: AppSpacing.lg),
+            InviteActions(groupId: groupId),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// Monogram, "Join Flat 4B", the QR and the code in groups of three.
+class InviteTicket extends ConsumerWidget {
+  const InviteTicket({super.key, required this.groupId});
 
   final String groupId;
 
@@ -23,132 +78,134 @@ class InvitePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final group = ref.watch(groupByIdProvider(groupId)).valueOrNull;
+    final count = ref.watch(
+      groupMembersProvider(groupId).select(
+        (m) => m.valueOrNull?.where((x) => x.leftAt == null).length ?? 0,
+      ),
+    );
     final code = group?.joinCode;
+    final name = group?.name ?? 'Group';
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Invite people')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          children: [
-            if (group != null)
-              Text(group.name,
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.headline.copyWith(color: p.label)),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Anyone with this code can join. Placeholders you added can be claimed by the right person.',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
-            ),
-            const SizedBox(height: AppSpacing.xxl),
-            if (code == null)
-              const _WaitingForCode()
-            else ...[
-              _CodeDisplay(code: code),
-              const SizedBox(height: AppSpacing.xl),
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  decoration: BoxDecoration(
-                    // A QR needs dark-on-light in both themes to scan.
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppRadii.card),
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      decoration: groupCard(context),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          MonogramAvatar(
+            name: name,
+            size: AppSpacing.tapTarget,
+            semanticLabel: '',
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'Join $name',
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.title.copyWith(color: p.label),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            [
+              if (count > 0) '$count ${count == 1 ? 'member' : 'members'}',
+              if (group != null) group.currency,
+              'anyone with the code can join',
+            ].join(' · '),
+            textAlign: TextAlign.center,
+            style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          if (code == null)
+            const _WaitingForCode()
+          else ...[
+            Semantics(
+              label: 'QR code for the join code',
+              excludeSemantics: true,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadii.chip),
+                child: QrImageView(
+                  data: inviteQrData(code),
+                  size: _kQrSize,
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  backgroundColor: AppColors.surface,
+                  eyeStyle: const QrEyeStyle(
+                    eyeShape: QrEyeShape.square,
+                    color: AppColors.ink,
                   ),
-                  child: Semantics(
-                    label: 'QR code for the join code',
-                    child: QrImageView(
-                      data: inviteQrData(code),
-                      size: 200,
-                      backgroundColor: AppColors.surface,
-                      eyeStyle: const QrEyeStyle(
-                          eyeShape: QrEyeShape.square, color: AppColors.ink),
-                      dataModuleStyle: const QrDataModuleStyle(
-                          dataModuleShape: QrDataModuleShape.square,
-                          color: AppColors.ink),
-                    ),
+                  dataModuleStyle: const QrDataModuleStyle(
+                    dataModuleShape: QrDataModuleShape.square,
+                    color: AppColors.ink,
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.xl),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, AppSpacing.tapTarget)),
-                      onPressed: () async {
-                        AppHaptics.light();
-                        await Clipboard.setData(ClipboardData(text: code));
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                              const SnackBar(content: Text('Code copied')));
-                      },
-                      icon: const Icon(AppIcons.copy),
-                      label: const Text('Copy'),
-                    ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Semantics(
+              label: 'Join code ${code.split('').join(' ')}',
+              excludeSemantics: true,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SelectableText(
+                  joinCodeGroups(code).join('-'),
+                  style: AppTextStyles.title.copyWith(
+                    color: p.label,
+                    letterSpacing: AppSpacing.xs,
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: p.label,
-                        foregroundColor: p.onLabel,
-                        minimumSize: const Size(0, AppSpacing.tapTarget),
-                      ),
-                      onPressed: () {
-                        AppHaptics.light();
-                        SharePlus.instance.share(ShareParams(
-                            text: 'Join my group on Xpense: $code'));
-                      },
-                      icon: const Icon(AppIcons.share),
-                      label: const Text('Share'),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
 }
 
-/// The code in three groups of three, selectable, read out letter by letter.
-class _CodeDisplay extends StatelessWidget {
-  const _CodeDisplay({required this.code});
-  final String code;
+/// Copy (secondary) and Share link (primary).
+class InviteActions extends ConsumerWidget {
+  const InviteActions({super.key, required this.groupId});
+
+  final String groupId;
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Semantics(
-      label: 'Join code ${code.split('').join(' ')}',
-      excludeSemantics: true,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (final g in joinCodeGroups(code))
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md, vertical: AppSpacing.md),
-              decoration: BoxDecoration(
-                color: p.card,
-                borderRadius: BorderRadius.circular(AppRadii.inner),
-                border: Border.all(color: p.hairline),
-              ),
-              child: SelectableText(
-                g,
-                style: AppTextStyles.headlineLg.copyWith(
-                    color: p.label, letterSpacing: 2, fontWeight: FontWeight.w700),
-              ),
-            ),
-        ],
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final group = ref.watch(groupByIdProvider(groupId)).valueOrNull;
+    final code = group?.joinCode;
+    return Row(
+      children: [
+        Expanded(
+          child: FillButton(
+            label: 'Copy',
+            onPressed: code == null
+                ? null
+                : () async {
+                    AppHaptics.light();
+                    final island = ref.read(islandProvider.notifier);
+                    await Clipboard.setData(ClipboardData(text: code));
+                    island.showInfo(AppIcons.copy, 'Code copied');
+                  },
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: InkButton(
+            label: 'Share link',
+            onPressed: code == null
+                ? null
+                : () {
+                    AppHaptics.light();
+                    SharePlus.instance.share(
+                      ShareParams(
+                        text:
+                            'Join ${group!.name} on Xpense with the code ${joinCodeGroups(code).join('-')}',
+                      ),
+                    );
+                  },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -161,12 +218,18 @@ class _WaitingForCode extends StatelessWidget {
     final p = context.palette;
     return Column(
       children: [
-        CircularProgressIndicator(color: p.label),
+        SizedBox.square(
+          dimension: AppSpacing.xxl,
+          child: CircularProgressIndicator(
+            color: p.label,
+            strokeWidth: kHairlineWidth * 4,
+          ),
+        ),
         const SizedBox(height: AppSpacing.lg),
         Text(
           'The code is made by the server. It appears here as soon as the group syncs.',
           textAlign: TextAlign.center,
-          style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+          style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
         ),
       ],
     );

@@ -4,13 +4,15 @@ import 'package:supabase_flutter/supabase_flutter.dart' show User;
 
 import '../../../core/haptics.dart';
 import '../../../core/icons.dart';
-import '../../../core/routes.dart';
 import '../../../core/theme.dart';
-import '../../backup/data/backup_prefs.dart';
+import '../../../core/widgets/icon_badge.dart';
 import '../../backup/data/google_auth.dart';
-import '../../backup/ui/backup_page.dart';
 import '../../shared/app_dialogs.dart';
-import '../../shared/app_sheet.dart';
+import '../../shared/app_list_row.dart';
+import '../../shared/family_drawer.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/island/island.dart';
+import '../../shared/monogram_avatar.dart' show monogramInitials;
 import '../data/account_providers.dart';
 import '../data/account_repo.dart';
 import '../data/accounts_repo.dart';
@@ -86,10 +88,11 @@ class _AccountTileState extends ConsumerState<AccountTile> {
     final entries = _entries(remembered, user);
 
     if (entries.isEmpty) {
-      return _ActionRow(
-        icon: AppIcons.personOff,
+      return AppListRow(
+        leading: const _Tile(AppIcons.personOff),
         title: 'Sign in',
-        subtitle: 'Needed for Groups · optional',
+        detail: 'Needed for Groups · optional',
+        showChevron: true,
         onTap: _signIn,
       );
     }
@@ -115,14 +118,12 @@ class _AccountTileState extends ConsumerState<AccountTile> {
                   },
             onLongPress: busy || e.active ? null : () => _forget(e),
           ),
-          Divider(
-            height: 1,
-            indent: AppIconSize.xl + AppSpacing.lg + AppSpacing.cozy,
-            color: context.hairline,
-          ),
+          // The rows sit inside the Settings section card, which sees this
+          // tile as one child, so the tile draws its own separators.
+          const GroupedDivider(),
         ],
-        _ActionRow(
-          icon: AppIcons.add,
+        AppListRow(
+          leading: const _Tile(AppIcons.add),
           title: 'Add account',
           onTap: busy ? null : _signIn,
         ),
@@ -133,27 +134,22 @@ class _AccountTileState extends ConsumerState<AccountTile> {
   Future<void> _switchTo(_Entry e) async {
     final repo = ref.read(accountsRepoProvider);
     if (repo == null) return;
-    final messenger = ScaffoldMessenger.of(context);
+    final island = ref.read(islandProvider.notifier);
     AppHaptics.selection();
     setState(() => _switching = e.userId);
     try {
       await repo.switchTo(e.userId);
-      // TODO(island): IslandController "Switched to ${e.name}".
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Switched to ${e.name}')));
+      island.showSaved('Switched to ${e.name}');
     } on AccountException catch (err) {
       AppHaptics.warning();
-      // TODO(island): info state with the error text.
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(err.message)));
+      island.showInfo(AppIcons.error, err.message);
     } finally {
       if (mounted) setState(() => _switching = null);
     }
   }
 
   Future<void> _forget(_Entry e) async {
+    final island = ref.read(islandProvider.notifier);
     final ok = await confirmDestructive(
       context,
       title: 'Remove ${e.email.isEmpty ? e.name : e.email}?',
@@ -166,43 +162,22 @@ class _AccountTileState extends ConsumerState<AccountTile> {
     try {
       await ref.read(accountsRepoProvider)?.forget(e.userId);
     } on AccountException catch (err) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(err.message)));
+      island.showInfo(AppIcons.error, err.message);
     }
   }
 
-  Future<void> _signIn() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    final ok = await showSignInSheet(context);
-    if (ok != true) return;
-    // TODO(island): IslandController "Signed in · Groups unlocked".
-    // Offered, never done automatically: Groups sign-in must not turn backup on.
-    if (!ref.read(backupPrefsProvider).enabled) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: const Text('Signed in. Also back up to Drive?'),
-            // Flutter keeps a snackbar with an action on screen until dismissed
-            // unless told otherwise; this is a passing offer, not a decision.
-            persist: false,
-            action: SnackBarAction(
-              label: 'Set up',
-              onPressed: () =>
-                  navigator.push(AppRoute.page<void>(const BackupPage())),
-            ),
-          ),
-        );
-    }
-  }
+  /// The drawer shows the island and makes the Drive backup offer itself.
+  Future<void> _signIn() => showSignInSheet(context, offerBackup: true);
 
-  Future<void> _openSignedIn() => AppSheet.show(
+  Future<void> _openSignedIn() => showFamilyDrawer<void>(
     context,
-    scrollable: false,
-    builder: (_) => const _SignedInSheet(),
+    semanticsLabel: 'Account',
+    steps: [
+      FamilyDrawerStep(
+        title: 'Account',
+        builder: (context, c) => _SignedInBody(onDone: () => c.close()),
+      ),
+    ],
   );
 }
 
@@ -223,191 +198,89 @@ class _AccountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final detail = entry.needsReauth
-        ? 'Sign in again'
-        : (entry.email.isEmpty ? 'Signed in' : entry.email);
     return Semantics(
-      button: true,
       selected: entry.active,
-      label: [
-        entry.name,
-        if (entry.name != entry.email && entry.email.isNotEmpty) entry.email,
-        if (entry.active) 'current account',
-        if (entry.needsReauth) 'sign in again',
-      ].join(', '),
-      excludeSemantics: true,
-      child: InkWell(
+      child: AppListRow(
+        leading: _Monogram(name: entry.name),
+        title: entry.name,
+        detail: entry.needsReauth
+            ? 'Sign in again'
+            : (entry.email.isEmpty ? 'Signed in' : entry.email),
+        // The words say it too; colour is never the only signal.
+        detailColor: entry.needsReauth ? palette.negative : null,
+        trailing: switching
+            ? const SizedBox.square(
+                dimension: AppIconSize.md,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : entry.active
+            ? Icon(AppIcons.check, size: AppIconSize.md, color: palette.label)
+            : null,
         onTap: onTap,
         onLongPress: onLongPress,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.tapTarget),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.snug,
-            ),
-            child: Row(
-              children: [
-                _Monogram(name: entry.name),
-                const SizedBox(width: AppSpacing.cozy),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        entry.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.rowTitle.copyWith(
-                          color: palette.label,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        detail,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.rowDetail.copyWith(
-                          color: entry.needsReauth
-                              ? palette.negative
-                              : palette.labelSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                if (switching)
-                  const SizedBox.square(
-                    dimension: AppIconSize.md,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else if (entry.active)
-                  Icon(
-                    AppIcons.check,
-                    size: AppIconSize.md,
-                    color: palette.label,
-                  ),
-              ],
-            ),
-          ),
-        ),
+        semanticLabel: [
+          entry.name,
+          if (entry.name != entry.email && entry.email.isNotEmpty) entry.email,
+          if (entry.active) 'current account',
+          if (entry.needsReauth) 'sign in again',
+        ].join(', '),
       ),
     );
   }
 }
 
 /// Neutral initials disc. Every person looks the same; initials identify.
+///
+/// Not `MonogramAvatar`: that one always carries a (hidden) selection check,
+/// and here the active account's tick is the row's trailing icon.
 class _Monogram extends StatelessWidget {
   const _Monogram({required this.name});
   final String name;
 
-  static String initials(String name) {
-    final parts = name
-        .split(RegExp(r'[\s._@-]+'))
-        .where((p) => p.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return '?';
-    final first = parts.first.characters.first;
-    final second = parts.length > 1 ? parts[1].characters.first : '';
-    return (first + second).toUpperCase();
-  }
-
   @override
-  Widget build(BuildContext context) => Container(
-    width: AppIconSize.xl,
-    height: AppIconSize.xl,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: context.palette.avatarFill,
-      shape: BoxShape.circle,
-    ),
-    child: Text(
-      initials(name),
-      maxLines: 1,
-      style: AppTextStyles.caption.copyWith(
-        color: context.palette.label,
-        fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      width: AppIconSize.xl,
+      height: AppIconSize.xl,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: context.palette.avatarFill,
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        monogramInitials(name),
+        maxLines: 1,
+        style: AppTextStyles.caption.copyWith(
+          color: context.palette.label,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
   );
 }
 
-/// "Sign in" (nothing remembered) and "+ Add account".
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    required this.onTap,
-  });
+/// The neutral leading tile of the "Sign in" and "Add account" rows.
+class _Tile extends StatelessWidget {
+  const _Tile(this.icon);
   final IconData icon;
-  final String title;
-  final String? subtitle;
-  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppSpacing.tapTarget),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.cozy,
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: AppIconSize.xl,
-              child: Icon(
-                icon,
-                size: AppIconSize.md,
-                color: context.palette.label,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.cozy),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppTextStyles.rowTitle.copyWith(
-                      color: context.palette.label,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.rowDetail.copyWith(
-                        color: context.palette.labelSecondary,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (subtitle != null)
-              Icon(AppIcons.chevron, color: context.inkSubtle),
-          ],
-        ),
-      ),
-    ),
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: IconBadge(icon, size: AppIconSize.xl, iconSize: AppIconSize.sm),
   );
 }
 
-class _SignedInSheet extends ConsumerStatefulWidget {
-  const _SignedInSheet();
+/// The signed-in account: who Groups and Drive backup are signed in as, then
+/// sign out and delete.
+class _SignedInBody extends ConsumerStatefulWidget {
+  const _SignedInBody({required this.onDone});
+  final VoidCallback onDone;
 
   @override
-  ConsumerState<_SignedInSheet> createState() => _SignedInSheetState();
+  ConsumerState<_SignedInBody> createState() => _SignedInBodyState();
 }
 
-class _SignedInSheetState extends ConsumerState<_SignedInSheet> {
+class _SignedInBodyState extends ConsumerState<_SignedInBody> {
   bool _busy = false;
   String? _error;
 
@@ -426,7 +299,7 @@ class _SignedInSheetState extends ConsumerState<_SignedInSheet> {
       } else {
         await accounts.signOutCurrent(repo.signOut);
       }
-      if (mounted) Navigator.pop(context);
+      if (mounted) widget.onDone();
     } on AccountException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -459,7 +332,7 @@ class _SignedInSheetState extends ConsumerState<_SignedInSheet> {
         // A deleted account can't be switched back to: forget it too.
         await accounts.signOutCurrent(repo.deleteAccount);
       }
-      if (mounted) Navigator.pop(context);
+      if (mounted) widget.onDone();
     } on AccountException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -469,99 +342,63 @@ class _SignedInSheetState extends ConsumerState<_SignedInSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final user = ref.watch(authSessionProvider).valueOrNull?.user;
     final backup = ref.watch(googleAuthProvider);
     final email = user?.email;
     // Two different Google accounts is allowed; show both rather than hide it.
     final backupDiffers = backup != null && backup.email != email;
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
-          0,
-          AppSpacing.xl,
-          AppSpacing.xxl,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GroupedSection(
+          margin: EdgeInsets.zero,
+          dividerIndent: AppSpacing.md,
           children: [
-            Text(
-              'Account',
-              style: AppTextStyles.headline.copyWith(color: context.ink),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _Line(label: 'Groups', value: email ?? 'Signed in'),
+            AppListRow(title: 'Groups', detail: email ?? 'Signed in'),
             if (backup != null)
-              _Line(
-                label: 'Drive backup',
-                value: backupDiffers
+              AppListRow(
+                title: 'Drive backup',
+                detail: backupDiffers
                     ? '${backup.email} (different account)'
                     : backup.email,
               ),
-            if (_error != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                _error!,
-                style: AppTextStyles.caption.copyWith(
-                  color: context.palette.negative,
-                ),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.lg),
-            OutlinedButton(
-              onPressed: _busy ? null : _signOut,
-              child: const Text('Sign out of Groups'),
-            ),
-            TextButton(
-              onPressed: _busy ? null : _delete,
-              child: Text(
-                'Delete account',
-                style: TextStyle(color: context.palette.negative),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Signing out removes this account from the list on this '
-              'device. Drive backup stays connected; manage it under Backup.',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.caption.copyWith(color: context.inkMuted),
-            ),
           ],
         ),
-      ),
+        if (_error != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _error!,
+              style: AppTextStyles.caption.copyWith(color: p.negative),
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        OutlinedButton(
+          onPressed: _busy ? null : _signOut,
+          child: const Text('Sign out of Groups'),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        TextButton(
+          onPressed: _busy ? null : _delete,
+          style: TextButton.styleFrom(
+            foregroundColor: p.negative,
+            minimumSize: const Size.fromHeight(AppSpacing.tapTarget),
+          ),
+          child: const Text('Delete account'),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Signing out removes this account from the list on this '
+          'device. Drive backup stays connected; manage it under Backup.',
+          textAlign: TextAlign.center,
+          style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+        ),
+      ],
     );
   }
 }
-
-class _Line extends StatelessWidget {
-  const _Line({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: AppSpacing.tight),
-    child: Row(
-      children: [
-        SizedBox(
-          width: _kLabelWidth,
-          child: Text(
-            label,
-            style: AppTextStyles.caption.copyWith(color: context.inkMuted),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: AppTextStyles.body.copyWith(color: context.ink),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Fixed label column in the account sheet, so values line up.
-const double _kLabelWidth = 104;

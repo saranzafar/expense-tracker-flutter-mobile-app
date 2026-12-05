@@ -16,6 +16,10 @@ const _uuid = Uuid();
 
 enum RecordType { expense, income, loanGiven, loanTaken }
 
+/// Row order for [AppDatabase.watchRecords]. Newest is the default everywhere;
+/// Activity's Sort chip offers the other two.
+enum RecordSort { newest, oldest, largest }
+
 @DataClassName('CategoryRow')
 class Categories extends Table {
   TextColumn get id => text().clientDefault(() => _uuid.v4())();
@@ -475,6 +479,7 @@ class AppDatabase extends _$AppDatabase {
     List<String>? categoryIds,
     String? query,
     List<String>? categoryIdsIn,
+    RecordSort sort = RecordSort.newest,
   }) {
     final q = select(records);
     if (type != null) q.where((r) => r.type.equalsValue(type));
@@ -505,10 +510,20 @@ class AppDatabase extends _$AppDatabase {
               r.categoryId.isIn(categoryIdsIn),
           ]));
     }
-    q.orderBy([
-      (r) => OrderingTerm.desc(r.occurredAt),
-      (r) => OrderingTerm.desc(r.createdAt),
-    ]);
+    q.orderBy(switch (sort) {
+      RecordSort.newest => [
+          (r) => OrderingTerm.desc(r.occurredAt),
+          (r) => OrderingTerm.desc(r.createdAt),
+        ],
+      RecordSort.oldest => [
+          (r) => OrderingTerm.asc(r.occurredAt),
+          (r) => OrderingTerm.asc(r.createdAt),
+        ],
+      RecordSort.largest => [
+          (r) => OrderingTerm.desc(r.amountMinor),
+          (r) => OrderingTerm.desc(r.occurredAt),
+        ],
+    });
     if (limit != null) q.limit(limit);
     return q.watch();
   }

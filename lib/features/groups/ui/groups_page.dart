@@ -2,33 +2,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/currency.dart';
-import '../../../core/glass.dart';
+import '../../../core/formatters.dart';
 import '../../../core/haptics.dart';
 import '../../../core/hero.dart';
 import '../../../core/icons.dart';
 import '../../../core/motion.dart';
 import '../../../core/routes.dart';
 import '../../../core/theme.dart';
+import '../../../core/widgets/swipe_action_row.dart';
 import '../../../data/database.dart';
-import '../../../data/providers.dart';
+import '../../../data/settings_repo.dart';
 import '../../account/data/account_providers.dart';
 import '../../account/ui/sign_in_sheet.dart';
 import '../../shared/empty_state.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/large_title_scaffold.dart';
 import '../../shared/loading.dart';
+import '../../shared/money.dart';
+import '../../shared/monogram_avatar.dart';
 import '../data/group_providers.dart';
 import 'create_group_sheet.dart';
 import 'group_detail_page.dart';
+import 'group_ledger.dart';
 import 'group_widgets.dart';
-import 'invite_page.dart';
 import 'join_group_sheet.dart';
+import 'settle_up_sheet.dart';
 
+/// Create → invite ticket (inside the drawer) → the new group's screen.
 Future<void> openCreateGroup(BuildContext context) async {
   final id = await showCreateGroupSheet(context);
   if (id != null && context.mounted) {
-    // Detail underneath, invite on top: back from the code lands on the group.
-    final nav = Navigator.of(context);
-    nav.push(AppRoute.page<void>(GroupDetailPage(groupId: id)));
-    nav.push(AppRoute.page<void>(InvitePage(groupId: id)));
+    AppRoute.push<void>(context, GroupDetailPage(groupId: id));
   }
 }
 
@@ -56,279 +60,468 @@ class _GroupsPageState extends ConsumerState<GroupsPage>
   Widget build(BuildContext context) {
     super.build(context);
     final signedIn = ref.watch(isSignedInProvider);
-    final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
 
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: GlassAppBar(
-        disabled: glassDisabled(context),
-        appBar: AppBar(
-          title: const Text('Groups'),
-          actions: [if (signedIn) const _SyncIndicator()],
-        ),
-      ),
-      body: signedIn
-          ? _SignedInBody(topInset: top)
-          : Padding(
-              padding: EdgeInsets.only(top: top),
-              child: EmptyState(
-                icon: AppIcons.groups,
-                title: 'Split expenses with friends',
-                message:
-                    'Sign in to make a group, share a code and keep everyone’s balances in step.',
-                actionLabel: 'Sign in',
-                onAction: () => showSignInSheet(context),
+    return LargeTitleScaffold(
+      title: 'Groups',
+      showBack: false,
+      onRefresh: signedIn
+          ? () => ref.read(groupSyncServiceProvider).syncAll(force: true)
+          : null,
+      actions: [
+        if (signedIn) ...[
+          CircleIconButton(
+            icon: AppIcons.qrCode,
+            tooltip: 'Join with a code',
+            onPressed: () {
+              AppHaptics.light();
+              openJoinGroup(context);
+            },
+          ),
+          CircleIconButton(
+            icon: AppIcons.add,
+            tooltip: 'Create a group',
+            onPressed: () {
+              AppHaptics.light();
+              openCreateGroup(context);
+            },
+          ),
+        ],
+      ],
+      slivers: signedIn
+          ? const [_SignedInBody()]
+          : [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  icon: AppIcons.groups,
+                  title: 'Split expenses with friends',
+                  message:
+                      'Sign in to make a group, share a code and keep everyone’s balances in step.',
+                  actionLabel: 'Sign in',
+                  onAction: () => showSignInSheet(context),
+                ),
               ),
-            ),
+            ],
     );
   }
 }
 
+/// A sliver: hero, then "Needs attention" and "Settled" sections.
 class _SignedInBody extends ConsumerWidget {
-  const _SignedInBody({required this.topInset});
-  final double topInset;
+  const _SignedInBody();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final groups = ref.watch(groupsProvider);
+    final positions = ref.watch(groupPositionsProvider).valueOrNull ?? const {};
+    final appCode = ref.watch(currencyProvider.select((c) => c.code));
 
-    return RefreshIndicator(
-      color: context.palette.label,
-      edgeOffset: topInset,
-      onRefresh: () => ref.read(groupSyncServiceProvider).syncAll(force: true),
-      child: groups.when(
-        loading: () => ListView(
-          padding: EdgeInsets.fromLTRB(
-              AppSpacing.xl, topInset + AppSpacing.sm, AppSpacing.xl, 0),
-          children: const [DelayedVisible(child: SkeletonRows(rows: 4))],
+    return groups.when(
+      skipLoadingOnReload: true,
+      loading: () => const SliverPadding(
+        padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+        sliver: SliverToBoxAdapter(
+          child: DelayedVisible(child: SkeletonRows(rows: 4)),
         ),
-        error: (e, _) => ListView(
-          padding: EdgeInsets.fromLTRB(
-              AppSpacing.xl, topInset + AppSpacing.sm, AppSpacing.xl, 0),
-          children: [Text('$e')],
+      ),
+      error: (_, _) => SliverFillRemaining(
+        hasScrollBody: false,
+        child: EmptyState(
+          icon: AppIcons.errorOutline,
+          title: 'Couldn’t load your groups',
+          message: 'Something went wrong reading them on this phone.',
+          actionLabel: 'Retry',
+          onAction: () => ref.invalidate(groupsProvider),
         ),
-        data: (list) {
-          if (list.isEmpty) {
-            return Padding(
-              padding: EdgeInsets.only(top: topInset),
-              child: EmptyState(
-                icon: AppIcons.groups,
-                title: 'No groups yet',
-                message:
-                    'Create one and invite people with a code, or join a friend’s group.',
-                actionLabel: 'Create a group',
-                onAction: () => openCreateGroup(context),
-                secondaryLabel: 'Join with a code',
-                onSecondary: () => openJoinGroup(context),
-              ).scrollable(context),
-            );
-          }
-          return HeroScope(
-            name: kGroupsHeroScope,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(AppSpacing.xl,
-                  topInset + AppSpacing.sm, AppSpacing.xl, AppSpacing.navClearance),
+      ),
+      data: (list) {
+        if (list.isEmpty) {
+          return SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyState(
+              icon: AppIcons.groups,
+              title: 'No groups yet',
+              message:
+                  'Create one and invite people with a code, or join a friend’s group.',
+              actionLabel: 'Create a group',
+              onAction: () => openCreateGroup(context),
+              secondaryLabel: 'Join with a code',
+              onSecondary: () => openJoinGroup(context),
+            ),
+          );
+        }
+        final attention = [
+          for (final g in list)
+            if ((positions[g.id] ?? 0) != 0) g,
+        ];
+        final settled = [
+          for (final g in list)
+            if ((positions[g.id] ?? 0) == 0) g,
+        ];
+        Widget row(GroupRow g, int i) => FadeIn(
+          key: ValueKey(g.id),
+          delay: AppMotion.staggerDelay(i),
+          child: _GroupListRow(
+            group: g,
+            net: positions[g.id] ?? 0,
+            inAppCurrency: g.currency.toUpperCase() == appCode.toUpperCase(),
+          ),
+        );
+
+        return HeroScope(
+          name: kGroupsHeroScope,
+          child: SliverMainAxisGroup(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    0,
+                    AppSpacing.lg,
+                    AppSpacing.xl,
+                  ),
+                  child: _AcrossHero(
+                    groups: list,
+                    positions: positions,
+                    appCode: appCode,
+                  ),
+                ),
+              ),
+              // Eager sections: a person has a handful of groups, and the
+              // card's clip is what keeps a swiped row inside its corners.
+              if (attention.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: GroupedSection(
+                    header: 'Needs attention',
+                    dividerIndent: _kRowIndent,
+                    children: [
+                      for (var i = 0; i < attention.length; i++)
+                        row(attention[i], i),
+                    ],
+                  ),
+                ),
+              if (settled.isNotEmpty) ...[
+                if (attention.isNotEmpty)
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.xl),
+                  ),
+                SliverToBoxAdapter(
+                  child: GroupedSection(
+                    header: 'Settled',
+                    dividerIndent: _kRowIndent,
+                    children: [
+                      for (var i = 0; i < settled.length; i++)
+                        row(settled[i], attention.length + i),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Row padding + the 44dp avatar + the gap: hairlines start under the text.
+const double _kRowIndent = AppSpacing.md + _kAvatar + AppSpacing.md;
+const double _kAvatar = 44;
+
+/// "Across 3 groups": owed to you / you owe, the sync chip, and a footer
+/// naming the other-currency groups left out (no FX conversion).
+class _AcrossHero extends StatelessWidget {
+  const _AcrossHero({
+    required this.groups,
+    required this.positions,
+    required this.appCode,
+  });
+
+  final List<GroupRow> groups;
+  final Map<String, int> positions;
+  final String appCode;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    var owed = 0, owe = 0;
+    final foreign = <String>{};
+    for (final g in groups) {
+      if (g.currency.toUpperCase() != appCode.toUpperCase()) {
+        foreign.add(g.currency.toUpperCase());
+        continue;
+      }
+      final n = positions[g.id] ?? 0;
+      if (n > 0) owed += n;
+      if (n < 0) owe -= n;
+    }
+    final cur = currencyByCode(appCode);
+    final net = owed - owe;
+    final footer = [
+      if (net == 0)
+        'All square'
+      else
+        'Net ${net > 0 ? '+' : '−'}${formatMoney(net.abs(), cur)}',
+      if (foreign.isNotEmpty) 'not counting ${foreign.join(', ')} groups',
+    ].join(' · ');
+
+    Widget figure(String label, int minor, Color color) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: AppRollingMoney(
+              minor: minor,
+              currency: cur,
+              style: AppTextStyles.largeTitle,
+              color: minor == 0 ? p.label : color,
+              semanticsPrefix: label,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Container(
+      decoration: groupCard(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _FailedOpsBanner(),
                 Row(
                   children: [
                     Expanded(
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: context.palette.label,
-                          foregroundColor: context.palette.onLabel,
-                          minimumSize: const Size(0, AppSpacing.tapTarget),
+                      child: Text(
+                        'Across ${groups.length} ${groups.length == 1 ? 'group' : 'groups'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.sectionHeader.copyWith(
+                          color: p.labelSecondary,
                         ),
-                        onPressed: () {
-                          AppHaptics.light();
-                          openCreateGroup(context);
-                        },
-                        icon: const Icon(AppIcons.groupAdd),
-                        label: const Text('Create'),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, AppSpacing.tapTarget),
-                        ),
-                        onPressed: () {
-                          AppHaptics.light();
-                          openJoinGroup(context);
-                        },
-                        icon: const Icon(AppIcons.qrCode),
-                        label: const Text('Join'),
-                      ),
-                    ),
+                    const GroupSyncChip(),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.lg),
-                for (var i = 0; i < list.length; i++)
-                  FadeIn(
-                    key: ValueKey(list[i].id),
-                    delay: AppMotion.staggerDelay(i),
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                      child: GroupTile(group: list[i]),
-                    ),
-                  ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    figure('Owed to you', owed, p.positive),
+                    const SizedBox(width: AppSpacing.lg),
+                    figure('You owe', owe, p.negative),
+                  ],
+                ),
               ],
             ),
-          );
-        },
+          ),
+          const GroupedDivider(indent: 0),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.sm,
+            ),
+            child: Text(
+              footer,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// A dot + word while the outbox has anything waiting.
-class _SyncIndicator extends ConsumerWidget {
-  const _SyncIndicator();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final pending =
-        ref.watch(pendingOpsCountProvider.select((c) => c.valueOrNull ?? 0));
-    if (pending == 0) return const SizedBox.shrink();
-    final p = context.palette;
-    return Padding(
-      padding: const EdgeInsets.only(right: AppSpacing.lg),
-      child: Semantics(
-        label: 'Syncing $pending change${pending == 1 ? '' : 's'}',
-        excludeSemantics: true,
-        child: Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration:
-                  BoxDecoration(color: p.label, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Text('Syncing',
-                style: AppTextStyles.caption.copyWith(color: p.labelSecondary)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Shown when the server permanently rejected something we queued.
-class _FailedOpsBanner extends ConsumerWidget {
-  const _FailedOpsBanner();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final failed = ref.watch(failedOpsProvider).valueOrNull ?? const [];
-    if (failed.isEmpty) return const SizedBox.shrink();
-    final p = context.palette;
-    final blocked = failed.any((o) => (o.lastError ?? '').contains('PT409'));
-    final text = blocked
-        ? 'Couldn’t leave: settle your balance first.'
-        : '${failed.length} change${failed.length == 1 ? '' : 's'} couldn’t sync.';
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg, AppSpacing.xs, AppSpacing.xs, AppSpacing.xs),
-        decoration: BoxDecoration(
-          color: p.card,
-          borderRadius: BorderRadius.circular(AppRadii.inner),
-          border: Border.all(color: p.negative),
-        ),
-        child: Row(
-          children: [
-            Icon(AppIcons.syncProblem,
-                size: AppIconSize.md, color: p.negative),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(text,
-                  style: AppTextStyles.small.copyWith(color: p.label)),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(
-                  minimumSize: const Size(0, AppSpacing.tapTarget)),
-              onPressed: () async {
-                AppHaptics.light();
-                await ref.read(databaseProvider).retryFailedOps();
-                await ref.read(groupSyncServiceProvider).syncAll(force: true);
-              },
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class GroupTile extends ConsumerWidget {
-  const GroupTile({super.key, required this.group});
+/// Monogram, name, last activity, member balance bar, and my net.
+/// Swipe right to settle up.
+class _GroupListRow extends ConsumerWidget {
+  const _GroupListRow({
+    required this.group,
+    required this.net,
+    required this.inAppCurrency,
+  });
 
   final GroupRow group;
+  final int net;
+  final bool inAppCurrency;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final names = [
-      for (final m in ref.watch(groupMembersProvider(group.id)).valueOrNull ??
-          const <GroupMemberRow>[])
-        if (m.leftAt == null) m.displayName,
-    ];
-    final net = ref.watch(groupPositionsProvider
-        .select((v) => v.valueOrNull?[group.id]));
-    final synced = group.joinCode != null;
-    final heroTag = HeroTags.group(HeroScope.maybeOf(context), group.id);
+    final cur = currencyByCode(group.currency);
+    final membersList =
+        ref.watch(groupMembersProvider(group.id)).valueOrNull ??
+        const <GroupMemberRow>[];
+    final members = {for (final m in membersList) m.id: m};
+    final me = group.myMemberId;
+    final nets =
+        ref.watch(
+          groupBalancesProvider(group.id).select((b) => b.valueOrNull?.net),
+        ) ??
+        const <String, int>{};
+    final latest = ref
+        .watch(groupExpensesProvider(GroupExpensesQuery(group.id, limit: 1)))
+        .valueOrNull
+        ?.firstOrNull;
+    final queued = ref.watch(
+      queuedGroupIdsProvider.select(
+        (s) => s.valueOrNull?.contains(group.id) ?? false,
+      ),
+    );
 
-    return PressScale(
-      scale: AppMotion.pressRow,
-      onTap: () {
-        AppHaptics.light();
-        AppRoute.push<void>(context, GroupDetailPage(groupId: group.id));
-      },
-      child: Semantics(
-        button: true,
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: p.card,
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            border: Border.all(color: p.hairline),
+    final String detail;
+    if (!inAppCurrency) {
+      detail = '${group.currency} · kept out of your balance';
+    } else if (latest != null) {
+      final who = nameOf(latest.createdByMemberId, members, me: me);
+      final what = (latest.description?.trim().isNotEmpty ?? false)
+          ? latest.description!.trim()
+          : 'an expense';
+      detail = '$who added $what · ${timeAgo(latest.updatedAt)}';
+    } else {
+      detail =
+          '${membersList.where((m) => m.leftAt == null).length} members · no expenses yet';
+    }
+
+    final trailing = net == 0
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(AppIcons.check, size: AppIconSize.md, color: p.label),
+              Text(
+                'settled',
+                style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+              ),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppMoneyText(
+                minor: net.abs(),
+                currency: cur,
+                tone: net > 0 ? MoneyTone.positive : MoneyTone.negative,
+              ),
+              Text(
+                net > 0 ? 'owed to you' : 'you owe',
+                style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+              ),
+            ],
+          );
+
+    final spokenNet = net == 0
+        ? 'settled'
+        : net > 0
+        ? 'you’re owed ${formatMoney(net, cur)}'
+        : 'you owe ${formatMoney(-net, cur)}';
+
+    final content = Semantics(
+      button: true,
+      label: '${group.name}, $spokenNet. $detail',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          AppHaptics.light();
+          AppRoute.push<void>(context, GroupDetailPage(groupId: group.id));
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.md,
           ),
           child: Row(
             children: [
-              MaybeHero(tag: heroTag, child: GroupAvatar(name: group.name)),
-              const SizedBox(width: AppSpacing.cozy),
+              MaybeHero(
+                tag: HeroTags.group(HeroScope.maybeOf(context), group.id),
+                child: MonogramAvatar(
+                  name: group.name,
+                  size: _kAvatar,
+                  semanticLabel: '',
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(group.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.body.copyWith(
-                            color: p.label, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: AppSpacing.xs),
-                    PositionLine(
-                      net: synced || net != null ? (net ?? 0) : null,
-                      currency: currencyByCode(group.currency),
+                    Text(
+                      group.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.rowTitle.copyWith(color: p.label),
                     ),
-                    if (names.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      AvatarStack(names: names),
-                    ],
+                    const SizedBox(height: AppSpacing.xxs),
+                    Row(
+                      children: [
+                        if (queued) ...[
+                          Icon(
+                            AppIcons.sync,
+                            size: AppIconSize.xs,
+                            color: p.labelSecondary,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                        ],
+                        Expanded(
+                          child: Text(
+                            detail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.rowDetail.copyWith(
+                              color: p.labelSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    MemberBalanceBar(
+                      nets: [
+                        for (final m in membersList)
+                          if (m.leftAt == null) nets[m.id] ?? 0,
+                      ],
+                    ),
                   ],
                 ),
               ),
-              Icon(AppIcons.chevron, color: p.labelTertiary),
+              const SizedBox(width: AppSpacing.md),
+              trailing,
             ],
           ),
         ),
       ),
+    );
+
+    if (net == 0) return content;
+    return SwipeActionRow(
+      startAction: SwipeAction(
+        icon: AppIcons.swap,
+        label: 'Settle up',
+        collapsesRow: false,
+        onCommit: () => showSettleUpDrawer(context, groupId: group.id),
+      ),
+      child: ColoredBox(color: p.card, child: content),
     );
   }
 }

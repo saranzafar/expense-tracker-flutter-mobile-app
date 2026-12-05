@@ -3,132 +3,313 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/currency.dart';
-import '../../../core/motion.dart';
-import '../../../core/glass.dart';
+import '../../../core/haptics.dart';
+import '../../../core/icons.dart';
+import '../../../core/routes.dart';
 import '../../../core/theme.dart';
+import '../../../core/widgets/sliding_segment.dart';
 import '../../../data/dev_seed.dart';
 import '../../../data/onboarding_repo.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
 import '../../about/ui/about_page.dart';
 import '../../account/data/account_providers.dart';
+import '../../account/data/account_repo.dart';
 import '../../account/ui/account_tile.dart';
+import '../../backup/data/backup_prefs.dart';
+import '../../backup/data/google_auth.dart';
 import '../../backup/ui/backup_page.dart';
-import 'categories_page.dart';
+import '../../groups/data/group_providers.dart';
 import '../../shared/app_dialogs.dart';
+import '../../shared/app_list_row.dart';
 import '../../shared/app_sheet.dart';
-import '../../../core/icons.dart';
-import '../../../core/routes.dart';
+import '../../shared/category_glyph.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/island/island.dart';
+import '../../shared/large_title_scaffold.dart';
+import '../../shared/monogram_avatar.dart';
+import 'categories_page.dart';
 
+/// Settings, pushed from the avatar on Home's header.
+///
+/// An inset grouped list (brief §6): profile card, Appearance (theme inline),
+/// Money, Accounts, Backup, About, then Sign out / Delete account on their
+/// own. Developer tools exist only in debug builds.
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
+  static const _gap = SizedBox(height: AppSpacing.xxl);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mode = ref.watch(themeModeProvider);
-    final currency = ref.watch(currencyProvider);
+    final groupsOn = ref.watch(supabaseEnabledProvider);
+    final signedIn = groupsOn && ref.watch(isSignedInProvider);
 
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: GlassAppBar(
-        disabled: glassDisabled(context),
-        appBar: AppBar(title: const Text('Settings')),
+    return LargeTitleScaffold(
+      title: 'Settings',
+      backLabel: 'Home',
+      bottomPadding: AppSpacing.xxxl,
+      slivers: [
+        SliverList.list(children: [
+          const _ProfileCard(),
+          _gap,
+          const _AppearanceSection(),
+          _gap,
+          const _MoneySection(),
+          if (groupsOn) ...[
+            _gap,
+            // The account feature owns the rows (remembered accounts, switch,
+            // "+ Add account"); Settings only frames them.
+            const GroupedSection(
+              header: 'Accounts',
+              dividerIndent: 0,
+              children: [AccountTile()],
+            ),
+          ],
+          _gap,
+          const _BackupSection(),
+          _gap,
+          const _AboutSection(),
+          if (signedIn) ...[
+            _gap,
+            const _SessionSection(),
+          ],
+          if (kDebugMode) ...[
+            _gap,
+            const _DeveloperSection(),
+          ],
+        ]),
+      ],
+    );
+  }
+}
+
+// ── Profile ─────────────────────────────────────────────────────────────────
+
+/// Monogram, name (tap to edit), the account email, and one status line:
+/// whether Groups is synced and when Backup last ran.
+class _ProfileCard extends ConsumerWidget {
+  const _ProfileCard();
+
+  Future<void> _editName(BuildContext context, WidgetRef ref) async {
+    final name = await promptForText(
+      context,
+      title: 'Your name',
+      initial: ref.read(displayNameProvider),
+      hint: 'Shown on Home and to your groups',
+    );
+    if (name == null) return;
+    await ref.read(displayNameProvider.notifier).set(name.trim());
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final name = ref.watch(displayNameProvider);
+    final groupsOn = ref.watch(supabaseEnabledProvider);
+    final user = groupsOn
+        ? ref.watch(authSessionProvider).valueOrNull?.user
+        : null;
+    final google = ref.watch(googleAuthProvider);
+    final prefs = ref.watch(backupPrefsProvider);
+    final pending = user == null
+        ? 0
+        : ref.watch(pendingOpsCountProvider).valueOrNull ?? 0;
+
+    final email = user?.email ?? google?.email;
+    final provider = user?.appMetadata['provider'] as String?;
+    final emailLine = [
+      if (email != null && email.isNotEmpty) email,
+      if (provider == 'google') 'Google',
+    ].join(' · ');
+
+    final status = [
+      if (user != null)
+        pending > 0
+            ? '$pending ${pending == 1 ? 'change' : 'changes'} waiting to sync'
+            : 'Groups synced',
+      _backupStatus(prefs, connected: google != null),
+    ].join(' · ');
+
+    final shownName = name.isEmpty ? 'Add your name' : name;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: Semantics(
+        button: true,
+        label: name.isEmpty ? 'Add your name' : 'Edit name, $name',
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: () => _editName(context, ref),
+            borderRadius: BorderRadius.circular(kGroupedRadius),
+            child: Ink(
+              decoration: groupedCardDecoration(p),
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                children: [
+                  MonogramAvatar(
+                    name: name.isEmpty ? (email ?? '?') : name,
+                    size: _kProfileAvatar,
+                    semanticLabel: '',
+                  ),
+                  const SizedBox(width: AppSpacing.cozy),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                shownName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.title.copyWith(
+                                    color: name.isEmpty
+                                        ? p.labelSecondary
+                                        : p.label),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.tight),
+                            Icon(AppIcons.edit,
+                                size: AppIconSize.xs, color: p.labelSecondary),
+                          ],
+                        ),
+                        if (emailLine.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            emailLine,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.rowDetail
+                                .copyWith(color: p.labelSecondary),
+                          ),
+                        ],
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          status,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.caption
+                              .copyWith(color: p.labelSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: ListView(
-          // Status bar inset *plus* the toolbar: rows still scroll under the
-          // glass bar, but at rest the first one clears it.
-          padding: EdgeInsets.fromLTRB(
-              AppSpacing.xl, MediaQuery.paddingOf(context).top + kToolbarHeight + AppSpacing.sm, AppSpacing.xl,
-              AppSpacing.navClearance),
+    );
+  }
+}
+
+/// The profile monogram is larger than a row's 32dp avatar.
+const double _kProfileAvatar = 56;
+
+String _backupStatus(BackupPrefs prefs, {required bool connected}) {
+  if (!connected || !prefs.enabled) return 'Backup off';
+  final last = prefs.lastBackupAt;
+  return last == null ? 'Not backed up yet' : 'Backup ${_relative(last)}';
+}
+
+String _relative(DateTime t) {
+  final d = DateTime.now().difference(t);
+  if (d.inMinutes < 1) return 'just now';
+  if (d.inMinutes < 60) return '${d.inMinutes}m ago';
+  if (d.inHours < 24) return '${d.inHours}h ago';
+  if (d.inDays < 30) return '${d.inDays}d ago';
+  return '${(d.inDays / 30).floor()}mo ago';
+}
+
+// ── Appearance ──────────────────────────────────────────────────────────────
+
+class _AppearanceSection extends ConsumerWidget {
+  const _AppearanceSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currency = ref.watch(currencyProvider);
+    final hidden = ref.watch(balanceHiddenProvider);
+    final p = context.palette;
+    return GroupedSection(
+      header: 'Appearance',
+      children: [
+        const _ThemeRow(),
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.money),
+          title: 'Currency',
+          trailing: Text(currency.code,
+              style: AppTextStyles.rowTitle.copyWith(
+                  color: p.labelSecondary, fontWeight: FontWeight.w500)),
+          showChevron: true,
+          onTap: () => _openCurrencySheet(context, ref, currency),
+        ),
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.hidden),
+          title: 'Hide amounts',
+          detail: 'Mask balances and totals',
+          trailing: Switch(
+            value: hidden,
+            onChanged: (v) {
+              AppHaptics.selection();
+              ref.read(balanceHiddenProvider.notifier).set(v);
+            },
+          ),
+          onTap: () {
+            AppHaptics.selection();
+            ref.read(balanceHiddenProvider.notifier).set(!hidden);
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// Theme picked inline: Light · Dark · Auto. No sheet for a three-way choice.
+class _ThemeRow extends ConsumerWidget {
+  const _ThemeRow();
+
+  static const _options = [
+    SegmentOption(ThemeMode.light, 'Light'),
+    SegmentOption(ThemeMode.dark, 'Dark'),
+    SegmentOption(ThemeMode.system, 'Auto'),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final mode = ref.watch(themeModeProvider);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppListRow.minHeight),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+        child: Row(
           children: [
-            _Section(title: 'Appearance', children: [
-              _Tile(
-                icon: AppIcons.brightness6,
-                title: 'Theme',
-                subtitle: _themeLabel(mode),
-                onTap: () => _openThemeSheet(context, ref, mode),
-              ),
-            ]),
-            const SizedBox(height: AppSpacing.lg),
-            _Section(title: 'Money', children: [
-              _Tile(
-                icon: AppIcons.money,
-                title: 'Currency',
-                subtitle: '${currency.code} · ${currency.symbol}',
-                trailing: Text(currency.flag,
-                    style: AppTextStyles.emoji),
-                onTap: () => _openCurrencySheet(context, ref, currency),
-              ),
-              _Tile(
-                icon: AppIcons.category,
-                title: 'Categories',
-                subtitle: 'Add, rename or delete categories',
-                onTap: () =>
-                    AppRoute.push<void>(context, const CategoriesPage()),
-              ),
-            ]),
-            const SizedBox(height: AppSpacing.lg),
-            _Section(title: 'Sync', children: [
-              // Guarded here too so the section doesn't draw a divider above
-              // an empty slot when Supabase isn't configured.
-              if (ref.watch(supabaseEnabledProvider)) const AccountTile(),
-              _Tile(
-                icon: AppIcons.cloud,
-                title: 'Backup',
-                subtitle: 'Google Drive · optional',
-                onTap: () => AppRoute.push<void>(context, const BackupPage()),
-              ),
-            ]),
-            const SizedBox(height: AppSpacing.lg),
-            _Section(title: 'About', children: [
-              _Tile(
-                icon: AppIcons.personOff,
-                title: 'About',
-                subtitle: 'Author · links · source',
-                onTap: () => AppRoute.push<void>(context, const AboutPage()),
-              ),
-              _Tile(
-                  icon: AppIcons.infoOutline,
-                  title: 'App version',
-                  subtitle: ref.watch(appVersionProvider).maybeWhen(
-                        data: (v) => 'v$v',
-                        orElse: () => '…',
-                      )),
-            ]),
-            const SizedBox(height: AppSpacing.lg),
-            _Section(title: 'Developer', children: [
-              if (kDebugMode)
-                _Tile(
-                  icon: AppIcons.science,
-                  title: 'Load demo data',
-                  subtitle: '~6 months of sample records, loans and projects',
-                  onTap: () => _loadDemoData(context, ref),
+            const CategoryGlyph(icon: AppIcons.brightness6),
+            const SizedBox(width: AppSpacing.snug),
+            Text('Theme', style: AppTextStyles.rowTitle.copyWith(color: p.label)),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(maxWidth: _kThemeSegmentWidth),
+                  child: SlidingSegment<ThemeMode>(
+                    options: _options,
+                    selected: mode,
+                    onChanged: (m) =>
+                        ref.read(themeModeProvider.notifier).set(m),
+                  ),
                 ),
-              if (kDebugMode)
-                _Tile(
-                  icon: AppIcons.deleteSweep,
-                  title: 'Clear all data',
-                  subtitle: 'Wipe every record, loan, project and category',
-                  onTap: () => _clearAllData(context, ref),
-                ),
-              _Tile(
-                icon: AppIcons.refresh,
-                title: 'Reset onboarding',
-                subtitle: 'Show intro screens again next launch',
-                onTap: () async {
-                  await ref.read(onboardingRepoProvider).reset();
-                  ref.invalidate(onboardingSeenProvider);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Onboarding reset')),
-                    );
-                  }
-                },
               ),
-            ]),
+            ),
           ],
         ),
       ),
@@ -136,8 +317,396 @@ class SettingsPage extends ConsumerWidget {
   }
 }
 
-/// Debug-only. Replaces everything in the database with the demo set from
-/// [DevSeed] so there is realistic data to build and test against.
+/// Wide enough for "Light · Dark · Auto" at 1.3× text without crowding the
+/// row title.
+const double _kThemeSegmentWidth = 210;
+
+Future<void> _openCurrencySheet(
+    BuildContext context, WidgetRef ref, CurrencyOption current) async {
+  await AppSheet.show(
+    context,
+    scrollable: true,
+    builder: (ctx) {
+      final p = ctx.palette;
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                child: Text('Currency',
+                    style: AppTextStyles.title.copyWith(color: p.label)),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                child: Text('Display only. Your records stay the same.',
+                    style: AppTextStyles.rowDetail
+                        .copyWith(color: p.labelSecondary)),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(ctx).height * 0.55,
+                ),
+                child: SingleChildScrollView(
+                  child: GroupedSection(
+                    children: [
+                      for (final c in kCurrencies)
+                        AppListRow(
+                          leading: _SymbolTile(c.symbol),
+                          title: c.code,
+                          detail: c.name,
+                          trailing: c.code == current.code
+                              ? Icon(AppIcons.check,
+                                  size: AppIconSize.md, color: p.label)
+                              : null,
+                          semanticLabel: [
+                            '${c.code}, ${c.name}',
+                            if (c.code == current.code) 'selected',
+                          ].join(', '),
+                          onTap: () async {
+                            AppHaptics.selection();
+                            await ref
+                                .read(currencyProvider.notifier)
+                                .set(c.code);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// The currency symbol on the neutral glyph tile, in place of a flag emoji
+/// (no emoji as icons).
+class _SymbolTile extends StatelessWidget {
+  const _SymbolTile(this.symbol);
+  final String symbol;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      width: CategoryGlyph.defaultSize,
+      height: CategoryGlyph.defaultSize,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: p.fill,
+        borderRadius: BorderRadius.circular(AppRadii.chip),
+      ),
+      child: Text(
+        symbol,
+        maxLines: 1,
+        overflow: TextOverflow.clip,
+        textScaler: TextScaler.noScaling,
+        style: AppTextStyles.caption
+            .copyWith(color: p.label, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+// ── Money ───────────────────────────────────────────────────────────────────
+
+class _MoneySection extends ConsumerWidget {
+  const _MoneySection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(
+        categoriesProvider.select((c) => c.valueOrNull?.length ?? 0));
+    return GroupedSection(
+      header: 'Money',
+      children: [
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.category),
+          title: 'Categories',
+          detail: count == 0
+              ? 'Add your first category'
+              : '$count ${count == 1 ? 'category' : 'categories'}',
+          showChevron: true,
+          onTap: () => AppRoute.push<void>(context, const CategoriesPage()),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Backup ──────────────────────────────────────────────────────────────────
+
+/// One row: the switch turns auto-backup on and off once Drive is connected;
+/// before that, it (and the row) open the Backup page to connect.
+class _BackupSection extends ConsumerWidget {
+  const _BackupSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final google = ref.watch(googleAuthProvider);
+    final prefs = ref.watch(backupPrefsProvider);
+    final connected = google != null;
+    final on = connected && prefs.enabled;
+    final last = prefs.lastBackupAt;
+
+    void open() => AppRoute.push<void>(context, const BackupPage());
+
+    final detail = !connected
+        ? 'Google Drive · not connected'
+        : !prefs.enabled
+            ? 'Auto-backup off'
+            : last == null
+                ? 'Not backed up yet'
+                : 'Last backup ${_relative(last)}';
+
+    return GroupedSection(
+      header: 'Backup',
+      children: [
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.cloud),
+          title: 'Google Drive backup',
+          detail: detail,
+          trailing: Switch(
+            value: on,
+            onChanged: (v) {
+              if (!connected) return open();
+              AppHaptics.selection();
+              ref.read(backupPrefsProvider.notifier).setEnabled(v);
+            },
+          ),
+          onTap: open,
+        ),
+      ],
+    );
+  }
+}
+
+// ── About ───────────────────────────────────────────────────────────────────
+
+class _AboutSection extends ConsumerWidget {
+  const _AboutSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final version = ref.watch(appVersionProvider).maybeWhen(
+          data: (v) => 'v$v',
+          orElse: () => '…',
+        );
+    return GroupedSection(
+      header: 'About',
+      children: [
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.infoOutline),
+          title: 'About Xpense',
+          detail: 'Author, links and source code',
+          showChevron: true,
+          onTap: () => AppRoute.push<void>(context, const AboutPage()),
+        ),
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.code),
+          title: 'Version',
+          trailing: Text(version,
+              style: AppTextStyles.rowTitle.copyWith(
+                  color: p.labelSecondary, fontWeight: FontWeight.w500)),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Sign out / Delete account ───────────────────────────────────────────────
+
+/// Its own section, last before developer tools, so neither action sits
+/// next to an everyday control. Signing out only touches Groups: Drive
+/// backup and every local record stay.
+class _SessionSection extends ConsumerStatefulWidget {
+  const _SessionSection();
+
+  @override
+  ConsumerState<_SessionSection> createState() => _SessionSectionState();
+}
+
+class _SessionSectionState extends ConsumerState<_SessionSection> {
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function() body, String done) async {
+    final island = ref.read(islandProvider.notifier);
+    setState(() => _busy = true);
+    try {
+      await body();
+      AppHaptics.success();
+      island.showInfo(AppIcons.personOff, done);
+    } on AccountException catch (e) {
+      AppHaptics.warning();
+      if (mounted) {
+        // An error that needs reading stays a dialog (brief §4).
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Something went wrong'),
+            content: Text(e.message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Supabase only; Drive backup stays connected. Signing out also forgets
+  /// this account on the device; other remembered accounts stay.
+  Future<void> _signOut() => _run(() async {
+        final repo = ref.read(accountRepoProvider)!;
+        final accounts = ref.read(accountsRepoProvider);
+        if (accounts == null) {
+          await repo.signOut();
+        } else {
+          await accounts.signOutCurrent(repo.signOut);
+        }
+      }, 'Signed out of Groups');
+
+  Future<void> _delete() async {
+    final ok = await confirmDestructive(
+      context,
+      title: 'Delete account?',
+      message:
+          'This removes your Groups account from the server. You will '
+          'show as "Former member" in your groups and other members keep '
+          'their balances. Your records, loans, projects and Drive backup on '
+          'this device are not touched.',
+      confirmLabel: 'Delete account',
+    );
+    if (!ok || !mounted) return;
+    await _run(() async {
+      final repo = ref.read(accountRepoProvider)!;
+      final accounts = ref.read(accountsRepoProvider);
+      if (accounts == null) {
+        await repo.deleteAccount();
+      } else {
+        // A deleted account can't be switched back to: forget it too.
+        await accounts.signOutCurrent(repo.deleteAccount);
+      }
+    }, 'Account deleted');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return GroupedSection(
+      footer: 'Signing out keeps your records and Drive backup on this '
+          'device.',
+      dividerIndent: AppSpacing.lg,
+      children: [
+        _TextActionRow(
+          label: 'Sign out',
+          color: p.label,
+          onTap: _busy ? null : _signOut,
+        ),
+        _TextActionRow(
+          label: 'Delete account',
+          color: p.negative,
+          onTap: _busy ? null : _delete,
+        ),
+      ],
+    );
+  }
+}
+
+class _TextActionRow extends StatelessWidget {
+  const _TextActionRow({
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+  final String label;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppListRow.minHeight),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                label,
+                style: AppTextStyles.rowTitle.copyWith(
+                    color: onTap == null ? p.labelTertiary : color),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Developer (debug builds only) ───────────────────────────────────────────
+
+class _DeveloperSection extends ConsumerWidget {
+  const _DeveloperSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return GroupedSection(
+      header: 'Developer',
+      footer: 'Debug builds only.',
+      children: [
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.science),
+          title: 'Load demo data',
+          detail: '~6 months of records, loans and projects',
+          onTap: () => _loadDemoData(context, ref),
+        ),
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.deleteSweep),
+          title: 'Clear all data',
+          detail: 'Every record, loan, project and category',
+          onTap: () => _clearAllData(context, ref),
+        ),
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.refresh),
+          title: 'Reset onboarding',
+          detail: 'Show the intro again next launch',
+          onTap: () async {
+            await ref.read(onboardingRepoProvider).reset();
+            ref.invalidate(onboardingSeenProvider);
+            ref
+                .read(islandProvider.notifier)
+                .showInfo(AppIcons.refresh, 'Onboarding reset');
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// Replaces everything in the database with the demo set from [DevSeed] so
+/// there is realistic data to build and test against.
 Future<void> _loadDemoData(BuildContext context, WidgetRef ref) async {
   final ok = await confirmDestructive(
     context,
@@ -147,24 +716,17 @@ Future<void> _loadDemoData(BuildContext context, WidgetRef ref) async {
     confirmLabel: 'Load',
   );
   if (!ok || !context.mounted) return;
-
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.showSnackBar(
-    const SnackBar(content: Text('Seeding demo data…')),
-  );
+  final island = ref.read(islandProvider.notifier);
+  island.showInfo(AppIcons.science, 'Seeding demo data');
   try {
     final summary = await DevSeed.load(ref.read(databaseProvider));
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('Demo data loaded — $summary')));
+    island.showSaved('Demo data loaded', subtitle: summary);
   } catch (e) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('Seeding failed: $e')));
+    island.showInfo(AppIcons.errorOutline, 'Seeding failed: $e');
   }
 }
 
-/// Debug-only. Empties every table.
+/// Empties every table.
 Future<void> _clearAllData(BuildContext context, WidgetRef ref) async {
   final ok = await confirmDestructive(
     context,
@@ -174,292 +736,11 @@ Future<void> _clearAllData(BuildContext context, WidgetRef ref) async {
     confirmLabel: 'Clear',
   );
   if (!ok || !context.mounted) return;
-
-  final messenger = ScaffoldMessenger.of(context);
+  final island = ref.read(islandProvider.notifier);
   try {
     await DevSeed.clear(ref.read(databaseProvider));
-    messenger.showSnackBar(const SnackBar(content: Text('All data cleared')));
+    island.showInfo(AppIcons.deleteSweep, 'All data cleared');
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('Clear failed: $e')));
-  }
-}
-
-String _themeLabel(ThemeMode m) {
-  switch (m) {
-    case ThemeMode.light:
-      return 'Light';
-    case ThemeMode.dark:
-      return 'Dark';
-    case ThemeMode.system:
-      return 'Follow system';
-  }
-}
-
-Future<void> _openThemeSheet(
-    BuildContext context, WidgetRef ref, ThemeMode current) async {
-  await AppSheet.show(
-    context,
-    scrollable: false,
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Theme',
-                style: AppTextStyles.headline.copyWith(color: ctx.ink)),
-            const SizedBox(height: AppSpacing.lg),
-            for (int i = 0;
-                i < const [
-                  ThemeMode.light,
-                  ThemeMode.dark,
-                  ThemeMode.system,
-                ].length;
-                i++) ...[
-              FadeIn(
-                delay: AppMotion.staggerDelay(i),
-                child: _ChoiceTile(
-                  icon: [
-                    AppIcons.lightMode,
-                    AppIcons.darkMode,
-                    AppIcons.brightnessAuto,
-                  ][i],
-                  title: _themeLabel([
-                    ThemeMode.light,
-                    ThemeMode.dark,
-                    ThemeMode.system,
-                  ][i]),
-                  selected: [
-                        ThemeMode.light,
-                        ThemeMode.dark,
-                        ThemeMode.system,
-                      ][i] ==
-                      current,
-                  onTap: () async {
-                    await ref.read(themeModeProvider.notifier).set([
-                      ThemeMode.light,
-                      ThemeMode.dark,
-                      ThemeMode.system,
-                    ][i]);
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-            ],
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-Future<void> _openCurrencySheet(
-    BuildContext context, WidgetRef ref, CurrencyOption current) async {
-  await AppSheet.show(
-    context,
-    scrollable: true,
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Currency',
-                style: AppTextStyles.headline.copyWith(color: ctx.ink)),
-            const SizedBox(height: AppSpacing.xs),
-            Text('Display-only — your records stay the same.',
-                style: AppTextStyles.caption
-                    .copyWith(color: ctx.inkMuted)),
-            const SizedBox(height: AppSpacing.lg),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(ctx).size.height * 0.55,
-              ),
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: kCurrencies.length,
-                separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
-                itemBuilder: (_, i) {
-                  final c = kCurrencies[i];
-                  return FadeIn(
-                    delay: AppMotion.staggerDelay(i),
-                    child: _ChoiceTile(
-                      leadingText: c.flag,
-                      title: '${c.code} · ${c.name}',
-                      subtitle: c.symbol,
-                      selected: c.code == current.code,
-                      onTap: () async {
-                        await ref
-                            .read(currencyProvider.notifier)
-                            .set(c.code);
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      },
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.children});
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xs, AppSpacing.sm, AppSpacing.xs, AppSpacing.sm),
-          child: Text(title,
-              style: AppTextStyles.caption.copyWith(color: context.inkMuted)),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: context.hairline),
-            borderRadius: BorderRadius.circular(AppRadii.card),
-          ),
-          child: Column(
-            children: [
-              for (int i = 0; i < children.length; i++) ...[
-                if (i > 0) Divider(height: 1, color: context.hairline),
-                children[i],
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Tile extends StatelessWidget {
-  const _Tile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.onTap,
-    this.trailing,
-  });
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.cozy),
-        child: Row(
-          children: [
-            Icon(icon, size: AppIconSize.md, color: context.ink),
-            const SizedBox(width: AppSpacing.cozy),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: AppTextStyles.body.copyWith(
-                          color: context.ink, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(subtitle,
-                      style: AppTextStyles.caption
-                          .copyWith(color: context.inkMuted)),
-                ],
-              ),
-            ),
-            ?trailing,
-            if (trailing == null && onTap != null)
-              Icon(AppIcons.chevron, color: context.inkSubtle),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ChoiceTile extends StatelessWidget {
-  const _ChoiceTile({
-    this.icon,
-    this.leadingText,
-    required this.title,
-    this.subtitle,
-    required this.selected,
-    required this.onTap,
-  });
-  final IconData? icon;
-  final String? leadingText;
-  final String title;
-  final String? subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadii.tile),
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.enter,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.cozy, vertical: AppSpacing.md),
-        decoration: BoxDecoration(
-          border: Border.all(
-              color: selected ? context.palette.label : context.hairline,
-              width: selected ? 1.5 : 1),
-          borderRadius: BorderRadius.circular(AppRadii.tile),
-          color: selected ? context.palette.fill : Colors.transparent,
-        ),
-        child: Row(
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: AppIconSize.md, color: context.ink),
-              const SizedBox(width: AppSpacing.md),
-            ] else if (leadingText != null) ...[
-              Text(leadingText!, style: AppTextStyles.emoji),
-              const SizedBox(width: AppSpacing.md),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: AppTextStyles.body.copyWith(
-                          color: context.ink, fontWeight: FontWeight.w600)),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(subtitle!,
-                        style: AppTextStyles.caption
-                            .copyWith(color: context.inkMuted)),
-                  ],
-                ],
-              ),
-            ),
-            XSwitcher(
-              duration: AppMotion.fast,
-              child: selected
-                  ? Icon(AppIcons.checkCircle,
-                      key: ValueKey('check'),
-                      color: context.palette.label,
-                      size: AppIconSize.md)
-                  : const SizedBox(key: ValueKey('nocheck'), width: AppIconSize.md),
-            ),
-          ],
-        ),
-      ),
-    );
+    island.showInfo(AppIcons.errorOutline, 'Clear failed: $e');
   }
 }

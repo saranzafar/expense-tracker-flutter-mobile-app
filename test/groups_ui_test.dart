@@ -13,9 +13,11 @@ import 'package:xpense_traker/features/groups/data/group_providers.dart';
 import 'package:xpense_traker/features/groups/data/group_sync.dart';
 import 'package:xpense_traker/features/groups/data/join_code.dart';
 import 'package:xpense_traker/features/groups/ui/balances_tab.dart';
+import 'package:xpense_traker/features/groups/ui/group_ledger.dart';
 import 'package:xpense_traker/features/groups/ui/groups_page.dart';
 import 'package:xpense_traker/features/groups/ui/join_group_sheet.dart';
-import 'package:xpense_traker/features/home/ui/widgets/groups_summary_card.dart';
+import 'package:xpense_traker/data/people.dart';
+import 'package:xpense_traker/features/home/ui/widgets/home_tiles.dart';
 import 'package:xpense_traker/shell/home_shell.dart';
 
 Widget host(Widget child, {List<Override> overrides = const []}) =>
@@ -60,8 +62,10 @@ void main() {
     });
     test('accepts the QR payload and a future link', () {
       expect(normalizeJoinCode('XPENSE:abcdefghj'), 'ABCDEFGHJ');
-      expect(normalizeJoinCode('https://xpense.app/j/abcdefghj?x=1'),
-          'ABCDEFGHJ');
+      expect(
+        normalizeJoinCode('https://xpense.app/j/abcdefghj?x=1'),
+        'ABCDEFGHJ',
+      );
     });
     test('groups of three', () {
       expect(joinCodeGroups('ABCDEFGHJ'), ['ABC', 'DEF', 'GHJ']);
@@ -69,61 +73,72 @@ void main() {
     test('formatter normalises as you type', () {
       const f = JoinCodeFormatter();
       final v = f.formatEditUpdate(
-          TextEditingValue.empty, const TextEditingValue(text: 'abc-d ef'));
+        TextEditingValue.empty,
+        const TextEditingValue(text: 'abc-d ef'),
+      );
       expect(v.text, 'ABCDEF');
     });
   });
 
   group('shell tabs', () {
-    test('Supabase off keeps the old five, Settings included', () {
+    // Brief §5: Settings left the dock for the Home avatar; Loans and
+    // Projects live inside Money.
+    test('Supabase off: Home, Activity, Money', () {
       final c = ProviderContainer();
       addTearDown(c.dispose);
       expect(c.read(shellTabsProvider), [
         ShellTab.home,
         ShellTab.records,
-        ShellTab.loans,
-        ShellTab.projects,
-        ShellTab.settings,
+        ShellTab.money,
       ]);
     });
-    test('Supabase on swaps Settings for Groups', () {
+    test('Supabase on adds Groups before Money', () {
       final c = ProviderContainer(
-          overrides: [supabaseEnabledProvider.overrideWithValue(true)]);
+        overrides: [supabaseEnabledProvider.overrideWithValue(true)],
+      );
       addTearDown(c.dispose);
       expect(c.read(shellTabsProvider), [
         ShellTab.home,
         ShellTab.records,
         ShellTab.groups,
-        ShellTab.loans,
-        ShellTab.projects,
+        ShellTab.money,
       ]);
     });
   });
 
   group('GroupsPage', () {
     List<Override> base({required bool signedIn, List<GroupRow>? groups}) => [
-          isSignedInProvider.overrideWithValue(signedIn),
-          groupsProvider
-              .overrideWith((ref) => Stream.value(groups ?? const [])),
-          pendingOpsCountProvider.overrideWith((ref) => Stream.value(0)),
-          failedOpsProvider.overrideWith((ref) => Stream.value(const [])),
-          groupPositionsProvider
-              .overrideWith((ref) => Stream.value({'g1': 80000, 'g2': -20000})),
-          groupMembersProvider.overrideWith((ref, id) => Stream.value([
-                GroupMemberRow(
-                    id: 'a',
-                    groupId: id,
-                    userId: 'u',
-                    displayName: 'Ali',
-                    role: 'owner',
-                    updatedAt: DateTime(2026),
-                    leftAt: null),
-              ])),
-        ];
+      isSignedInProvider.overrideWithValue(signedIn),
+      groupsProvider.overrideWith((ref) => Stream.value(groups ?? const [])),
+      pendingOpsCountProvider.overrideWith((ref) => Stream.value(0)),
+      queuedGroupIdsProvider.overrideWith((ref) => Stream.value(const {})),
+      groupBalancesProvider.overrideWith(
+        (ref, id) => Stream.value(const GroupBalances(net: {}, transfers: [])),
+      ),
+      groupExpensesProvider.overrideWith((ref, q) => Stream.value(const [])),
+      failedOpsProvider.overrideWith((ref) => Stream.value(const [])),
+      groupPositionsProvider.overrideWith(
+        (ref) => Stream.value({'g1': 80000, 'g2': -20000}),
+      ),
+      groupMembersProvider.overrideWith(
+        (ref, id) => Stream.value([
+          GroupMemberRow(
+            id: 'a',
+            groupId: id,
+            userId: 'u',
+            displayName: 'Ali',
+            role: 'owner',
+            updatedAt: DateTime(2026),
+            leftAt: null,
+          ),
+        ]),
+      ),
+    ];
 
     testWidgets('signed out shows the sign-in empty state', (t) async {
       await t.pumpWidget(
-          host(const GroupsPage(), overrides: base(signedIn: false)));
+        host(const GroupsPage(), overrides: base(signedIn: false)),
+      );
       await t.pumpAndSettle();
       expect(find.text('Split expenses with friends'), findsOneWidget);
       expect(find.text('Sign in'), findsOneWidget);
@@ -131,27 +146,38 @@ void main() {
 
     testWidgets('signed in with no groups offers Create and Join', (t) async {
       await t.pumpWidget(
-          host(const GroupsPage(), overrides: base(signedIn: true)));
+        host(const GroupsPage(), overrides: base(signedIn: true)),
+      );
       await t.pumpAndSettle();
       expect(find.text('No groups yet'), findsOneWidget);
       expect(find.text('Create a group'), findsOneWidget);
       expect(find.text('Join with a code'), findsOneWidget);
     });
 
-    testWidgets('populated list shows names and positions with words',
-        (t) async {
-      await t.pumpWidget(host(const GroupsPage(),
-          overrides: base(signedIn: true, groups: [
-            groupRow('g1', 'Flat 4B'),
-            groupRow('g2', 'Goa trip'),
-          ])));
+    testWidgets('populated list shows names and positions with words', (
+      t,
+    ) async {
+      await t.pumpWidget(
+        host(
+          const GroupsPage(),
+          overrides: base(
+            signedIn: true,
+            groups: [groupRow('g1', 'Flat 4B'), groupRow('g2', 'Goa trip')],
+          ),
+        ),
+      );
       await t.pumpAndSettle();
       expect(find.text('Flat 4B'), findsOneWidget);
       expect(find.text('Goa trip'), findsOneWidget);
-      expect(find.textContaining("You're owed"), findsOneWidget);
-      expect(find.textContaining('You owe'), findsOneWidget);
-      expect(find.text('Create'), findsOneWidget);
-      expect(find.text('Join'), findsOneWidget);
+      // r3 (brief §6 groups): a cross-group hero with "Owed to you" /
+      // "You owe", rows that say which way the money goes, and Create / Join
+      // as app-bar buttons instead of full-width ones.
+      expect(find.text('Owed to you'), findsOneWidget);
+      expect(find.text('You owe'), findsOneWidget);
+      expect(find.text('owed to you'), findsOneWidget);
+      expect(find.text('you owe'), findsOneWidget);
+      expect(find.byTooltip('Create a group'), findsOneWidget);
+      expect(find.byTooltip('Join with a code'), findsOneWidget);
     });
   });
 
@@ -160,46 +186,54 @@ void main() {
     setUp(() => db = AppDatabase.forTesting(NativeDatabase.memory()));
 
     Future<void> seed({required bool withPlaceholder}) async {
-      await db.upsertGroupFromServer(GroupsCompanion(
-        id: const Value('g1'),
-        name: const Value('Trip'),
-        currency: const Value('PKR'),
-        updatedAt: Value(DateTime(2026)),
-      ));
-      await db.upsertMemberFromServer(GroupMembersCompanion(
-        id: const Value('me'),
-        groupId: const Value('g1'),
-        userId: const Value('u1'),
-        displayName: const Value('Me'),
-        updatedAt: Value(DateTime(2026)),
-      ));
-      if (withPlaceholder) {
-        await db.upsertMemberFromServer(GroupMembersCompanion(
-          id: const Value('dan'),
-          groupId: const Value('g1'),
-          displayName: const Value('Dan'),
+      await db.upsertGroupFromServer(
+        GroupsCompanion(
+          id: const Value('g1'),
+          name: const Value('Trip'),
+          currency: const Value('PKR'),
           updatedAt: Value(DateTime(2026)),
-        ));
+        ),
+      );
+      await db.upsertMemberFromServer(
+        GroupMembersCompanion(
+          id: const Value('me'),
+          groupId: const Value('g1'),
+          userId: const Value('u1'),
+          displayName: const Value('Me'),
+          updatedAt: Value(DateTime(2026)),
+        ),
+      );
+      if (withPlaceholder) {
+        await db.upsertMemberFromServer(
+          GroupMembersCompanion(
+            id: const Value('dan'),
+            groupId: const Value('g1'),
+            displayName: const Value('Dan'),
+            updatedAt: Value(DateTime(2026)),
+          ),
+        );
       }
     }
 
     Future<FakeSync> open(WidgetTester t, {required bool placeholder}) async {
       await seed(withPlaceholder: placeholder);
       final sync = FakeSync('g1');
-      await t.pumpWidget(host(
-        Builder(
-          builder: (c) => Scaffold(
-            body: TextButton(
-              onPressed: () => showJoinGroupSheet(c),
-              child: const Text('open'),
+      await t.pumpWidget(
+        host(
+          Builder(
+            builder: (c) => Scaffold(
+              body: TextButton(
+                onPressed: () => showJoinGroupSheet(c),
+                child: const Text('open'),
+              ),
             ),
           ),
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            groupSyncServiceProvider.overrideWithValue(sync),
+          ],
         ),
-        overrides: [
-          databaseProvider.overrideWithValue(db),
-          groupSyncServiceProvider.overrideWithValue(sync),
-        ],
-      ));
+      );
       await t.tap(find.text('open'));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField), ' abc-def ghj ');
@@ -211,8 +245,7 @@ void main() {
       return sync;
     }
 
-    testWidgets('asks "Which one are you?" when placeholders exist',
-        (t) async {
+    testWidgets('asks "Which one are you?" when placeholders exist', (t) async {
       final sync = await open(t, placeholder: true);
       expect(sync.lastCode, 'ABCDEFGHJ');
       expect(find.text('Which one are you?'), findsOneWidget);
@@ -233,25 +266,29 @@ void main() {
 
     /// A owes B 10, B owes C 10, C owes A 10: a circle.
     Future<void> seedCircle() async {
-      await db.upsertGroupFromServer(GroupsCompanion(
-        id: const Value('g1'),
-        name: const Value('Circle'),
-        currency: const Value('PKR'),
-        updatedAt: Value(DateTime(2026)),
-      ));
+      await db.upsertGroupFromServer(
+        GroupsCompanion(
+          id: const Value('g1'),
+          name: const Value('Circle'),
+          currency: const Value('PKR'),
+          updatedAt: Value(DateTime(2026)),
+        ),
+      );
       for (final (id, name, role) in [
         ('a', 'Ana', 'owner'),
         ('b', 'Ben', 'member'),
         ('c', 'Cy', 'member'),
       ]) {
-        await db.upsertMemberFromServer(GroupMembersCompanion(
-          id: Value(id),
-          groupId: const Value('g1'),
-          userId: Value('u-$id'),
-          displayName: Value(name),
-          role: Value(role),
-          updatedAt: Value(DateTime(2026)),
-        ));
+        await db.upsertMemberFromServer(
+          GroupMembersCompanion(
+            id: Value(id),
+            groupId: const Value('g1'),
+            userId: Value('u-$id'),
+            displayName: Value(name),
+            role: Value(role),
+            updatedAt: Value(DateTime(2026)),
+          ),
+        );
       }
       await db.setMyMemberId('g1', 'a');
       for (final (id, payer, owes) in [
@@ -276,11 +313,14 @@ void main() {
       }
     }
 
-    Future<void> pumpTab(WidgetTester t) => t.pumpWidget(host(
-          const Scaffold(
-              body: CustomScrollView(slivers: [BalancesTab(groupId: 'g1')])),
-          overrides: [databaseProvider.overrideWithValue(db)],
-        ));
+    Future<void> pumpTab(WidgetTester t) => t.pumpWidget(
+      host(
+        const Scaffold(
+          body: CustomScrollView(slivers: [BalancesTab(groupId: 'g1')]),
+        ),
+        overrides: [databaseProvider.overrideWithValue(db)],
+      ),
+    );
 
     /// Unmounts and lets drift's stream-cancel timers run out.
     Future<void> finish(WidgetTester t) async {
@@ -294,8 +334,9 @@ void main() {
       }
     }
 
-    testWidgets('pairwise plan lists every debt when simplify is off',
-        (t) async {
+    testWidgets('pairwise plan lists every debt when simplify is off', (
+      t,
+    ) async {
       await seedCircle();
       await pumpTab(t);
       await settle(t);
@@ -329,7 +370,11 @@ void main() {
     });
   });
 
-  group('Home groups card', () {
+  // The Home groups card became the bento's Groups tile (brief §6 home). It
+  // still never shows group figures when there are no groups; per the brief
+  // it now also shows them for cached groups after sign-out (cached groups
+  // stay readable), and otherwise offers "Split with friends".
+  group('Home groups tile', () {
     DashboardStats stats({int owed = 0, int owe = 0}) => DashboardStats(
           incomeMinor: 0,
           expenseMinor: 0,
@@ -353,36 +398,65 @@ void main() {
           isSignedInProvider.overrideWithValue(signedIn),
           groupsProvider.overrideWith((ref) => Stream.value(groups)),
           groupPositionsProvider.overrideWith((ref) => Stream.value(const {})),
+          peopleLedgerProvider
+              .overrideWith((ref) => Stream.value(PeopleLedger.empty)),
           dashboardStatsProvider
               .overrideWith((ref) => Stream.value(s ?? stats())),
         ];
 
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
-    testWidgets('hidden with no groups', (t) async {
-      await t.pumpWidget(host(const Scaffold(body: GroupsSummaryCard()),
-          overrides: o(signedIn: true, groups: const [])));
+    Widget tile() => const Scaffold(body: GroupsOrSplitTile());
+
+    testWidgets('no groups: no figures, offers to split', (t) async {
+      await t.pumpWidget(
+          host(tile(), overrides: o(signedIn: true, groups: const [])));
       await t.pumpAndSettle();
-      expect(find.text('Groups'), findsNothing);
+      expect(find.byType(GroupsTile), findsNothing);
+      expect(find.text('Split with friends'), findsOneWidget);
+      expect(find.text('Create or join a group'), findsOneWidget);
     });
 
-    testWidgets('hidden when signed out', (t) async {
-      await t.pumpWidget(host(const Scaffold(body: GroupsSummaryCard()),
-          overrides: o(signedIn: false, groups: [groupRow('g1', 'X')])));
+    testWidgets('signed out with nothing cached asks to sign in', (t) async {
+      await t.pumpWidget(
+          host(tile(), overrides: o(signedIn: false, groups: const [])));
       await t.pumpAndSettle();
-      expect(find.text('Groups'), findsNothing);
+      expect(find.byType(GroupsTile), findsNothing);
+      expect(find.text('Sign in to share bills'), findsOneWidget);
     });
 
-    testWidgets('shows owed and owe lines', (t) async {
-      await t.pumpWidget(host(const Scaffold(body: GroupsSummaryCard()),
+    testWidgets('signed out keeps cached groups readable', (t) async {
+      await t.pumpWidget(host(tile(),
+          overrides: o(
+              signedIn: false,
+              groups: [groupRow('g1', 'X')],
+              s: stats(owed: 80000))));
+      await t.pumpAndSettle();
+      expect(find.byType(GroupsTile), findsOneWidget);
+      expect(find.textContaining('800'), findsOneWidget);
+    });
+
+    testWidgets('shows the net with words and a sign', (t) async {
+      await t.pumpWidget(host(tile(),
           overrides: o(
               signedIn: true,
               groups: [groupRow('g1', 'X')],
               s: stats(owed: 80000, owe: 20000))));
       await t.pumpAndSettle();
       expect(find.text('Groups'), findsOneWidget);
-      expect(find.textContaining("You're owed"), findsOneWidget);
-      expect(find.textContaining('You owe'), findsOneWidget);
+      expect(find.textContaining('+ '), findsOneWidget);
+      expect(find.text("You're owed"), findsOneWidget);
+    });
+
+    testWidgets('owing shows a minus and "You owe"', (t) async {
+      await t.pumpWidget(host(tile(),
+          overrides: o(
+              signedIn: true,
+              groups: [groupRow('g1', 'X')],
+              s: stats(owe: 20000))));
+      await t.pumpAndSettle();
+      expect(find.textContaining('− '), findsOneWidget);
+      expect(find.text('You owe'), findsOneWidget);
     });
   });
 }

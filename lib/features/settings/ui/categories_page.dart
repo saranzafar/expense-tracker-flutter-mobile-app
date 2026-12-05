@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/motion.dart';
-import '../../../core/category_icons.dart';
 import '../../../core/icons.dart';
-import '../../../core/widgets/icon_badge.dart';
+import '../../../core/motion.dart';
 import '../../../core/theme.dart';
-import '../../shared/app_dialogs.dart';
-import '../../shared/empty_state.dart';
+import '../../../core/widgets/tap_target.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
+import '../../shared/app_dialogs.dart';
+import '../../shared/app_list_row.dart';
+import '../../shared/category_glyph.dart';
+import '../../shared/empty_state.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/large_title_scaffold.dart';
 
+/// The one category pool shared by records and projects. Tap a row to
+/// rename it; the trailing bin deletes (references are nulled, never
+/// cascaded).
 class CategoriesPage extends ConsumerStatefulWidget {
   const CategoriesPage({super.key});
 
@@ -43,80 +49,64 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final cats = ref.watch(categoriesProvider).valueOrNull ?? [];
+    final p = context.palette;
+    final cats = ref.watch(categoriesProvider).valueOrNull ?? const [];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Categories'),
-        actions: [
-          IconButton(
-            tooltip: 'Add category',
-            icon: const Icon(AppIcons.add),
-            onPressed: _addCategory,
-          ),
-        ],
-      ),
-      body: SafeArea(
-        bottom: false,
-        child: XSwitcher(
-          child: cats.isEmpty
-              ? EmptyState(
-                  key: const ValueKey('cats-empty'),
-                  icon: AppIcons.category,
-                  title: 'No categories yet',
-                  message: 'Group your spending to see where it goes.',
-                  actionLabel: 'Add category',
-                  onAction: _addCategory,
-                )
-              : ListView.separated(
-                  key: const ValueKey('cats-list'),
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.md, AppSpacing.xl, (AppSpacing.xxxl + AppSpacing.sm)),
-                  itemCount: cats.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xxs),
-                  itemBuilder: (_, i) {
-                    final cat = cats[i];
-                    return FadeIn(
-                      key: ValueKey(cat.id),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          border: Border.all(color: context.hairline),
-                          borderRadius: BorderRadius.circular(AppRadii.inner),
-                          color: context.cardSurface,
-                        ),
-                        margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
-                          leading: IconBadge(iconForCategory(cat.name),
-                              size: 40, tinted: true),
-                          title: Text(cat.name,
-                              style:
-                                  AppTextStyles.body.copyWith(color: context.ink,
-                                  fontWeight: FontWeight.w600)),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'Rename ${cat.name}',
-                                icon: Icon(AppIcons.edit,
-                                    size: AppIconSize.md, color: context.inkMuted),
-                                onPressed: () => _renameCategory(cat),
-                              ),
-                              IconButton(
-                                tooltip: 'Delete ${cat.name}',
-                                icon: Icon(AppIcons.delete,
-                                    size: AppIconSize.md, color: context.palette.negative),
-                                onPressed: () => _deleteCategory(cat),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+    return LargeTitleScaffold(
+      title: 'Categories',
+      backLabel: 'Settings',
+      bottomPadding: AppSpacing.xxxl,
+      actions: [
+        CircleIconButton(
+          icon: AppIcons.add,
+          tooltip: 'Add category',
+          onPressed: _addCategory,
         ),
-      ),
+      ],
+      slivers: [
+        if (cats.isEmpty)
+          SliverToBoxAdapter(
+            child: FadeIn(
+              child: EmptyState(
+                icon: AppIcons.category,
+                title: 'No categories yet',
+                message: 'Group your spending to see where it goes.',
+                actionLabel: 'Add category',
+                onAction: _addCategory,
+              ),
+            ),
+          )
+        else
+          SliverGroupedSection(
+            itemCount: cats.length,
+            itemBuilder: (_, i) {
+              final cat = cats[i];
+              // The bin sits beside the row, not inside it: AppListRow merges
+              // its semantics, and two tap actions in one node would leave
+              // TalkBack with only one of them.
+              return Row(
+                key: ValueKey(cat.id),
+                children: [
+                  Expanded(
+                    child: AppListRow(
+                      leading: CategoryGlyph(name: cat.name),
+                      title: cat.name,
+                      detail: 'Tap to rename',
+                      onTap: () => _renameCategory(cat),
+                    ),
+                  ),
+                  TapTarget(
+                    onTap: () => _deleteCategory(cat),
+                    label: 'Delete ${cat.name}',
+                    child: Icon(AppIcons.delete,
+                        size: AppIconSize.md, color: p.negative),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                ],
+              );
+            },
+          ),
+      ],
     );
   }
 }

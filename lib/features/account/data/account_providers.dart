@@ -53,7 +53,8 @@ final authSessionProvider = StreamProvider<Session?>((ref) async* {
 });
 
 final isSignedInProvider = Provider<bool>(
-    (ref) => ref.watch(authSessionProvider).valueOrNull != null);
+  (ref) => ref.watch(authSessionProvider).valueOrNull != null,
+);
 
 /// Null when Supabase is not configured.
 final accountRepoProvider = Provider<AccountRepo?>((ref) {
@@ -68,8 +69,9 @@ final accountRepoProvider = Provider<AccountRepo?>((ref) {
 });
 
 /// On-device secure storage for remembered sessions. Overridable in tests.
-final secureKeyValueProvider =
-    Provider<SecureKeyValue>((_) => FlutterSecureKeyValue());
+final secureKeyValueProvider = Provider<SecureKeyValue>(
+  (_) => FlutterSecureKeyValue(),
+);
 
 /// Remembered accounts and switching. Null when Supabase is not configured.
 final accountsRepoProvider = Provider<AccountsRepo?>((ref) {

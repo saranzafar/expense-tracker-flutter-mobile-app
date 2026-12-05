@@ -120,6 +120,15 @@ class IslandController extends Notifier<IslandState> {
     }
   }
 
+  /// Drops the sync status, whatever it is. For a drain that stopped on a
+  /// transient failure: still "syncing" would be a lie, "synced" a worse one.
+  void clearStatus() {
+    if (_ambient == null) return;
+    _ambientTimer?.cancel();
+    _ambient = null;
+    _publish();
+  }
+
   void _setAmbient(IslandState next) {
     _ambientTimer?.cancel();
     _ambient = next;

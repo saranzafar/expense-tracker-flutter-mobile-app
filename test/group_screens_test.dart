@@ -1,0 +1,190 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xpense_traker/core/category_icons.dart';
+import 'package:xpense_traker/core/theme.dart';
+import 'package:xpense_traker/data/database.dart';
+import 'package:xpense_traker/data/providers.dart';
+import 'package:xpense_traker/features/groups/data/group_providers.dart';
+import 'package:xpense_traker/features/groups/ui/group_detail_page.dart';
+import 'package:xpense_traker/features/groups/ui/group_ledger.dart';
+import 'package:xpense_traker/features/groups/ui/settle_up_sheet.dart';
+
+/// Flat 4B: me (m1, owner), Ali, Sara. I paid 3,000 for Dinner split three
+/// ways (1,000 each), so Ali and Sara each owe me 1,000.
+Future<AppDatabase> seed() async {
+  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  await db.upsertGroupFromServer(
+    GroupsCompanion(
+      id: const Value('g1'),
+      name: const Value('Flat 4B'),
+      currency: const Value('PKR'),
+      joinCode: const Value('ABCDEFGHJ'),
+      updatedAt: Value(DateTime(2026)),
+    ),
+  );
+  for (final (id, name, role) in [
+    ('m1', 'Saran', 'owner'),
+    ('m2', 'Ali', 'member'),
+    ('m3', 'Sara', 'member'),
+  ]) {
+    await db.upsertMemberFromServer(
+      GroupMembersCompanion(
+        id: Value(id),
+        groupId: const Value('g1'),
+        userId: Value('u-$id'),
+        displayName: Value(name),
+        role: Value(role),
+        updatedAt: Value(DateTime(2026)),
+      ),
+    );
+  }
+  await db.setMyMemberId('g1', 'm1');
+  await db.saveGroupExpense(
+    expense: GroupExpensesCompanion.insert(
+      id: 'e1',
+      groupId: 'g1',
+      paidByMemberId: 'm1',
+      amountMinor: 300000,
+      description: const Value('Dinner at Monal'),
+      categoryName: const Value('Dining'),
+      occurredAt: DateTime.now(),
+      splitMode: 'equal',
+      createdByMemberId: 'm1',
+      updatedByMemberId: 'm1',
+    ),
+    shares: {'m1': 100000, 'm2': 100000, 'm3': 100000},
+    myMemberId: 'm1',
+  );
+  return db;
+}
+
+Widget host(AppDatabase db, Widget child, {bool dark = false}) => ProviderScope(
+  overrides: [
+    databaseProvider.overrideWithValue(db),
+    groupRealtimeProvider.overrideWith((ref, id) {}),
+  ],
+  child: MaterialApp(
+    theme: buildAppTheme(),
+    darkTheme: buildDarkAppTheme(),
+    themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+    home: child,
+  ),
+);
+
+Future<void> settle(WidgetTester t) async {
+  for (var i = 0; i < 6; i++) {
+    await t.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// Unmounts and lets drift's stream-cancel timers run out.
+Future<void> finish(WidgetTester t) async {
+  await t.pumpWidget(const SizedBox());
+  await t.pump(const Duration(milliseconds: 100));
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('ledger: effect is paid minus share', () {
+    final e = GroupExpenseRow(
+      id: 'e',
+      groupId: 'g',
+      paidByMemberId: 'a',
+      amountMinor: 900,
+      occurredAt: DateTime(2026),
+      splitMode: 'equal',
+      createdByMemberId: 'a',
+      updatedByMemberId: 'a',
+      updatedAt: DateTime(2026),
+    );
+    final l = GroupLedger(
+      expenses: [e],
+      shares: {
+        'e': {'a': 300, 'b': 300, 'c': 300},
+      },
+      settlements: const [],
+    );
+    expect(l.effectOn(e, 'a'), 600);
+    expect(l.effectOn(e, 'b'), -300);
+    expect(l.effectOn(e, 'z'), 0);
+    expect(l.involves(e, 'z'), isFalse);
+    expect(l.spent, 900);
+    expect(l.paidBy('a'), 900);
+    expect(l.shareOf('b'), 300);
+  });
+
+  for (final dark in [false, true]) {
+    testWidgets('group detail: hero, category glyph, expense drawer '
+        '(${dark ? 'dark' : 'light'}, text scale 1.3)', (t) async {
+      final db = await seed();
+      await t.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(390, 844),
+            textScaler: TextScaler.linear(1.3),
+          ),
+          child: host(db, const GroupDetailPage(groupId: 'g1'), dark: dark),
+        ),
+      );
+      await settle(t);
+
+      expect(find.text('Flat 4B'), findsWidgets);
+      expect(find.text('You’re owed'), findsOneWidget);
+      expect(find.text('Settle up'), findsOneWidget);
+      expect(find.text('Remind 2'), findsOneWidget);
+      // Audit #3: the row's glyph comes from the synced category name.
+      expect(find.byIcon(iconForCategory('Dining')), findsOneWidget);
+      expect(find.text('you lent'), findsOneWidget);
+
+      await t.tap(find.text('Dinner at Monal'));
+      await settle(t);
+      expect(find.text('Delete for everyone'), findsOneWidget);
+      expect(find.text('Edit'), findsOneWidget);
+      expect(find.textContaining('Split · 3 people'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await finish(t);
+      await db.close();
+    });
+  }
+
+  testWidgets('settle flow from outside asks which group first', (t) async {
+    final db = await seed();
+    await t.pumpWidget(
+      host(
+        db,
+        Builder(
+          builder: (c) => Scaffold(
+            body: TextButton(
+              onPressed: () => showSettleUpDrawer(c),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('open'));
+    await settle(t);
+    expect(find.text('Which group?'), findsOneWidget);
+    await t.tap(find.text('Flat 4B'));
+    await settle(t);
+    expect(find.text('Ali pays you'), findsOneWidget);
+    expect(find.text('Sara pays you'), findsOneWidget);
+    await t.tap(find.text('Ali pays you'));
+    await settle(t);
+    expect(find.text('Hold to confirm'), findsOneWidget);
+    expect(
+      find.text('Full balance · edit to record part of it'),
+      findsOneWidget,
+    );
+    expect(find.text('JazzCash'), findsOneWidget);
+    await finish(t);
+    await db.close();
+  });
+}

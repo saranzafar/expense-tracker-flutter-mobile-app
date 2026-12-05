@@ -49,7 +49,7 @@ Release signing, Google Cloud OAuth setup, and the release checklist live in
 lib/
   main.dart          # reads persisted settings, then overrides providers with prefilled values
   app.dart           # MaterialApp + _RootGate (onboarding vs HomeShell)
-  shell/home_shell.dart   # 5-tab PageView + frosted floating nav bar + auto-backup triggers
+  shell/home_shell.dart   # dock (Home · Activity · + · Groups · Money), cross-fading tabs, "+" tray, island sync status, auto-backup triggers
   core/              # cross-feature primitives, no feature imports
     theme.dart       # AppColors / AppRadii / AppSpacing / AppTextStyles / AppPalette + context extension
     motion.dart      # AppMotion tokens, FadeIn, XSwitcher, AnimatedMoney, PressScale
@@ -248,8 +248,9 @@ it. That's what makes project money show up in the balance, the chart and Recent
 Activity. All the paths that maintain it are in `database.dart`:
 `addProjectPayment`, `deleteProjectPayment`, `deleteRecord` (deletes the payment
 when its income record goes), `deleteProject`, and
-`syncProjectPaymentFromRecord` (edit from the Records screen). Touch one side,
-check the other.
+`syncProjectPaymentFromRecord` (edit from the Records screen). Activity's undo
+(`restoreDeletedRecord` in `features/records/data/activity_data.dart`)
+re-inserts both sides with their original ids. Touch one side, check the other.
 
 Migration rules: bump `schemaVersion`, add a `if (from < N)` block, regenerate
 (`build.yaml` disables the unused riverpod codegen builder, which otherwise
@@ -517,7 +518,8 @@ list behind it scrolls.
   if you change boot, onboarding, or provider overrides.
 - Data logic, against `AppDatabase.forTesting(NativeDatabase.memory())`:
   `loan_payments_test`, `project_completion_test`, `record_search_test`,
-  `category_filter_test` (also locks family-key equality), `group_mirror_test`,
+  `category_filter_test` (also locks family-key equality), `activity_test`,
+  `person_test`, `group_mirror_test`,
   `group_balance_test`, `group_currency_and_user_test`, `group_sync_test`,
   `migration_v8_test` (v7 → v8 upgrade), `split_form_test`.
 - Pure logic, no database: `date_range_test`, `money_parse_test`, `split_test`,
