@@ -115,6 +115,11 @@ class GroupSyncService {
   DateTime? _blockedUntil;
   Future<void> _tail = Future.value();
 
+  /// Resolves once every job queued so far (drains, pulls) has finished.
+  /// Awaited before the signed-in account changes, so no op of the outgoing
+  /// account is in flight when the client's session is swapped.
+  Future<void> quiesce() => _serial(() async {});
+
   Future<T> _serial<T>(Future<T> Function() job) {
     final done = _tail.then((_) => job());
     _tail = done.then<void>((_) {}, onError: (_) {});
@@ -155,6 +160,10 @@ class GroupSyncService {
     final user = _userId();
     if (user == null) return 0;
     for (final op in await _db.sendableOpsFor(user)) {
+      // The RPC goes out under whatever session the shared client holds now.
+      // If the account changed (switch, sign-out) since this drain started,
+      // stop: the op stays queued, untouched, for its own account.
+      if (_userId() != op.userId) return sent;
       final fn = _rpcFor[op.kind];
       if (fn == null) {
         await _db.markOpFailed(op.id, 'unknown op kind ${op.kind}');
@@ -171,6 +180,9 @@ class GroupSyncService {
         });
         sent++;
       } catch (e) {
+        // A rejection that arrived after the account changed (e.g. 42501 for
+        // a sign-out mid-call) says nothing about the op: leave it queued.
+        if (_userId() != op.userId) return sent;
         if (classifySyncError(e) == SyncFailure.permanent) {
           await _db.markOpFailed(op.id, _describe(e));
           await _reconcile(op);

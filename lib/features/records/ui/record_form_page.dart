@@ -473,10 +473,28 @@ class RecordFormModel extends ChangeNotifier {
   List<GroupRow> eligibleGroups(List<GroupRow> all) {
     if (isMirror) return all;
     final code = appCurrency.code;
+    // Only groups the signed-in account is a member of: another account's
+    // cached group would queue the split under a non-member.
+    final writable =
+        container.read(writableGroupIdsProvider).valueOrNull ?? const {};
     return [
       for (final g in all)
-        if (g.deletedAt == null && g.currency == code) g,
+        if (g.deletedAt == null && g.currency == code && writable.contains(g.id))
+          g,
     ];
+  }
+
+  /// A mirror of another account's group (cached after a switch) cannot be
+  /// changed from here: the op would be queued under a non-member.
+  bool _groupReadOnly(String gid) {
+    final writable =
+        container.read(writableGroupIdsProvider).valueOrNull ?? const {};
+    if (writable.contains(gid)) return false;
+    container.read(islandProvider.notifier).showInfo(
+        AppIcons.info,
+        'This group belongs to another account on this phone. '
+        'Switch back to it to change this expense.');
+    return true;
   }
 
   /// Whether this record can be split at all: an expense, and either already
@@ -590,6 +608,7 @@ class RecordFormModel extends ChangeNotifier {
         : effectiveGroup(eligibleGroups(
             container.read(groupsProvider).valueOrNull ?? const []));
     if (gid == null) return;
+    if (!context.mounted || _groupReadOnly(gid)) return;
     final myId = await _readFuture(myMemberIdProvider(gid).future);
     final members = await _readFuture(groupMembersProvider(gid).future);
     if (myId == null) {
@@ -655,6 +674,9 @@ class RecordFormModel extends ChangeNotifier {
     final db = container.read(databaseProvider);
     final gid = existing!.groupExpenseId;
     if (gid != null) {
+      final expense = await _readFuture(groupExpenseByIdProvider(gid).future);
+      if (!context.mounted) return;
+      if (expense != null && _groupReadOnly(expense.groupId)) return;
       final ok = await confirmDestructive(
         context,
         title: 'Delete for everyone?',
@@ -771,6 +793,8 @@ class RecordDetailsStep extends ConsumerWidget {
         ref.watch(supabaseEnabledProvider) && ref.watch(isSignedInProvider);
     final allGroups =
         ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[];
+    // eligibleGroups reads the writable set; rebuild when it lands.
+    ref.watch(writableGroupIdsProvider);
     final p = context.palette;
     return ListenableBuilder(
       listenable: form,
@@ -941,6 +965,8 @@ class RecordDetailsActions extends ConsumerWidget {
         ref.watch(supabaseEnabledProvider) && ref.watch(isSignedInProvider);
     final allGroups =
         ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[];
+    // eligibleGroups reads the writable set; rebuild when it lands.
+    ref.watch(writableGroupIdsProvider);
     return ListenableBuilder(
       listenable: form,
       builder: (context, _) {
@@ -1068,6 +1094,8 @@ class RecordSplitStep extends ConsumerWidget {
     final appCurrency = ref.watch(currencyProvider);
     final allGroups =
         ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[];
+    // eligibleGroups reads the writable set; rebuild when it lands.
+    ref.watch(writableGroupIdsProvider);
     return ListenableBuilder(
       listenable: form,
       builder: (context, _) {
@@ -1125,6 +1153,8 @@ class RecordSplitActions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final allGroups =
         ref.watch(groupsProvider).valueOrNull ?? const <GroupRow>[];
+    // eligibleGroups reads the writable set; rebuild when it lands.
+    ref.watch(writableGroupIdsProvider);
     return ListenableBuilder(
       listenable: form,
       builder: (context, _) => Consumer(

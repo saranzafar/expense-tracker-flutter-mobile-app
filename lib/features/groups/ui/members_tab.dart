@@ -47,7 +47,11 @@ class MembersView extends ConsumerWidget {
       for (final m in all)
         if (m.leftAt == null) m,
     ]..sort((a, b) => a.id == me ? -1 : (b.id == me ? 1 : 0));
-    final isOwner = all.where((m) => m.id == me).firstOrNull?.role == 'owner';
+    // After an account switch the cached group is the previous account's:
+    // readable, but nothing here may queue an op under the new one.
+    final canWrite = ref.watch(canWriteGroupProvider(groupId));
+    final isOwner =
+        canWrite && all.where((m) => m.id == me).firstOrNull?.role == 'owner';
     final group = ref.watch(groupByIdProvider(groupId)).valueOrNull;
     final net =
         ref.watch(groupBalancesProvider(groupId)).valueOrNull?.net ??
@@ -73,6 +77,20 @@ class MembersView extends ConsumerWidget {
                       'Not on the app yet · can claim with the code',
                   ];
                   final n = net[m.id] ?? 0;
+                  final Widget? amount = cur == null
+                      ? null
+                      : n == 0
+                      ? Text(
+                          'settled',
+                          style: AppTextStyles.rowDetail.copyWith(
+                            color: p.labelSecondary,
+                          ),
+                        )
+                      : AppMoneyText(
+                          minor: n.abs(),
+                          currency: cur,
+                          tone: n > 0 ? MoneyTone.positive : MoneyTone.negative,
+                        );
                   return AppListRow(
                     leading: MonogramAvatar(
                       name: m.displayName,
@@ -81,21 +99,18 @@ class MembersView extends ConsumerWidget {
                     title: m.displayName,
                     detail: tags.isEmpty ? null : tags.join(' · '),
                     showChevron: !isMe,
-                    trailing: cur == null
-                        ? null
-                        : n == 0
-                        ? Text(
-                            'settled',
-                            style: AppTextStyles.rowDetail.copyWith(
-                              color: p.labelSecondary,
-                            ),
-                          )
-                        : AppMoneyText(
-                            minor: n.abs(),
-                            currency: cur,
-                            tone: n > 0
-                                ? MoneyTone.positive
-                                : MoneyTone.negative,
+                    // My row has no chevron; reserve its slot so every
+                    // amount ends on the same edge.
+                    trailing: amount == null || !isMe
+                        ? amount
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              amount,
+                              const SizedBox(
+                                width: AppSpacing.xs + AppIconSize.md,
+                              ),
+                            ],
                           ),
                     onTap: isMe
                         ? null
@@ -115,12 +130,13 @@ class MembersView extends ConsumerWidget {
               showChevron: true,
               onTap: () => showInviteDrawer(context, groupId: groupId),
             ),
-            AppListRow(
-              leading: const CategoryGlyph(icon: AppIcons.personAdd),
-              title: 'Add person',
-              detail: 'Someone who isn’t on the app yet',
-              onTap: () => _addPerson(context, ref),
-            ),
+            if (canWrite)
+              AppListRow(
+                leading: const CategoryGlyph(icon: AppIcons.personAdd),
+                title: 'Add person',
+                detail: 'Someone who isn’t on the app yet',
+                onTap: () => _addPerson(context, ref),
+              ),
             if (isOwner)
               AppListRow(
                 leading: const CategoryGlyph(icon: AppIcons.refresh),
@@ -128,11 +144,15 @@ class MembersView extends ConsumerWidget {
                 detail: 'The old code stops working',
                 onTap: () => _regenerate(context, ref),
               ),
-            AppListRow(
-              leading: CategoryGlyph(icon: AppIcons.leave, color: p.negative),
-              title: 'Leave group',
-              onTap: () => _leave(context, ref, me),
-            ),
+            if (canWrite)
+              AppListRow(
+                leading: CategoryGlyph(
+                  icon: AppIcons.leave,
+                  color: p.negative,
+                ),
+                title: 'Leave group',
+                onTap: () => _leave(context, ref, me),
+              ),
           ],
         ),
       ],

@@ -137,6 +137,58 @@ void main() {
       (db.select(db.records)..where((r) => r.groupExpenseId.isNotNull())).get();
 
   group('drain', () {
+    test(
+      'stops, without parking, when the account changes mid-drain',
+      () async {
+        await addExpense('e1', 1000);
+        await addExpense('e2', 400);
+        // The session is swapped to u2 while the first RPC is in flight.
+        remote.handlers['create_group'] = (p) {
+          user = 'u2';
+          return null;
+        };
+        final sent = await sync.drain(force: true);
+        expect(sent, 1);
+        expect(remote.calls, ['create_group']);
+        // u1's remaining ops are untouched: not sent as u2, not parked.
+        final left = await db.sendableOpsFor('u1');
+        expect(left.map((o) => o.kind), ['upsertExpense', 'upsertExpense']);
+        expect(
+          left.every((o) => o.attempts == 0 && o.lastError == null),
+          isTrue,
+        );
+      },
+    );
+
+    test('a rejection that lands after sign-out leaves the op queued', () async {
+      remote.handlers['create_group'] = (p) {
+        user = null; // signed out mid-call: anon gets 42501
+        throw const PostgrestException(message: 'denied', code: '42501');
+      };
+      await sync.drain(force: true);
+      final ops = await db.sendableOpsFor('u1');
+      expect(ops.map((o) => o.kind), ['createGroup']);
+      expect(ops.single.lastError, isNull);
+      expect(ops.single.attempts, 0);
+    });
+
+    test('quiesce waits for an in-flight drain', () async {
+      final gate = Completer<void>();
+      remote.handlers['create_group'] = (p) async {
+        await gate.future;
+        return null;
+      };
+      final drained = sync.drain(force: true);
+      var quiet = false;
+      final q = sync.quiesce().then((_) => quiet = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(quiet, isFalse);
+      gate.complete();
+      await drained;
+      await q;
+      expect(quiet, isTrue);
+    });
+
     test('sends ops in enqueue order and clears the outbox', () async {
       remote.handlers['create_group'] = (p) => {
         'group': {

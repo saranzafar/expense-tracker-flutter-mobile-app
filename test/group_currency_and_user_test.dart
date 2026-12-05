@@ -1,7 +1,9 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xpense_traker/data/database.dart';
+import 'package:xpense_traker/data/providers.dart';
 import 'package:xpense_traker/features/groups/data/group_sync.dart';
 
 import 'group_sync_test.dart' show FakeRemote;
@@ -131,6 +133,28 @@ void main() {
       await db.deleteOp((await db.sendableOps()).first.id); // drop createGroup
       await sync.drain(force: true);
       expect(remote.calls, isEmpty);
+    });
+
+    test('writable groups: only where the account is an active member',
+        () async {
+      expect(await db.watchGroupIdsForUser('u1').first, {gid});
+      // Another account on the same phone sees the cache but can't write.
+      expect(await db.watchGroupIdsForUser('u2').first, isEmpty);
+    });
+
+    test('databaseProvider binds the op user itself', () {
+      // After a restore, invalidate(databaseProvider) builds a new database.
+      // Its ops must carry the user even if the sync service is never read.
+      String? who = 'u9';
+      final c = ProviderContainer(overrides: [
+        opUserIdProvider.overrideWithValue(() => who),
+      ]);
+      addTearDown(c.dispose);
+      final fresh = c.read(databaseProvider); // lazy: never opened here
+      expect(fresh.opUserId?.call(), 'u9');
+      c.invalidate(databaseProvider);
+      who = 'u7';
+      expect(c.read(databaseProvider).opUserId?.call(), 'u7');
     });
   });
 }

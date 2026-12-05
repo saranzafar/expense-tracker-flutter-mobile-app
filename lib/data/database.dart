@@ -919,6 +919,17 @@ class AppDatabase extends _$AppDatabase {
   Stream<GroupRow?> watchGroup(String id) =>
       (select(groups)..where((g) => g.id.equals(id))).watchSingleOrNull();
 
+  /// Ids of the groups [userId] is an active (not left) member of. Cached
+  /// groups of another account on this phone are not in it: writes there
+  /// would be queued under the wrong user and rejected by the server.
+  Stream<Set<String>> watchGroupIdsForUser(String userId) =>
+      (selectOnly(groupMembers)
+            ..addColumns([groupMembers.groupId])
+            ..where(groupMembers.userId.equals(userId) &
+                groupMembers.leftAt.isNull()))
+          .watch()
+          .map((rows) => {for (final r in rows) r.read(groupMembers.groupId)!});
+
   /// One-shot read (the join flow needs the members right after the pull).
   Future<List<GroupMemberRow>> groupMembersOnce(String groupId) =>
       (select(groupMembers)..where((m) => m.groupId.equals(groupId))).get();

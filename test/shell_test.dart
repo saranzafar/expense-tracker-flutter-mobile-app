@@ -94,12 +94,29 @@ void main() {
         isSignedInProvider.overrideWithValue(true),
         groupsProvider.overrideWith(
             (ref) => Stream.value([_group('g1', currency: 'USD')])),
+        writableGroupIdsProvider.overrideWith((ref) => Stream.value({'g1'})),
       ]);
       addTearDown(c.dispose);
       c.listen(addTrayOptionsProvider, (_, _) {});
       await c.read(groupsProvider.future);
+      await c.read(writableGroupIdsProvider.future);
       // App currency defaults to PKR.
       expect(c.read(addTrayOptionsProvider), (split: false, settle: true));
+    });
+
+    test('tray: another account’s cached group offers neither', () async {
+      final c = ProviderContainer(overrides: [
+        supabaseEnabledProvider.overrideWithValue(true),
+        isSignedInProvider.overrideWithValue(true),
+        groupsProvider.overrideWith((ref) => Stream.value([_group('g1')])),
+        writableGroupIdsProvider
+            .overrideWith((ref) => Stream.value(const <String>{})),
+      ]);
+      addTearDown(c.dispose);
+      c.listen(addTrayOptionsProvider, (_, _) {});
+      await c.read(groupsProvider.future);
+      await c.read(writableGroupIdsProvider.future);
+      expect(c.read(addTrayOptionsProvider), (split: false, settle: false));
     });
   });
 

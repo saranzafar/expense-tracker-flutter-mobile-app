@@ -298,56 +298,86 @@ class _ExpenseActions extends ConsumerWidget {
         )
         ?.where((x) => x.id == expenseId)
         .firstOrNull;
-    // The destructive label is long and must never read "Delete for ever…":
-    // it takes its natural width (up to 65%), Edit takes the rest.
-    return LayoutBuilder(
-      builder: (context, box) => Row(
-        children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: box.maxWidth * 0.65),
-            child: FillButton(
-              label: 'Delete for everyone',
-              destructive: true,
-              onPressed: e == null
-                  ? null
-                  : () async {
-                      final db = ref.read(databaseProvider);
-                      final sync = ref.read(groupSyncServiceProvider);
-                      final island = ref.read(islandProvider.notifier);
-                      final ok = await confirmDestructive(
-                        context,
-                        title: 'Delete for everyone?',
-                        message:
-                            'This removes the expense for every member of the group.',
-                        confirmLabel: 'Delete for everyone',
-                      );
-                      if (!ok) return;
-                      AppHaptics.warning();
-                      await db.deleteGroupExpense(e.id);
-                      unawaited(
-                        sync.drain().then<void>((_) {}, onError: (_) {}),
-                      );
-                      island.showSaved('Deleted for everyone');
-                      controller.close();
-                    },
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: InkButton(
-              label: 'Edit',
-              onPressed: e == null
-                  ? null
-                  : () {
-                      AppHaptics.light();
-                      final db = ref.read(databaseProvider);
-                      controller.close();
-                      openGroupExpenseEditor(navigator, db, e);
-                    },
-            ),
-          ),
-        ],
-      ),
+    if (!ref.watch(canWriteGroupProvider(groupId))) {
+      // The previous account's cached group after a switch: read-only.
+      final p = context.palette;
+      return Text(
+        'Read only. This group belongs to another account on this phone.',
+        textAlign: TextAlign.center,
+        style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+      );
+    }
+    final delete = FillButton(
+      label: _deleteLabel,
+      destructive: true,
+      onPressed: e == null
+          ? null
+          : () async {
+              final db = ref.read(databaseProvider);
+              final sync = ref.read(groupSyncServiceProvider);
+              final island = ref.read(islandProvider.notifier);
+              final ok = await confirmDestructive(
+                context,
+                title: 'Delete for everyone?',
+                message:
+                    'This removes the expense for every member of the group.',
+                confirmLabel: 'Delete for everyone',
+              );
+              if (!ok) return;
+              AppHaptics.warning();
+              await db.deleteGroupExpense(e.id);
+              unawaited(sync.drain().then<void>((_) {}, onError: (_) {}));
+              island.showSaved('Deleted for everyone');
+              controller.close();
+            },
     );
+    final edit = InkButton(
+      label: 'Edit',
+      onPressed: e == null
+          ? null
+          : () {
+              AppHaptics.light();
+              final db = ref.read(databaseProvider);
+              controller.close();
+              openGroupExpenseEditor(navigator, db, e);
+            },
+    );
+    return LayoutBuilder(
+      builder: (context, c) {
+        // Side by side only when "Delete for everyone" fits its half whole;
+        // otherwise stacked, Edit first. The label is never ellipsized.
+        final half = (c.maxWidth - AppSpacing.md) / 2;
+        if (_deleteFits(context, half)) {
+          return Row(
+            children: [
+              Expanded(child: delete),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(child: edit),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [edit, const SizedBox(height: AppSpacing.sm), delete],
+        );
+      },
+    );
+  }
+
+  static const _deleteLabel = 'Delete for everyone';
+
+  /// Whether the delete label fits in [width] with the button's own padding
+  /// (FilledButton: 24dp a side), at the current text scale.
+  static bool _deleteFits(BuildContext context, double width) {
+    final tp = TextPainter(
+      text: const TextSpan(text: _deleteLabel, style: AppTextStyles.button),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final needed = tp.width + 2 * AppSpacing.xxl + AppSpacing.xs;
+    tp.dispose();
+    return needed <= width;
   }
 }

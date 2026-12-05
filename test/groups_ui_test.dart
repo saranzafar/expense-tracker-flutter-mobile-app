@@ -110,6 +110,11 @@ void main() {
     List<Override> base({required bool signedIn, List<GroupRow>? groups}) => [
       isSignedInProvider.overrideWithValue(signedIn),
       groupsProvider.overrideWith((ref) => Stream.value(groups ?? const [])),
+      writableGroupIdsProvider.overrideWith(
+        (ref) => Stream.value(
+          signedIn ? {for (final g in groups ?? const <GroupRow>[]) g.id} : {},
+        ),
+      ),
       pendingOpsCountProvider.overrideWith((ref) => Stream.value(0)),
       queuedGroupIdsProvider.overrideWith((ref) => Stream.value(const {})),
       groupBalancesProvider.overrideWith(
@@ -318,7 +323,11 @@ void main() {
         const Scaffold(
           body: CustomScrollView(slivers: [BalancesTab(groupId: 'g1')]),
         ),
-        overrides: [databaseProvider.overrideWithValue(db)],
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          // Signed in as Ana (member a), so the group is writable.
+          currentUserIdProvider.overrideWithValue('u-a'),
+        ],
       ),
     );
 
@@ -397,6 +406,8 @@ void main() {
           supabaseEnabledProvider.overrideWithValue(true),
           isSignedInProvider.overrideWithValue(signedIn),
           groupsProvider.overrideWith((ref) => Stream.value(groups)),
+          writableGroupIdsProvider.overrideWith((ref) => Stream.value(
+              signedIn ? {for (final g in groups) g.id} : const <String>{})),
           groupPositionsProvider.overrideWith((ref) => Stream.value(const {})),
           peopleLedgerProvider
               .overrideWith((ref) => Stream.value(PeopleLedger.empty)),
