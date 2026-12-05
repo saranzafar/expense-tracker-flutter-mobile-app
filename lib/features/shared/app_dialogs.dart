@@ -116,7 +116,7 @@ Future<bool> confirmDestructive(
         TextButton(
           onPressed: () => Navigator.pop(ctx, true),
           child: Text(confirmLabel,
-              style: TextStyle(color: ctx.palette.dangerContent)),
+              style: TextStyle(color: ctx.palette.negative)),
         ),
       ],
     ),

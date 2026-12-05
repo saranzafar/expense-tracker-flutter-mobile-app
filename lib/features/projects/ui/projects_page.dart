@@ -210,7 +210,7 @@ class _ProjectsPageState extends ConsumerState<ProjectsPage>
                       width: 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: context.palette.accent,
+                        color: context.palette.label,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -234,7 +234,7 @@ class _ProjectsPageState extends ConsumerState<ProjectsPage>
         top: false,
         bottom: false,
         child: RefreshIndicator(
-          color: context.palette.accent,
+          color: context.palette.label,
           onRefresh: () async {
             ref.invalidate(projectsProvider);
             ref.invalidate(receivedByProjectProvider);
@@ -298,14 +298,14 @@ class _ProjectsPageState extends ConsumerState<ProjectsPage>
                       ),
                       middle: BoardStat(
                         icon: AppIcons.income,
-                        color: context.palette.accent,
+                        color: context.palette.positive,
                         label: 'Received',
                         value: formatMoney(receivedTotal, currency),
                       ),
                       rightLabel: 'Remaining',
                       rightValue: formatMoney(remaining, currency),
                       rightColor: remaining <= 0
-                          ? context.palette.accent
+                          ? context.palette.positive
                           : context.ink,
                       padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.md, AppSpacing.xl, AppSpacing.xs),
                     );
@@ -397,7 +397,7 @@ class _CardShell extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(project.name,
-                          style: AppTextStyles.title
+                          style: AppTextStyles.rowTitle
                               .copyWith(color: context.ink),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis),
@@ -417,7 +417,7 @@ class _CardShell extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                     decoration: BoxDecoration(
-                      color: context.palette.accentSoft,
+                      color: context.palette.fill,
                       borderRadius: BorderRadius.circular(AppRadii.pill),
                     ),
                     child: Text(catName!,
@@ -434,7 +434,7 @@ class _CardShell extends StatelessWidget {
                 minHeight: 6,
                 backgroundColor: context.hairline,
                 valueColor:
-                    AlwaysStoppedAnimation<Color>(context.palette.accent),
+                    AlwaysStoppedAnimation<Color>(context.palette.label),
               ),
             ),
             const SizedBox(height: AppSpacing.snug),
@@ -444,12 +444,12 @@ class _CardShell extends StatelessWidget {
                 Text(
                   '${formatMoney(paidMinor, currency)} paid',
                   style: AppTextStyles.caption.copyWith(
-                      color: isDone ? context.palette.accent : context.inkMuted),
+                      color: isDone ? context.palette.positive : context.inkMuted),
                 ),
                 Text(
                   'of ${formatMoney(project.totalAmountMinor, currency)}',
                   style: AppTextStyles.caption
-                      .copyWith(color: context.inkSubtle),
+                      .copyWith(color: context.inkMuted),
                 ),
               ],
             ),
@@ -459,7 +459,7 @@ class _CardShell extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: Text(
                 remainingLabel,
-                style: AppTextStyles.micro.copyWith(color: remaining <= 0 ? context.palette.accent : context.inkMuted,
+                style: AppTextStyles.micro.copyWith(color: remaining <= 0 ? context.palette.positive : context.inkMuted,
                   fontWeight: FontWeight.w600),
               ),
             ),
@@ -467,7 +467,7 @@ class _CardShell extends StatelessWidget {
               const SizedBox(height: AppSpacing.tight),
               Text(
                 '${formatShortDate(project.startDate)} → ${formatShortDate(project.endDate!)}',
-                style: AppTextStyles.micro.copyWith(color: context.inkSubtle),
+                style: AppTextStyles.micro.copyWith(color: context.inkMuted),
               ),
             ],
           ],
@@ -773,7 +773,7 @@ class _ProjectFilterSheetState extends ConsumerState<_ProjectFilterSheet> {
   }
 
   Widget _sectionLabel(String text) =>
-      Text(text, style: AppTextStyles.title.copyWith(color: context.ink));
+      Text(text, style: AppTextStyles.rowTitle.copyWith(color: context.ink));
 }
 
 class _DateTile extends StatelessWidget {

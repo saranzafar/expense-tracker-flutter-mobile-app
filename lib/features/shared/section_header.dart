@@ -17,7 +17,7 @@ class SectionHeader extends StatelessWidget {
       children: [
         Text(
           label.toUpperCase(),
-          style: AppTextStyles.overline.copyWith(color: context.inkSubtle),
+          style: AppTextStyles.overline.copyWith(color: context.inkMuted),
         ),
         ?trailing,
       ],

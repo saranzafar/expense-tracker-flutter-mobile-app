@@ -99,7 +99,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text('New group',
-              style: AppTextStyles.title.copyWith(color: p.label)),
+              style: AppTextStyles.rowTitle.copyWith(color: p.label)),
           const SizedBox(height: AppSpacing.lg),
           TextField(
             controller: _name,
@@ -180,8 +180,8 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
             width: double.infinity,
             child: FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: p.accent,
-                foregroundColor: p.onAccent,
+                backgroundColor: p.label,
+                foregroundColor: p.onLabel,
                 minimumSize: const Size(0, AppSpacing.tapTarget),
               ),
               onPressed: _busy ? null : _create,

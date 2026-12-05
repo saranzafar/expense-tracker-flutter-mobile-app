@@ -264,7 +264,7 @@ class _InitialState extends StatelessWidget {
             Text(
               'Try a name, a note or a category',
               textAlign: TextAlign.center,
-              style: AppTextStyles.caption.copyWith(color: context.inkSubtle),
+              style: AppTextStyles.caption.copyWith(color: context.inkMuted),
             ),
           ],
         ),

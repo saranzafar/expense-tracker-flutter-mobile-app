@@ -105,7 +105,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
                               IconButton(
                                 tooltip: 'Delete ${cat.name}',
                                 icon: Icon(AppIcons.delete,
-                                    size: AppIconSize.md, color: context.palette.dangerContent),
+                                    size: AppIconSize.md, color: context.palette.negative),
                                 onPressed: () => _deleteCategory(cat),
                               ),
                             ],

@@ -42,18 +42,18 @@ class TimelineStep extends StatelessWidget {
             height: _dot,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: p.separator, width: 2),
+              border: Border.all(color: p.hairline, width: 2),
             ),
           )
         : Container(
             width: _dot,
             height: _dot,
-            decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: p.label, shape: BoxShape.circle),
             child: Center(
               child: Text(
                 '$number',
                 style: AppTextStyles.micro.copyWith(
-                  color: p.onAccent,
+                  color: p.onLabel,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -65,7 +65,7 @@ class TimelineStep extends StatelessWidget {
         if (!isLast && number != null)
           Positioned.fill(
             child: CustomPaint(
-              painter: _RailPainter(p.accent.withValues(alpha: 0.3)),
+              painter: _RailPainter(p.label.withValues(alpha: 0.3)),
             ),
           ),
         Row(

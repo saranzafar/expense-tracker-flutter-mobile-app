@@ -152,7 +152,7 @@ class _JoinGroupSheetState extends ConsumerState<JoinGroupSheet> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('Join a group',
-                    style: AppTextStyles.title.copyWith(color: p.label)),
+                    style: AppTextStyles.rowTitle.copyWith(color: p.label)),
                 const SizedBox(height: AppSpacing.lg),
                 TextField(
                   controller: _code,
@@ -163,7 +163,7 @@ class _JoinGroupSheetState extends ConsumerState<JoinGroupSheet> {
                   inputFormatters: const [JoinCodeFormatter()],
                   textInputAction: TextInputAction.go,
                   onSubmitted: (_) => _submit(),
-                  style: AppTextStyles.title
+                  style: AppTextStyles.rowTitle
                       .copyWith(color: p.label, letterSpacing: 3),
                   decoration: InputDecoration(
                     labelText: 'Join code',
@@ -176,8 +176,8 @@ class _JoinGroupSheetState extends ConsumerState<JoinGroupSheet> {
                   width: double.infinity,
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: p.accent,
-                      foregroundColor: p.onAccent,
+                      backgroundColor: p.label,
+                      foregroundColor: p.onLabel,
                       minimumSize: const Size(0, AppSpacing.tapTarget),
                     ),
                     onPressed: _busy ? null : _submit,
@@ -225,7 +225,7 @@ class ClaimPlaceholderStep extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text('Which one are you?',
-            style: AppTextStyles.title.copyWith(color: p.label)),
+            style: AppTextStyles.rowTitle.copyWith(color: p.label)),
         const SizedBox(height: AppSpacing.xs),
         Text(
           'These people were added by name. Pick yourself to take over their expenses.',

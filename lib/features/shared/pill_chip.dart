@@ -27,7 +27,7 @@ class _PillSpec {
   final double minHeight;
 }
 
-// Not const: [AppTextStyles] are built from GoogleFonts at runtime.
+// Not const: some [AppTextStyles] are derived with copyWith.
 final _specs = {
   PillSize.regular: _PillSpec(AppSpacing.roomy, AppSpacing.snug, 1.5,
       AppTextStyles.small, AppSpacing.tapTarget),
@@ -113,8 +113,7 @@ class AddPillChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spec = _specs[size]!;
-    final regular = size == PillSize.regular;
-    final color = regular ? context.inkSubtle : context.inkMuted;
+    final color = context.inkMuted;
 
     final pill = Container(
       padding: EdgeInsets.symmetric(horizontal: AppSpacing.cozy, vertical: spec.v),

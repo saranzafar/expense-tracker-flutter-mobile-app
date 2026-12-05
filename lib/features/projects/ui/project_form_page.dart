@@ -242,8 +242,8 @@ class _ProjectFormPageState extends ConsumerState<ProjectFormPage> {
             const SizedBox(height: AppSpacing.xxxl),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: context.palette.accent,
-                foregroundColor: context.palette.onAccent,
+                backgroundColor: context.palette.label,
+                foregroundColor: context.palette.onLabel,
               ),
               onPressed: _save,
               child: Text(_isEdit ? 'Save changes' : 'Create project'),

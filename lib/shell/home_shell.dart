@@ -478,16 +478,12 @@ class _NavPill extends StatelessWidget {
     final p = context.palette;
     final inactiveIconColor = p.labelSecondary;
 
-    // Active icon + label are always the accent. The pill fills with a soft
-    // accent wash in dark, and inverts to ink in light.
-    final iconColor = Color.lerp(inactiveIconColor, p.accent, expansion)!;
-    final labelColor = p.accent;
-    final pillColor = Color.lerp(
-      Colors.transparent,
-      // Blended against the bar it actually sits on, not against a card.
-      p.isDark ? p.accentSoftOn(p.bgRaised) : p.label,
-      expansion,
-    )!;
+    // The selected pill is ink with a card-coloured glyph and label in both
+    // themes: a selected state is ink, never the lime (the lime is reserved
+    // for the "+").
+    final iconColor = Color.lerp(inactiveIconColor, p.onLabel, expansion)!;
+    final labelColor = p.onLabel;
+    final pillColor = Color.lerp(Colors.transparent, p.label, expansion)!;
     final labelOpacity =
         AppMotion.exit.transform(((expansion - 0.35) / 0.65).clamp(0.0, 1.0));
 

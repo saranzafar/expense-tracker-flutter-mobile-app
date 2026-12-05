@@ -205,7 +205,7 @@ class _LoansPageState extends ConsumerState<LoansPage>
                       width: 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: context.palette.accent,
+                        color: context.palette.label,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -224,11 +224,11 @@ class _LoansPageState extends ConsumerState<LoansPage>
           preferredSize: const Size.fromHeight(48),
           child: TabBar(
             controller: _tab,
-            indicatorColor: context.palette.accent,
+            indicatorColor: context.palette.label,
             indicatorWeight: 3,
             indicatorSize: TabBarIndicatorSize.label,
             labelColor: context.ink,
-            unselectedLabelColor: context.inkSubtle,
+            unselectedLabelColor: context.inkMuted,
             labelStyle:
                 AppTextStyles.body.copyWith(fontWeight: FontWeight.w700),
             unselectedLabelStyle: AppTextStyles.body,
@@ -268,7 +268,7 @@ class _LoansList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currency = ref.watch(currencyProvider);
     return RefreshIndicator(
-      color: context.palette.accent,
+      color: context.palette.label,
       onRefresh: () async {
         ref.invalidate(loansProvider);
         await ref.read(loansProvider(query).future);
@@ -329,13 +329,13 @@ class _LoansList extends ConsumerWidget {
                 return SummaryBoard(
                   left: BoardStat(
                     icon: AppIcons.expense,
-                    color: context.palette.accent,
+                    color: context.palette.positive,
                     label: 'Lent out',
                     value: formatMoney(lent, currency),
                   ),
                   middle: BoardStat(
                     icon: AppIcons.income,
-                    color: context.palette.dangerContent,
+                    color: context.palette.negative,
                     label: 'Borrowed',
                     value: formatMoney(borrowed, currency),
                   ),
@@ -343,7 +343,7 @@ class _LoansList extends ConsumerWidget {
                   rightValue:
                       '${net >= 0 ? '+' : '−'} ${formatMoney(net.abs(), currency)}',
                   rightColor:
-                      net >= 0 ? context.palette.accent : context.palette.dangerContent,
+                      net >= 0 ? context.palette.positive : context.palette.negative,
                   padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.xs),
                 );
               }
@@ -407,7 +407,7 @@ class _LoanCard extends ConsumerWidget {
                   width: 40,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: context.palette.accentSoft,
+                    color: context.palette.fill,
                     borderRadius: BorderRadius.circular(AppRadii.chip),
                   ),
                   child: Icon(
@@ -427,7 +427,7 @@ class _LoanCard extends ConsumerWidget {
                         loan.counterparty ??
                             (isBorrowed ? 'Loan taken' : 'Loan given'),
                         style:
-                            AppTextStyles.title.copyWith(color: context.ink),
+                            AppTextStyles.rowTitle.copyWith(color: context.ink),
                       ),
                       const SizedBox(height: AppSpacing.xxs),
                       Text(
@@ -451,7 +451,7 @@ class _LoanCard extends ConsumerWidget {
                     AnimatedMoney(
                       minor: loan.amountMinor,
                       currency: currency,
-                      style: AppTextStyles.title.copyWith(
+                      style: AppTextStyles.rowTitle.copyWith(
                           color: context.ink, fontWeight: FontWeight.w700),
                     ),
                     // Only shown once something has actually been repaid — on
@@ -462,7 +462,7 @@ class _LoanCard extends ConsumerWidget {
                       Text(
                         '${formatMoney(remaining, currency)} left',
                         style: AppTextStyles.caption
-                            .copyWith(color: context.palette.accent),
+                            .copyWith(color: context.palette.label),
                       ),
                     ],
                   ],
@@ -477,7 +477,7 @@ class _LoanCard extends ConsumerWidget {
                   if (loan.returned) ...[
                     _Badge(
                       text: isBorrowed ? 'Repaid' : 'Returned',
-                      bg: context.palette.accentSoft,
+                      bg: context.palette.fill,
                       fg: context.ink,
                     ),
                     const SizedBox(width: AppSpacing.sm),
@@ -492,9 +492,9 @@ class _LoanCard extends ConsumerWidget {
                       _Badge(
                         text: 'Due ${formatShortDate(loan.expectedReturnAt!)}',
                         bg: overdue
-                            ? context.palette.dangerContent.withValues(alpha: 0.1)
+                            ? context.palette.negative.withValues(alpha: 0.1)
                             : Colors.transparent,
-                        fg: overdue ? context.palette.dangerContent : context.inkMuted,
+                        fg: overdue ? context.palette.negative : context.inkMuted,
                         border: !overdue,
                         borderColor: context.hairline,
                       ),
@@ -504,8 +504,8 @@ class _LoanCard extends ConsumerWidget {
                           .read(databaseProvider)
                           .markLoanReturned(loan.id, returned: true),
                       style: TextButton.styleFrom(
-                        backgroundColor: context.palette.accent,
-                        foregroundColor: context.palette.onAccent,
+                        backgroundColor: context.palette.label,
+                        foregroundColor: context.palette.onLabel,
                         padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
                         shape: RoundedRectangleBorder(
@@ -514,7 +514,7 @@ class _LoanCard extends ConsumerWidget {
                       child: Text(
                         isBorrowed ? 'Mark repaid' : 'Mark returned',
                         style: AppTextStyles.caption.copyWith(
-                            color: context.palette.onAccentSoft,
+                            color: context.palette.onLabel,
                             fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -874,7 +874,7 @@ class _LoansFilterSheetState extends ConsumerState<_LoansFilterSheet> {
 
   Widget _sectionLabel(String text) => Text(
         text,
-        style: AppTextStyles.title.copyWith(color: context.ink),
+        style: AppTextStyles.rowTitle.copyWith(color: context.ink),
       );
 }
 

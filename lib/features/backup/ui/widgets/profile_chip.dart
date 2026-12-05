@@ -65,7 +65,7 @@ class ProfileChip extends ConsumerWidget {
                       height: 10,
                       width: 10,
                       decoration: BoxDecoration(
-                        color: context.palette.accent,
+                        color: context.palette.label,
                         shape: BoxShape.circle,
                         border: Border.all(color: context.surface, width: 1.5),
                       ),
@@ -101,12 +101,12 @@ class _AvatarInner extends StatelessWidget {
         account?.displayName as String? ?? account?.email as String? ?? '?',
       );
       return Container(
-        color: context.palette.accentSoft,
+        color: context.palette.fill,
         alignment: Alignment.center,
         child: Text(
           initials,
           style: AppTextStyles.metric.copyWith(
-            color: context.palette.onAccentSoft,
+            color: context.palette.label,
           ),
         ),
       );
@@ -115,7 +115,7 @@ class _AvatarInner extends StatelessWidget {
       photo,
       fit: BoxFit.cover,
       errorBuilder: (_, _, _) => Container(
-        color: context.palette.accentSoft,
+        color: context.palette.fill,
         alignment: Alignment.center,
         child: Icon(
           AppIcons.person,

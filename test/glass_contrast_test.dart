@@ -46,13 +46,6 @@ void main() {
         expect(contrast(light.label, e.overWhite), greaterThan(4.5));
       });
 
-      test('dark: the accent clears the 3:1 graphics threshold either way', () {
-        // Nav pill labels and icons are accent-coloured.
-        final e = glassExtremes(dark, prominence);
-        expect(contrast(dark.accent, e.overBlack), greaterThan(3.0));
-        expect(contrast(dark.accent, e.overWhite), greaterThan(3.0));
-      });
-
       test('the backdrop can move the surface only so far', () {
         // If the two extremes diverge wildly the fill is too transparent to
         // reason about, whatever the ratios happen to be today.
@@ -65,6 +58,14 @@ void main() {
       });
     });
   }
+
+  test('selected nav pill text (card on ink) clears AA', () {
+    // The selected dock item is an opaque ink pill with card-coloured text,
+    // so it does not depend on the backdrop at all.
+    for (final p in [dark, light]) {
+      expect(contrast(p.onLabel, p.label), greaterThan(4.5));
+    }
+  });
 
   test('sheets are more opaque than bars', () {
     // Apple: larger elements appear more opaque "to preserve legibility over
@@ -84,7 +85,7 @@ void main() {
     // at all — that is the whole point of the fallback.
     for (final p in [dark, light]) {
       for (final prom in GlassProminence.values) {
-        final flat = Color.alphaBlend(glassFill(p, prom), p.bgBase);
+        final flat = Color.alphaBlend(glassFill(p, prom), p.canvas);
         expect(flat.a, 1.0);
         expect(contrast(p.label, flat), greaterThan(4.5));
       }

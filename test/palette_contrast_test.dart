@@ -20,33 +20,77 @@ double contrast(Color fg, Color bg) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/// Flattens a translucent foreground onto an opaque background, which is what
-/// the eye actually sees — comparing a translucent colour directly would
-/// silently overstate its contrast.
-Color flatten(Color fg, Color bg) => Color.alphaBlend(fg, bg);
-
 void main() {
   final light = AppPalette.of(Brightness.light);
   final dark = AppPalette.of(Brightness.dark);
+  final themes = {'light': light, 'dark': dark};
+
+  // The r3 targets (build brief §1), asserted for both themes.
+  for (final MapEntry(key: name, value: p) in themes.entries) {
+    group('$name theme', () {
+      test('label is AAA (≥ 7:1) on canvas, card and fill', () {
+        for (final bg in [p.canvas, p.card, p.fill]) {
+          expect(contrast(p.label, bg), greaterThanOrEqualTo(7.0));
+        }
+      });
+
+      test('labelSecondary is AA (≥ 4.5:1) on canvas and card', () {
+        for (final bg in [p.canvas, p.card]) {
+          expect(contrast(p.labelSecondary, bg), greaterThanOrEqualTo(4.5));
+        }
+      });
+
+      test('positive and negative are AA (≥ 4.5:1) on card and fill', () {
+        for (final bg in [p.card, p.fill]) {
+          expect(contrast(p.positive, bg), greaterThanOrEqualTo(4.5));
+          expect(contrast(p.negative, bg), greaterThanOrEqualTo(4.5));
+        }
+      });
+
+      test('the glyph on the brand "+" is AAA (≥ 7:1)', () {
+        expect(contrast(p.onBrand, p.brand), greaterThanOrEqualTo(7.0));
+      });
+
+      test('a primary button (ink fill, card text) is AAA', () {
+        expect(contrast(p.onLabel, p.label), greaterThanOrEqualTo(7.0));
+      });
+
+      test('a destructive fill carries readable text', () {
+        expect(contrast(p.onNegative, p.negative), greaterThanOrEqualTo(4.5));
+      });
+
+      test('the hairline is translucent and faint', () {
+        // A 0.5px ring, not a border: opaque separators read as boxes.
+        expect(p.hairline.a, lessThan(0.1));
+      });
+
+      test('the lime is the brand and nothing else', () {
+        expect(p.brand, equals(AppBrand.green));
+        for (final c in [
+          p.label,
+          p.labelSecondary,
+          p.labelTertiary,
+          p.positive,
+          p.negative,
+          p.fill,
+          p.card,
+        ]) {
+          expect(c, isNot(equals(AppBrand.green)));
+        }
+      });
+    });
+  }
 
   group('dark theme is comfortable, not maximal', () {
-    test('primary text is well below the 19.7:1 of pure white on near-black',
-        () {
-      final ratio = contrast(dark.label, dark.bgBase);
-      // The original complaint was #FFFFFF on #0B0B0C = 19.67:1.
-      expect(ratio, lessThan(16.0),
+    test('primary text stays well below pure white on near-black (19.7:1)', () {
+      final ratio = contrast(dark.label, dark.canvas);
+      expect(ratio, lessThan(18.0),
           reason: 'primary text should not be maximal-contrast glare');
-      expect(ratio, greaterThan(7.0), reason: 'still AAA legible');
+      expect(dark.label, isNot(equals(const Color(0xFFFFFFFF))));
     });
 
-    test('primary text stays legible on every surface in the ramp', () {
-      for (final bg in [dark.bgBase, dark.bgCard, dark.bgRaised]) {
-        expect(contrast(dark.label, bg), greaterThan(7.0));
-      }
-    });
-
-    test('the elevation ramp is strictly increasing in lightness', () {
-      final steps = [dark.bgBase, dark.bgCard, dark.bgRaised, dark.bgOverlay];
+    test('the surface ramp is strictly increasing in lightness', () {
+      final steps = [dark.canvas, dark.card, dark.raised];
       for (var i = 1; i < steps.length; i++) {
         expect(_luminance(steps[i]), greaterThan(_luminance(steps[i - 1])),
             reason: 'surface level $i must read as raised above level ${i - 1}');
@@ -54,77 +98,23 @@ void main() {
     });
   });
 
-  group('text hierarchy meets WCAG AA where it carries meaning', () {
-    test('secondary label is AA on page and card', () {
-      expect(contrast(flatten(dark.labelSecondary, dark.bgBase), dark.bgBase),
-          greaterThan(4.5));
-      expect(contrast(flatten(dark.labelSecondary, dark.bgCard), dark.bgCard),
-          greaterThan(4.5));
-      expect(contrast(flatten(light.labelSecondary, light.bgBase), light.bgBase),
-          greaterThan(4.5));
-    });
-
-    test('placeholder does not regress against the old inkSubtle (3.80:1)', () {
-      // Guards the deliberate choice of 0.45 over Apple's tertiary 0.30 —
-      // these sites include real hint text, so 0.30 (2.48:1) would be a
-      // regression shipped under an accessibility banner.
-      final ratio =
-          contrast(flatten(dark.placeholder, dark.bgBase), dark.bgBase);
-      expect(ratio, greaterThan(3.80));
+  group('light theme separates card from page by tone', () {
+    test('cards are white on a grey canvas', () {
+      expect(light.card, equals(const Color(0xFFFFFFFF)));
+      expect(_luminance(light.card), greaterThan(_luminance(light.canvas)));
     });
   });
 
-  group('accent is usable and not glaring', () {
-    test('dark accent is dimmer than the raw brand colour', () {
-      final raw = contrast(AppBrand.green, dark.bgBase);
-      final derived = contrast(dark.accent, dark.bgBase);
-      expect(derived, lessThan(raw),
-          reason: 'dark mode must desaturate/dim the brand lime');
-      expect(derived, greaterThan(3.0),
-          reason: 'still meets the 3:1 graphics threshold');
-    });
-
-    test('onAccent is readable on accent in both themes', () {
-      expect(contrast(dark.onAccent, dark.accent), greaterThan(4.5));
-      expect(contrast(light.onAccent, light.accent), greaterThan(4.5));
-    });
-
-    test('onAccentSoft is readable on accentSoft in both themes', () {
-      // This is the bug being fixed: black on dark greenSoft is ~2.1:1 today.
-      expect(contrast(dark.onAccentSoft, dark.accentSoft), greaterThan(4.5));
-      expect(contrast(light.onAccentSoft, light.accentSoft), greaterThan(4.5));
-    });
-
-    test('accentContent is readable as text on cards in both themes', () {
-      // The raw lime on white is ~1.4:1; accentContent is what status text uses.
-      expect(contrast(light.accentContent, light.bgCard), greaterThan(4.5));
-      expect(contrast(dark.accentContent, dark.bgCard), greaterThan(4.5));
-      expect(dark.accentContent, equals(dark.accent));
-    });
-
-    test('onDanger is readable on danger in both themes', () {
-      expect(contrast(dark.onDanger, dark.danger), greaterThan(4.5));
-      expect(contrast(light.onDanger, light.danger), greaterThan(4.5));
-    });
-  });
-
-  group('light mode must not move', () {
-    test('card and page are the same surface, as today', () {
-      expect(light.bgCard, equals(light.bgBase));
-      expect(light.bgBase, equals(const Color(0xFFFFFFFF)));
-    });
-
-    test('the brand accent is untouched in light mode', () {
-      expect(light.accent, equals(AppBrand.green));
-    });
-
-    test('primary ink is still pure black', () {
-      expect(light.label, equals(const Color(0xFF000000)));
-    });
-
-    test('secondary/placeholder keep their existing alphas', () {
-      expect(light.labelSecondary.a, closeTo(0.60, 0.001));
-      expect(light.placeholder.a, closeTo(0.38, 0.001));
-    });
+  test('the palette matches the r3 table exactly', () {
+    expect(light.canvas, const Color(0xFFF2F2F4));
+    expect(light.label, const Color(0xFF1C1C1E));
+    expect(light.positive, const Color(0xFF1A7340));
+    expect(light.negative, const Color(0xFFC23A2B));
+    expect(dark.canvas, const Color(0xFF0B0B0D));
+    expect(dark.card, const Color(0xFF1A1A1D));
+    expect(dark.label, const Color(0xFFECECEF));
+    expect(dark.positive, const Color(0xFF5FCB8A));
+    expect(dark.negative, const Color(0xFFFF7B6B));
+    expect(light.onBrand, const Color(0xFF1B2600));
   });
 }

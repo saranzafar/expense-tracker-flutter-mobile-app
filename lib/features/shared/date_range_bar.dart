@@ -100,7 +100,7 @@ class _YearChip extends StatelessWidget {
             child: Row(
               children: [
                 if (y == year && selected)
-                  Icon(AppIcons.check, size: AppIconSize.sm, color: context.palette.accent)
+                  Icon(AppIcons.check, size: AppIconSize.sm, color: context.palette.label)
                 else
                   const SizedBox(width: AppSpacing.lg),
                 const SizedBox(width: AppSpacing.sm),

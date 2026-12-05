@@ -95,9 +95,9 @@ class LoanDetailPage extends ConsumerWidget {
                     TextButton.icon(
                       onPressed: () => _showAddPaymentSheet(context, ref, loan),
                       icon: Icon(AppIcons.add,
-                          size: AppIconSize.md, color: context.palette.accent),
+                          size: AppIconSize.md, color: context.palette.label),
                       label: Text('Add',
-                          style: TextStyle(color: context.palette.accent)),
+                          style: TextStyle(color: context.palette.label)),
                     ),
                   ],
                 ),
@@ -197,9 +197,9 @@ class _SummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: p.bgCard,
+        color: p.card,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: p.separator),
+        border: Border.all(color: p.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -210,13 +210,13 @@ class _SummaryCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.md, vertical: AppSpacing.tight),
                 decoration: BoxDecoration(
-                  color: p.accentSoft,
+                  color: p.fill,
                   borderRadius: BorderRadius.circular(AppRadii.chip),
                 ),
                 child: Text(
                   lent ? 'Lent out' : 'Borrowed',
                   style:
-                      AppTextStyles.caption.copyWith(color: p.onAccentSoft),
+                      AppTextStyles.caption.copyWith(color: p.label),
                 ),
               ),
               const Spacer(),
@@ -225,12 +225,12 @@ class _SummaryCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md, vertical: AppSpacing.tight),
                   decoration: BoxDecoration(
-                    color: p.accentSoft,
+                    color: p.fill,
                     borderRadius: BorderRadius.circular(AppRadii.chip),
                   ),
                   child: Text('Settled',
                       style: AppTextStyles.caption
-                          .copyWith(color: p.onAccentSoft)),
+                          .copyWith(color: p.label)),
                 ),
             ],
           ),
@@ -260,7 +260,7 @@ class _SummaryCard extends StatelessWidget {
               value: progress,
               minHeight: 8,
               backgroundColor: p.fill,
-              valueColor: AlwaysStoppedAnimation(p.accent),
+              valueColor: AlwaysStoppedAnimation(p.label),
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -271,13 +271,13 @@ class _SummaryCard extends StatelessWidget {
                 label: lent ? 'Received' : 'Repaid',
                 value: repaid,
                 currency: currency,
-                tint: p.accent,
+                tint: p.label,
               ),
               _Stat(
                 label: remaining < 0 ? 'Extra' : 'Remaining',
                 value: remaining.abs(),
                 currency: currency,
-                tint: remaining > 0 ? null : p.accent,
+                tint: remaining > 0 ? null : p.positive,
                 alignEnd: true,
               ),
             ],
@@ -315,7 +315,7 @@ class _Stat extends StatelessWidget {
             const SizedBox(height: AppSpacing.xxs),
             Text(
               formatMoney(value, currency),
-              style: AppTextStyles.title
+              style: AppTextStyles.rowTitle
                   .copyWith(color: tint ?? context.palette.label),
             ),
           ],
@@ -349,7 +349,7 @@ class _NoPaymentsYet extends StatelessWidget {
               lent
                   ? 'Add each amount as it comes back.'
                   : 'Add each amount as you pay it off.',
-              style: AppTextStyles.caption.copyWith(color: context.inkSubtle),
+              style: AppTextStyles.caption.copyWith(color: context.inkMuted),
               textAlign: TextAlign.center,
             ),
           ],
@@ -388,7 +388,7 @@ class _PaymentCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(formatMoney(payment.amountMinor, currency),
-                      style: AppTextStyles.title.copyWith(color: p.label)),
+                      style: AppTextStyles.rowTitle.copyWith(color: p.label)),
                   const SizedBox(height: AppSpacing.xxs),
                   Text(formatShortDate(payment.paidAt),
                       style: AppTextStyles.caption
@@ -405,7 +405,7 @@ class _PaymentCard extends StatelessWidget {
             IconButton(
               tooltip: 'Delete repayment',
               icon: Icon(AppIcons.delete,
-                  size: AppIconSize.sm, color: context.inkSubtle),
+                  size: AppIconSize.sm, color: context.inkMuted),
               onPressed: onDelete,
             ),
           ],
@@ -584,8 +584,8 @@ class _AddLoanPaymentSheetState extends ConsumerState<_AddLoanPaymentSheet> {
                 const SizedBox(height: AppSpacing.jumbo),
                 FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: context.palette.accent,
-                    foregroundColor: context.palette.onAccent,
+                    backgroundColor: context.palette.label,
+                    foregroundColor: context.palette.onLabel,
                   ),
                   onPressed: _save,
                   child: const Text('Save repayment'),

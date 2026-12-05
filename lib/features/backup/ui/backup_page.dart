@@ -267,7 +267,7 @@ class _AccountCard extends StatelessWidget {
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Not connected', style: AppTextStyles.title),
+                Text('Not connected', style: AppTextStyles.rowTitle),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                     'Sign in to back up your data privately to Google Drive.',
@@ -276,8 +276,8 @@ class _AccountCard extends StatelessWidget {
                 const SizedBox(height: AppSpacing.cozy),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: context.palette.accent,
-                    foregroundColor: context.palette.onAccent,
+                    backgroundColor: context.palette.label,
+                    foregroundColor: context.palette.onLabel,
                   ),
                   onPressed: busy ? null : onConnect,
                   icon: const Icon(AppIcons.cloud),
@@ -292,7 +292,7 @@ class _AccountCard extends StatelessWidget {
                   width: 44,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: context.palette.accentSoft,
+                    color: context.palette.fill,
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: (account!.photoUrl != null)
@@ -308,7 +308,7 @@ class _AccountCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(account!.displayName ?? 'Google account',
-                          style: AppTextStyles.title
+                          style: AppTextStyles.rowTitle
                               .copyWith(color: context.ink)),
                       const SizedBox(height: AppSpacing.xxs),
                       Text(account!.email,
@@ -363,14 +363,14 @@ class _StatusCard extends StatelessWidget {
             width: 44,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: context.palette.accentSoft,
+              color: context.palette.fill,
               borderRadius: BorderRadius.circular(AppRadii.chip),
             ),
             child: XSwitcher(
               duration: AppMotion.fast,
               child: Icon(icon,
                   key: ValueKey(icon.codePoint),
-                  color: context.palette.onAccentSoft,
+                  color: context.palette.label,
                   size: AppIconSize.md),
             ),
           ),
@@ -380,7 +380,7 @@ class _StatusCard extends StatelessWidget {
               duration: AppMotion.fast,
               child: Text(title,
                   key: ValueKey(title),
-                  style: AppTextStyles.title.copyWith(color: context.ink)),
+                  style: AppTextStyles.rowTitle.copyWith(color: context.ink)),
             ),
           ),
         ],
@@ -402,7 +402,7 @@ class _BackupWarning extends StatelessWidget {
         ? 'Your Google Drive backup is newer than this device. '
             'Auto-backup is paused to avoid overwriting it — restore to sync up.'
         : (prefs.lastError ?? 'Last automatic backup failed.');
-    final color = isConflict ? context.palette.accent : context.palette.dangerContent;
+    final color = isConflict ? context.palette.label : context.palette.negative;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.cozy),
@@ -436,8 +436,8 @@ class _BackupWarning extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: context.palette.accent,
-                  foregroundColor: context.palette.onAccent,
+                  backgroundColor: context.palette.label,
+                  foregroundColor: context.palette.onLabel,
                   padding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.cozy, vertical: AppSpacing.sm),
                 ),
@@ -477,7 +477,6 @@ class _Toggles extends ConsumerWidget {
         children: [
           SwitchListTile.adaptive(
             value: prefs.enabled,
-            activeThumbColor: context.palette.accent,
             title: Text('Auto-backup',
                 style: AppTextStyles.body
                     .copyWith(color: context.ink, fontWeight: FontWeight.w600)),
@@ -490,7 +489,6 @@ class _Toggles extends ConsumerWidget {
           Divider(height: 1, color: context.hairline),
           SwitchListTile.adaptive(
             value: prefs.wifiOnly,
-            activeThumbColor: context.palette.accent,
             title: Text('Wi-Fi only',
                 style: AppTextStyles.body.copyWith(
                     color: prefs.enabled ? context.ink : context.inkSubtle,
@@ -528,8 +526,8 @@ class _Actions extends StatelessWidget {
         Expanded(
           child: FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: context.palette.accent,
-              foregroundColor: context.palette.onAccent,
+              backgroundColor: context.palette.label,
+              foregroundColor: context.palette.onLabel,
             ),
             onPressed: busy ? null : onBackup,
             icon: busy
@@ -537,7 +535,7 @@ class _Actions extends StatelessWidget {
                     height: AppSpacing.lg,
                     width: AppSpacing.lg,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: context.palette.onAccent))
+                        strokeWidth: 2, color: context.palette.onLabel))
                 : const Icon(AppIcons.cloudUpload),
             label: const Text('Back up now'),
           ),
@@ -561,18 +559,18 @@ class _InfoCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: context.palette.accentSoft,
+        color: context.palette.fill,
         borderRadius: BorderRadius.circular(AppRadii.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Icon(AppIcons.lockOutline, size: AppIconSize.sm, color: context.palette.onAccentSoft),
+            Icon(AppIcons.lockOutline, size: AppIconSize.sm, color: context.palette.label),
             const SizedBox(width: AppSpacing.tight),
             Text('Private app folder',
-                style: AppTextStyles.title.copyWith(
-                    color: context.palette.onAccentSoft, fontWeight: FontWeight.w700)),
+                style: AppTextStyles.rowTitle.copyWith(
+                    color: context.palette.label, fontWeight: FontWeight.w700)),
           ]),
           const SizedBox(height: AppSpacing.tight),
           Text(
@@ -580,7 +578,7 @@ class _InfoCard extends StatelessWidget {
             "Only this app can read them — they don't appear in Drive's UI "
             "and don't count toward visible storage.",
             style: AppTextStyles.caption.copyWith(
-                color: context.palette.onAccentSoft.withValues(alpha: 0.75), height: 1.5),
+                color: context.palette.label.withValues(alpha: 0.75), height: 1.5),
           ),
           const SizedBox(height: AppSpacing.sm),
           TapTarget(
@@ -591,7 +589,7 @@ class _InfoCard extends StatelessWidget {
                 mode: LaunchMode.externalApplication),
             child: Text('Learn more',
                 style: AppTextStyles.caption.copyWith(
-                    color: context.palette.onAccentSoft,
+                    color: context.palette.label,
                     fontWeight: FontWeight.w700,
                     decoration: TextDecoration.underline)),
           ),
@@ -620,11 +618,11 @@ class _RestoreSheet extends StatelessWidget {
               width: 56,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: context.palette.accentSoft,
+                color: context.palette.fill,
                 borderRadius: BorderRadius.circular(AppRadii.tile),
               ),
               child: Icon(AppIcons.cloudDone,
-                  color: context.palette.onAccentSoft, size: 28),
+                  color: context.palette.label, size: 28),
             ),
             const SizedBox(height: AppSpacing.lg),
             Text('We found a backup',
@@ -640,7 +638,7 @@ class _RestoreSheet extends StatelessWidget {
             const SizedBox(height: AppSpacing.tight),
             Text('${(info.sizeBytes / 1024).toStringAsFixed(1)} KB',
                 style:
-                    AppTextStyles.caption.copyWith(color: context.inkSubtle)),
+                    AppTextStyles.caption.copyWith(color: context.inkMuted)),
             const SizedBox(height: AppSpacing.xl),
             Text(
               'Restoring will replace any data currently on this device.',
@@ -649,8 +647,8 @@ class _RestoreSheet extends StatelessWidget {
             const SizedBox(height: AppSpacing.lg),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: context.palette.accent,
-                foregroundColor: context.palette.onAccent,
+                backgroundColor: context.palette.label,
+                foregroundColor: context.palette.onLabel,
               ),
               icon: const Icon(AppIcons.cloudDownload),
               label: const Text('Restore'),
@@ -727,8 +725,8 @@ class _DisplayNameCardState extends ConsumerState<_DisplayNameCard> {
                 final dirty = v.text.trim() != _saved;
                 return FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: context.palette.accent,
-                    foregroundColor: context.palette.onAccent,
+                    backgroundColor: context.palette.label,
+                    foregroundColor: context.palette.onLabel,
                     padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.lg, vertical: AppSpacing.snug),
                   ),

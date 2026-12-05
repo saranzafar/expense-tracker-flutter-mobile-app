@@ -94,8 +94,8 @@ class InvitePage extends ConsumerWidget {
                   Expanded(
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: p.accent,
-                        foregroundColor: p.onAccent,
+                        backgroundColor: p.label,
+                        foregroundColor: p.onLabel,
                         minimumSize: const Size(0, AppSpacing.tapTarget),
                       ),
                       onPressed: () {
@@ -137,9 +137,9 @@ class _CodeDisplay extends StatelessWidget {
               padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md, vertical: AppSpacing.md),
               decoration: BoxDecoration(
-                color: p.bgCard,
+                color: p.card,
                 borderRadius: BorderRadius.circular(AppRadii.inner),
-                border: Border.all(color: p.separator),
+                border: Border.all(color: p.hairline),
               ),
               child: SelectableText(
                 g,
@@ -161,7 +161,7 @@ class _WaitingForCode extends StatelessWidget {
     final p = context.palette;
     return Column(
       children: [
-        CircularProgressIndicator(color: p.accent),
+        CircularProgressIndicator(color: p.label),
         const SizedBox(height: AppSpacing.lg),
         Text(
           'The code is made by the server. It appears here as soon as the group syncs.',

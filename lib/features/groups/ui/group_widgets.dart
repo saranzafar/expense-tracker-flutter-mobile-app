@@ -29,10 +29,10 @@ class GroupAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: p.accentSoft, shape: BoxShape.circle),
+      decoration: BoxDecoration(color: p.fill, shape: BoxShape.circle),
       child: Text(
         initialsOf(name),
-        style: AppTextStyles.metric.copyWith(color: p.onAccentSoft),
+        style: AppTextStyles.metric.copyWith(color: p.label),
       ),
     );
   }
@@ -73,7 +73,7 @@ class AvatarStack extends StatelessWidget {
           decoration: BoxDecoration(
             color: bg,
             shape: BoxShape.circle,
-            border: Border.all(color: p.bgCard, width: 2),
+            border: Border.all(color: p.card, width: 2),
           ),
           child: Text(label,
               style: AppTextStyles.micro
@@ -92,12 +92,12 @@ class AvatarStack extends StatelessWidget {
               Positioned(
                 left: i * _step,
                 child: bubble(shown[i].trim().isEmpty ? '?' : shown[i][0].toUpperCase(),
-                    p.accentSoft, p.onAccentSoft),
+                    p.fill, p.label),
               ),
             if (extra > 0)
               Positioned(
                 left: shown.length * _step,
-                child: bubble('+$extra', p.bgRaised, p.label),
+                child: bubble('+$extra', p.raised, p.label),
               ),
           ],
         ),
@@ -141,13 +141,13 @@ class PositionLine extends StatelessWidget {
       text = 'Syncing…';
     } else if (n > 0) {
       icon = AppIcons.owedToYou;
-      color = p.accentContent;
+      color = p.positive;
       text = short
           ? 'Owed ${formatMoney(n, currency)}'
           : "You're owed ${formatMoney(n, currency)}";
     } else if (n < 0) {
       icon = AppIcons.youOwe;
-      color = p.dangerContent;
+      color = p.negative;
       text = short
           ? 'Owe ${formatMoney(-n, currency)}'
           : 'You owe ${formatMoney(-n, currency)}';

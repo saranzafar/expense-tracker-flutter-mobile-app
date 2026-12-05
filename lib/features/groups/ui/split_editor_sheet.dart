@@ -324,8 +324,8 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
                             result.isOk ? AppIcons.checkCircle : AppIcons.info,
                             size: AppIconSize.dense,
                             color: result.isOk
-                                ? context.palette.accentContent
-                                : context.palette.dangerContent,
+                                ? context.palette.positive
+                                : context.palette.negative,
                           ),
                           const SizedBox(width: AppSpacing.sm),
                           Expanded(
@@ -337,8 +337,8 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.body.copyWith(
                                 color: result.isOk
-                                    ? context.palette.accentContent
-                                    : context.palette.dangerContent,
+                                    ? context.palette.positive
+                                    : context.palette.negative,
                               ),
                             ),
                           ),
@@ -351,8 +351,8 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
                     style: FilledButton.styleFrom(
                       // The theme's button is full-width; in a Row it must not be.
                       minimumSize: const Size(_kDoneMinWidth, _kDoneHeight),
-                      backgroundColor: context.palette.accent,
-                      foregroundColor: context.palette.onAccent,
+                      backgroundColor: context.palette.label,
+                      foregroundColor: context.palette.onLabel,
                     ),
                     onPressed:
                         result.isOk ? () => Navigator.of(context).pop(draft) : null,

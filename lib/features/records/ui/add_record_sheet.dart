@@ -90,7 +90,7 @@ class _TypeCard extends StatelessWidget {
               width: 44,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: accent ? context.palette.accentSoft : Colors.transparent,
+                color: accent ? context.palette.fill : Colors.transparent,
                 border: Border.all(color: context.hairline),
                 borderRadius: BorderRadius.circular(AppRadii.chip),
               ),
@@ -102,7 +102,7 @@ class _TypeCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title,
-                      style: AppTextStyles.title.copyWith(color: context.ink)),
+                      style: AppTextStyles.rowTitle.copyWith(color: context.ink)),
                   const SizedBox(height: AppSpacing.xxs),
                   Text(subtitle,
                       style: AppTextStyles.caption

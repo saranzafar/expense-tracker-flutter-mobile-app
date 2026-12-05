@@ -149,12 +149,12 @@ class _SignInSheetState extends ConsumerState<SignInSheet> {
                   children: [
                     Icon(AppIcons.error,
                         size: AppIconSize.sm,
-                        color: context.palette.dangerContent),
+                        color: context.palette.negative),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(_error!,
                           style: AppTextStyles.caption.copyWith(
-                              color: context.palette.dangerContent)),
+                              color: context.palette.negative)),
                     ),
                   ],
                 ),

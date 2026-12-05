@@ -20,8 +20,16 @@ class AppMotion {
   /// One breath of the skeleton shimmer (reverses, so a full cycle is 2x).
   static const Duration pulse = Duration(milliseconds: 900);
 
-  static const Curve enter = Curves.easeOutCubic;
-  static const Curve exit = Curves.easeIn;
+  /// Content arriving: a strong ease-out (r3). Pair with [enterDuration].
+  static const Curve enter = Cubic(0.23, 1, 0.32, 1);
+
+  /// Content leaving: accelerating ease-in (r3). Pair with [exitDuration].
+  static const Curve exit = Cubic(0.4, 0, 1, 1);
+
+  /// Enter takes [med]; exit takes [fast], about a third shorter, because
+  /// nobody needs to watch something go away.
+  static const Duration enterDuration = med;
+  static const Duration exitDuration = fast;
 
   /// Reverse curve for [expand] — decelerating out mirrors easing in.
   static const Curve expandReverse = Curves.easeInCubic;
@@ -46,6 +54,69 @@ class AppMotion {
   static const Duration stagger = Duration(milliseconds: 30);
   static Duration staggerDelay(int index, {int cap = 8}) =>
       stagger * index.clamp(0, cap);
+
+  // ── r3 curves ───────────────────────────────────────────────────────────
+  /// A surface changing height (the drawer growing to its next step, a filter
+  /// panel opening inline). Strong ease-out: most of the travel happens early,
+  /// so the new size is legible almost at once and the tail settles quietly.
+  static const Duration height = Duration(milliseconds: 270);
+  static const Curve heightCurve = Cubic(0.25, 1, 0.5, 1);
+
+  /// "Shell leads, content follows": content inside a moving container starts
+  /// fading in this long after the container starts.
+  static const Duration contentLag = Duration(milliseconds: 120);
+
+  /// The reduced-motion stand-in. With [MediaQuery.disableAnimations] on,
+  /// springs, slides and scales collapse to a fade no longer than this.
+  static const Duration reducedFade = Duration(milliseconds: 100);
+
+  /// Whether the user has asked the OS for reduced motion.
+  static bool reduced(BuildContext context) =>
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  /// [normal] as-is, or a ≤100ms fade duration when reduced motion is on.
+  /// Callers that animate position or scale should also drop to opacity-only
+  /// when [reduced] is true; this only bounds the time.
+  static Duration resolve(BuildContext context, Duration normal) =>
+      reduced(context) && normal > reducedFade ? reducedFade : normal;
+}
+
+/// Spring tokens (mass, stiffness, damping).
+///
+/// Springs rather than fixed curves for anything a finger can interrupt: a
+/// spring carries the current velocity into the new target, so a sheet
+/// re-targeted mid-flight bends instead of snapping to a new timeline. Each
+/// one is named by what it moves, so the same kind of thing always feels the
+/// same weight. Under reduced motion, use [AppMotion.resolve] / a fade instead.
+class AppSprings {
+  AppSprings._();
+
+  /// The dynamic island morphing between states: quick, barely overshoots.
+  static const island =
+      SpringDescription(mass: 1, stiffness: 400, damping: 30);
+
+  /// Sheets, drawers, the "+" tray: settles without visible bounce.
+  static const sheet = SpringDescription(mass: 1, stiffness: 410, damping: 34);
+
+  /// The segmented-control bubble: softer, a little overshoot so the bubble
+  /// reads as sliding rather than teleporting.
+  static const bubble =
+      SpringDescription(mass: 1, stiffness: 300, damping: 22);
+
+  /// Switch thumbs and small toggles.
+  static const toggle =
+      SpringDescription(mass: 1, stiffness: 420, damping: 34);
+
+  /// Large surfaces (pages scaling behind a sheet). Light and fast.
+  static const surface =
+      SpringDescription(mass: 0.7, stiffness: 550, damping: 45);
+
+  /// Rolling digits: slow and loose so each column visibly rolls.
+  static const number = SpringDescription(mass: 0.8, stiffness: 75, damping: 15);
+
+  /// Success ticks only. The one deliberately bouncy spring; using it anywhere
+  /// else makes the whole app feel toy-like.
+  static const pop = SpringDescription(mass: 1, stiffness: 260, damping: 16);
 }
 
 /// Fade + slight upward slide on first build. Cheap, no controller.

@@ -93,7 +93,7 @@ class _SignedInBody extends ConsumerWidget {
     final groups = ref.watch(groupsProvider);
 
     return RefreshIndicator(
-      color: context.palette.accent,
+      color: context.palette.label,
       edgeOffset: topInset,
       onRefresh: () => ref.read(groupSyncServiceProvider).syncAll(force: true),
       child: groups.when(
@@ -136,8 +136,8 @@ class _SignedInBody extends ConsumerWidget {
                     Expanded(
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: context.palette.accent,
-                          foregroundColor: context.palette.onAccent,
+                          backgroundColor: context.palette.label,
+                          foregroundColor: context.palette.onLabel,
                           minimumSize: const Size(0, AppSpacing.tapTarget),
                         ),
                         onPressed: () {
@@ -204,7 +204,7 @@ class _SyncIndicator extends ConsumerWidget {
               width: 8,
               height: 8,
               decoration:
-                  BoxDecoration(color: p.accent, shape: BoxShape.circle),
+                  BoxDecoration(color: p.label, shape: BoxShape.circle),
             ),
             const SizedBox(width: AppSpacing.sm),
             Text('Syncing',
@@ -236,14 +236,14 @@ class _FailedOpsBanner extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg, AppSpacing.xs, AppSpacing.xs, AppSpacing.xs),
         decoration: BoxDecoration(
-          color: p.bgCard,
+          color: p.card,
           borderRadius: BorderRadius.circular(AppRadii.inner),
-          border: Border.all(color: p.dangerContent),
+          border: Border.all(color: p.negative),
         ),
         child: Row(
           children: [
             Icon(AppIcons.syncProblem,
-                size: AppIconSize.md, color: p.dangerContent),
+                size: AppIconSize.md, color: p.negative),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(text,
@@ -295,9 +295,9 @@ class GroupTile extends ConsumerWidget {
         child: Container(
           padding: const EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
-            color: p.bgCard,
+            color: p.card,
             borderRadius: BorderRadius.circular(AppRadii.card),
-            border: Border.all(color: p.separator),
+            border: Border.all(color: p.hairline),
           ),
           child: Row(
             children: [
@@ -324,7 +324,7 @@ class GroupTile extends ConsumerWidget {
                   ],
                 ),
               ),
-              Icon(AppIcons.chevron, color: p.placeholder),
+              Icon(AppIcons.chevron, color: p.labelTertiary),
             ],
           ),
         ),

@@ -23,7 +23,7 @@ abstract final class AppSheet {
         useSafeArea: true,
         showDragHandle: !transparent,
         backgroundColor:
-            transparent ? Colors.transparent : context.palette.bgCard,
+            transparent ? Colors.transparent : context.palette.card,
         elevation: 0,
         clipBehavior: transparent ? Clip.none : Clip.antiAlias,
         shape: transparent

@@ -113,7 +113,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
         children: [
           // ── Header: title row ────────────────────────────────────────
           Text('OVERVIEW',
-              style: AppTextStyles.overline.copyWith(color: context.inkSubtle)),
+              style: AppTextStyles.overline.copyWith(color: context.inkMuted)),
           const SizedBox(height: AppSpacing.md),
           // ── Period chips (scrollable to handle long custom label) ────
           SingleChildScrollView(
@@ -172,7 +172,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
                           label: 'Income',
                           minor: totalIncome,
                           currency: currency,
-                          color: context.palette.accent,
+                          color: context.palette.positive,
                           icon: AppIcons.income,
                         ),
                         Container(
@@ -186,7 +186,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
                           label: 'Expense',
                           minor: totalExpense,
                           currency: currency,
-                          color: context.palette.dangerContent,
+                          color: context.ink,
                           icon: AppIcons.expense,
                         ),
                         const Spacer(),
@@ -194,13 +194,13 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text('Net',
-                                style: AppTextStyles.micro.copyWith(color: context.inkSubtle)),
+                                style: AppTextStyles.micro.copyWith(color: context.inkMuted)),
                             const SizedBox(height: AppSpacing.xxs),
                             Text(
                               '${net >= 0 ? '+' : '−'} ${formatMoney(net.abs(), currency)}',
                               style: AppTextStyles.metric.copyWith(color: net >= 0
-                                    ? context.palette.accent
-                                    : context.palette.dangerContent),
+                                    ? context.palette.positive
+                                    : context.ink),
                             ),
                           ],
                         ),
@@ -218,7 +218,7 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
               skipLoadingOnReload: true,
               loading: () => Center(
                 child: CircularProgressIndicator(
-                    color: context.palette.accent, strokeWidth: 2),
+                    color: context.palette.label, strokeWidth: 2),
               ),
               error: (e, _) => const SizedBox.shrink(),
               data: (pts) {
@@ -247,14 +247,14 @@ class HomeChartCardState extends ConsumerState<HomeChartCard> {
           Row(
             children: [
               _Legend(
-                color: context.palette.accent,
+                color: context.palette.label,
                 label: 'Income',
                 enabled: _showIncome,
                 onTap: () => _toggleSeries(income: true),
               ),
               const SizedBox(width: AppSpacing.lg),
               _Legend(
-                color: context.palette.dangerContent,
+                color: context.inkMuted,
                 label: 'Expense',
                 enabled: _showExpense,
                 onTap: () => _toggleSeries(income: false),
@@ -291,7 +291,7 @@ class _TotalStat extends StatelessWidget {
             Icon(icon, size: AppIconSize.xxs, color: color),
             const SizedBox(width: AppSpacing.xs),
             Text(label,
-                style: AppTextStyles.micro.copyWith(color: context.inkSubtle)),
+                style: AppTextStyles.micro.copyWith(color: context.inkMuted)),
           ],
         ),
         const SizedBox(height: AppSpacing.xxs),
@@ -365,6 +365,9 @@ class _LineChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final inkMuted = context.inkMuted;
     final inkColor = context.ink;
+    // The tooltip is an ink chip, so its text is the card colour; the arrow
+    // carries the direction.
+    final onInk = context.palette.onLabel;
 
     final incomeSpots = <FlSpot>[];
     final expenseSpots = <FlSpot>[];
@@ -411,20 +414,10 @@ class _LineChart extends StatelessWidget {
         spots: incomeSpots,
         isCurved: true,
         preventCurveOverShooting: true,
-        color: context.palette.accent,
+        color: context.palette.label,
         barWidth: 2,
         dotData: const FlDotData(show: false),
-        belowBarData: BarAreaData(
-          show: true,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              context.palette.accent.withValues(alpha: 0.15),
-              context.palette.accent.withValues(alpha: 0.0),
-            ],
-          ),
-        ),
+        belowBarData: BarAreaData(show: false),
       ));
       barIsIncome.add(true);
     }
@@ -433,20 +426,10 @@ class _LineChart extends StatelessWidget {
         spots: expenseSpots,
         isCurved: true,
         preventCurveOverShooting: true,
-        color: context.palette.dangerContent,
+        color: context.inkMuted,
         barWidth: 2,
         dotData: const FlDotData(show: false),
-        belowBarData: BarAreaData(
-          show: true,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              context.palette.dangerContent.withValues(alpha: 0.06),
-              context.palette.dangerContent.withValues(alpha: 0.0),
-            ],
-          ),
-        ),
+        belowBarData: BarAreaData(show: false),
       ));
       barIsIncome.add(false);
     }
@@ -496,7 +479,7 @@ class _LineChart extends StatelessWidget {
               return LineTooltipItem(
                 '${isIncome ? '↑' : '↓'} ${formatMoney(amount, currency)}',
                 AppTextStyles.caption.copyWith(
-                  color: isIncome ? context.palette.accent : context.palette.dangerContent,
+                  color: onInk,
                   fontWeight: FontWeight.w700,
                 ),
               );

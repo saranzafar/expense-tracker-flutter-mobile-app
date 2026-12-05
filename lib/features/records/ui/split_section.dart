@@ -113,7 +113,7 @@ class SplitSection extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTextStyles.body.copyWith(
                                     color: summaryIsProblem
-                                        ? context.palette.dangerContent
+                                        ? context.palette.negative
                                         : context.ink,
                                   ),
                                 ),

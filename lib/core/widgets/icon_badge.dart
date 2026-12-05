@@ -42,16 +42,16 @@ class IconBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final fg = foreground ?? (tinted ? p.accent : p.label);
+    final fg = foreground ?? (tinted ? p.label : p.label);
     return SizedBox(
       width: size,
       height: size,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: tinted ? p.accentSoft : null,
+          color: tinted ? p.fill : null,
           borderRadius:
               BorderRadius.circular(radius ?? (size <= 44 ? AppRadii.chip : AppRadii.inner)),
-          border: tinted ? null : Border.all(color: p.separator),
+          border: tinted ? null : Border.all(color: p.hairline),
         ),
         child: Center(child: Icon(icon, size: iconSize, color: fg)),
       ),

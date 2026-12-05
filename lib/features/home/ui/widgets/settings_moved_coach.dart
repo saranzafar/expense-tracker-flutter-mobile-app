@@ -30,24 +30,24 @@ class SettingsMovedCoach extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(
                     AppSpacing.lg, AppSpacing.xs, AppSpacing.xs, AppSpacing.xs),
                 decoration: BoxDecoration(
-                  color: p.accentSoft,
+                  color: p.fill,
                   borderRadius: BorderRadius.circular(AppRadii.inner),
                 ),
                 child: Row(
                   children: [
                     Icon(AppIcons.settings,
-                        size: AppIconSize.md, color: p.onAccentSoft),
+                        size: AppIconSize.md, color: p.label),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Text(
                         'Settings moved here ↑ Tap your avatar.',
                         style: AppTextStyles.small
-                            .copyWith(color: p.onAccentSoft),
+                            .copyWith(color: p.label),
                       ),
                     ),
                     TextButton(
                       style: TextButton.styleFrom(
-                        foregroundColor: p.onAccentSoft,
+                        foregroundColor: p.label,
                         minimumSize: const Size(0, AppSpacing.tapTarget),
                       ),
                       onPressed: () async {

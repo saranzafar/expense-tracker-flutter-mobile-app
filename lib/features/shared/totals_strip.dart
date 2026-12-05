@@ -69,7 +69,7 @@ class SummaryBoard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(rightLabel,
-                    style: AppTextStyles.micro.copyWith(color: context.inkSubtle)),
+                    style: AppTextStyles.micro.copyWith(color: context.inkMuted)),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
                   rightValue,
@@ -98,7 +98,7 @@ class _StatItem extends StatelessWidget {
             Icon(stat.icon, size: AppIconSize.xxs, color: stat.color),
             const SizedBox(width: AppSpacing.xs),
             Text(stat.label,
-                style: AppTextStyles.micro.copyWith(color: context.inkSubtle)),
+                style: AppTextStyles.micro.copyWith(color: context.inkMuted)),
           ],
         ),
         const SizedBox(height: AppSpacing.xxs),

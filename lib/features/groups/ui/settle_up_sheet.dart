@@ -119,7 +119,7 @@ class _SettleUpSheetState extends ConsumerState<SettleUpSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Settle up', style: AppTextStyles.title.copyWith(color: p.label)),
+          Text('Settle up', style: AppTextStyles.rowTitle.copyWith(color: p.label)),
           const SizedBox(height: AppSpacing.xs),
           Row(
             children: [
@@ -165,8 +165,8 @@ class _SettleUpSheetState extends ConsumerState<SettleUpSheet> {
             width: double.infinity,
             child: FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: p.accent,
-                foregroundColor: p.onAccent,
+                backgroundColor: p.label,
+                foregroundColor: p.onLabel,
                 minimumSize: const Size(0, AppSpacing.tapTarget),
               ),
               onPressed: _busy ? null : _save,

@@ -104,12 +104,12 @@ class _YourLine extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: p.bgCard,
+        color: p.card,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: p.separator),
+        border: Border.all(color: p.hairline),
       ),
       child: PositionLine(
-          net: net, currency: currency, style: AppTextStyles.title),
+          net: net, currency: currency, style: AppTextStyles.rowTitle),
     );
   }
 }
