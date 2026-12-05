@@ -606,6 +606,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     }
     final mayHaveMore = items.length >= _limit;
     final scaler = MediaQuery.textScalerOf(context);
+    final canvas = context.palette.canvas;
     final headerExtent =
         scaler.scale(AppTextStyles.sectionHeader.fontSize!) * 1.5 +
         AppSpacing.lg +
@@ -646,6 +647,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                     total: total,
                     tone: dayTotalTone(total, g.items),
                     extent: headerExtent,
+                    canvas: canvas,
                   );
                 }(),
               ),
@@ -1130,12 +1132,18 @@ class _DayHeader extends SliverPersistentHeaderDelegate {
     required this.total,
     required this.tone,
     required this.extent,
+    required this.canvas,
   });
 
   final String label;
   final int total;
   final MoneyTone tone;
   final double extent;
+
+  /// Read by the page in its own build and passed in, so a theme switch
+  /// builds a new delegate that [shouldRebuild] sees as changed. Reading the
+  /// palette only inside [build] left the pinned header on the old canvas.
+  final Color canvas;
 
   @override
   double get minExtent => extent;
@@ -1144,9 +1152,8 @@ class _DayHeader extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
-    final p = context.palette;
     return ColoredBox(
-      color: p.canvas,
+      color: canvas,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.xl,
@@ -1175,5 +1182,6 @@ class _DayHeader extends SliverPersistentHeaderDelegate {
       old.label != label ||
       old.total != total ||
       old.tone != tone ||
-      old.extent != extent;
+      old.extent != extent ||
+      old.canvas != canvas;
 }
