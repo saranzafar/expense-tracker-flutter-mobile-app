@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
+import '../../../core/currency.dart';
 import '../../../core/formatters.dart';
 import '../../../core/icons.dart';
 import '../../../core/routes.dart';
@@ -252,12 +254,13 @@ class ProjectRowTile extends ConsumerWidget {
         const <int>[];
 
     final end = project.endDate;
-    final detail = [
-      '${maskedMoney(receivedMinor, currency, hidden)} of '
-          '${maskedMoney(project.totalAmountMinor, currency, hidden)}',
-      if (end != null && state != ProjectState.delivered)
-        'due ${formatShortDate(end)}',
-    ].join(' · ');
+    final money =
+        '${maskedMoney(receivedMinor, currency, hidden)} of '
+        '${maskedMoney(project.totalAmountMinor, currency, hidden)}';
+    final due = end != null && state != ProjectState.delivered
+        ? 'due ${formatShortDate(end)}'
+        : null;
+    final detail = [money, ?due].join(' · ');
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -269,6 +272,14 @@ class ProjectRowTile extends ConsumerWidget {
               : CategoryGlyph(name: catName),
           title: project.name,
           detail: detail,
+          detailChild: ProjectDetailLine(
+            money: money,
+            compactMoney: hidden
+                ? money
+                : '${maskedMoney(receivedMinor, currency, hidden)} of '
+                      '${_bareAmount(project.totalAmountMinor, currency)}',
+            due: due,
+          ),
           detailColor: state == ProjectState.overdue
               ? context.palette.negative
               : null,
@@ -290,6 +301,85 @@ class ProjectRowTile extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The total without its currency symbol ("450,000"): the line already
+/// named the currency on the received amount.
+String _bareAmount(int minor, CurrencyOption c) =>
+    NumberFormat.decimalPatternDigits(
+      locale: c.locale,
+      decimalDigits: c.decimals,
+    ).format(minor.abs() / 100);
+
+/// A project's detail line that never cuts inside an amount.
+///
+/// In order: the full "Rs 315,000 of Rs 450,000 · due 2 Sep" with only the
+/// due part ellipsising; then "Rs 315,000 of 450,000" with the date dropped;
+/// then that same text scaled down to fit. A truncated "Rs 450,00…" reads as
+/// a different, wrong number, so the amounts are the last thing to give.
+class ProjectDetailLine extends StatelessWidget {
+  const ProjectDetailLine({
+    super.key,
+    required this.money,
+    required this.compactMoney,
+    this.due,
+  });
+
+  final String money;
+  final String compactMoney;
+  final String? due;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DefaultTextStyle.of(context).style;
+    final scaler = MediaQuery.textScalerOf(context);
+    final dir = Directionality.of(context);
+    final full = [money, ?due].join(' · ');
+
+    double widthOf(String s) {
+      final tp = TextPainter(
+        text: TextSpan(text: s, style: style),
+        textDirection: dir,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final w = tp.width;
+      tp.dispose();
+      return w;
+    }
+
+    return Semantics(
+      label: full,
+      excludeSemantics: true,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final max = box.maxWidth;
+          if (widthOf(money) <= max) {
+            return Row(
+              children: [
+                Text(money, maxLines: 1, softWrap: false),
+                if (due != null)
+                  Flexible(
+                    child: Text(
+                      ' · $due',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+            );
+          }
+          final compact = Text(compactMoney, maxLines: 1, softWrap: false);
+          if (widthOf(compactMoney) <= max) return compact;
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: compact,
+          );
+        },
+      ),
     );
   }
 }
