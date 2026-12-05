@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/motion.dart';
+import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../data/providers.dart';
-import '../../../core/icons.dart';
+import '../../shared/app_list_row.dart';
+import '../../shared/category_glyph.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/island/island.dart';
+import '../../shared/large_title_scaffold.dart';
+import '../../shared/monogram_avatar.dart';
 
 const _name = 'Saran Zafar';
 const _title = 'Software Engineer · Full-Stack';
@@ -18,7 +23,6 @@ const _bio =
 
 const _repoUrl =
     'https://github.com/saranzafar/expense-tracker-flutter-mobile-app';
-const _initials = 'SZ';
 
 class _Link {
   final IconData icon;
@@ -40,285 +44,128 @@ const _links = <_Link>[
       'mailto:saran.development@gmail.com'),
 ];
 
-Future<void> _open(BuildContext context, String url) async {
-  final uri = Uri.parse(url);
-  final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-  if (!ok && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Couldn't open $url")),
+Future<void> _open(WidgetRef ref, String url) async {
+  final ok =
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  if (!ok) {
+    ref
+        .read(islandProvider.notifier)
+        .showInfo(AppIcons.errorOutline, 'Couldn’t open the link');
+  }
+}
+
+class AboutPage extends ConsumerWidget {
+  const AboutPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final version = ref.watch(appVersionProvider).maybeWhen(
+          data: (v) => 'v$v',
+          orElse: () => '',
+        );
+    const gap = SizedBox(height: AppSpacing.xxl);
+
+    return LargeTitleScaffold(
+      title: 'About',
+      backLabel: 'Settings',
+      bottomPadding: AppSpacing.xxxl,
+      slivers: [
+        SliverList.list(children: [
+          const _AuthorCard(),
+          gap,
+          GroupedSection(
+            header: 'Connect',
+            children: [
+              for (final l in _links)
+                AppListRow(
+                  leading: CategoryGlyph(icon: l.icon),
+                  title: l.label,
+                  detail: l.value,
+                  trailing: Icon(AppIcons.openExternal,
+                      size: AppIconSize.sm, color: p.labelTertiary),
+                  onTap: () => _open(ref, l.url),
+                ),
+            ],
+          ),
+          gap,
+          GroupedSection(
+            header: 'This app',
+            footer: 'Open source. Made in AJK, Pakistan.',
+            children: [
+              AppListRow(
+                leading: const CategoryGlyph(icon: AppIcons.terminal),
+                title: 'Source code',
+                detail: 'expense-tracker-flutter-mobile-app',
+                trailing: Icon(AppIcons.openExternal,
+                    size: AppIconSize.sm, color: p.labelTertiary),
+                onTap: () => _open(ref, _repoUrl),
+              ),
+              if (version.isNotEmpty)
+                AppListRow(
+                  leading: const CategoryGlyph(icon: AppIcons.infoOutline),
+                  title: 'Xpense Tracker',
+                  trailing: Text(version,
+                      style: AppTextStyles.rowTitle.copyWith(
+                          color: p.labelSecondary,
+                          fontWeight: FontWeight.w500)),
+                ),
+            ],
+          ),
+        ]),
+      ],
     );
   }
 }
 
-class AboutPage extends StatelessWidget {
-  const AboutPage({super.key});
+class _AuthorCard extends StatelessWidget {
+  const _AuthorCard();
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('About')),
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, AppSpacing.xxxl),
-          children: [
-            FadeIn(delay: AppMotion.staggerDelay(0), child: _HeaderCard()),
-            const SizedBox(height: AppSpacing.lg),
-            FadeIn(delay: AppMotion.staggerDelay(1), child: _BioCard()),
-            const SizedBox(height: AppSpacing.lg),
-            FadeIn(
-              delay: AppMotion.staggerDelay(2),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: DecoratedBox(
+        decoration: groupedCardDecoration(p),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  _SectionLabel('Connect'),
-                  const SizedBox(height: AppSpacing.sm),
-                  Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: context.hairline),
-                      borderRadius: BorderRadius.circular(AppRadii.card),
-                    ),
+                  const MonogramAvatar(
+                      name: _name, size: _kAuthorAvatar, semanticLabel: ''),
+                  const SizedBox(width: AppSpacing.cozy),
+                  Expanded(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        for (int i = 0; i < _links.length; i++) ...[
-                          if (i > 0)
-                            Divider(height: 1, color: context.hairline),
-                          _LinkTile(link: _links[i]),
-                        ],
+                        Text(_name,
+                            style: AppTextStyles.title.copyWith(color: p.label)),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(_title,
+                            style: AppTextStyles.rowDetail
+                                .copyWith(color: p.labelSecondary)),
                       ],
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            FadeIn(
-              delay: AppMotion.staggerDelay(3),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _SectionLabel('This app'),
-                  const SizedBox(height: AppSpacing.sm),
-                  _RepoCard(),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xxxl),
-            Center(
-              child: Text('Made with ♥ in AJK, Pakistan',
-                  style: AppTextStyles.caption
-                      .copyWith(color: context.inkMuted)),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Consumer(
-              builder: (context, ref, _) {
-                final version = ref.watch(appVersionProvider).maybeWhen(
-                      data: (v) => 'v$v',
-                      orElse: () => '',
-                    );
-                if (version.isEmpty) return const SizedBox.shrink();
-                return Center(
-                  child: Text('Xpense Tracker · $version',
-                      style: AppTextStyles.caption
-                          .copyWith(color: context.inkMuted)),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.xs, AppSpacing.sm, AppSpacing.xs, 0),
-      child: Text(text,
-          style: AppTextStyles.caption.copyWith(color: context.inkMuted)),
-    );
-  }
-}
-
-class _HeaderCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      decoration: BoxDecoration(
-        border: Border.all(color: context.hairline),
-        borderRadius: BorderRadius.circular(AppRadii.panel),
-      ),
-      child: Row(
-        children: [
-          Container(
-            height: 64,
-            width: 64,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: context.palette.fill,
-              shape: BoxShape.circle,
-              border: Border.all(color: context.palette.label, width: 1.5),
-            ),
-            child: Text(_initials,
-                style: AppTextStyles.avatarInitials.copyWith(color: context.ink)),
-          ),
-          const SizedBox(width: AppSpacing.lg),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_name,
-                    style: AppTextStyles.headline.copyWith(color: context.ink)),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(_title,
-                    style: AppTextStyles.caption
-                        .copyWith(color: context.inkMuted)),
-                const SizedBox(height: AppSpacing.tight),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
-                  decoration: BoxDecoration(
-                    color: context.palette.fill,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                  ),
-                  child: Text('Open to collaboration',
-                      style: AppTextStyles.caption.copyWith(
-                          color: context.palette.label,
-                          fontWeight: FontWeight.w700)),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BioCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.roomy),
-      decoration: BoxDecoration(
-        border: Border.all(color: context.hairline),
-        borderRadius: BorderRadius.circular(AppRadii.card),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(_tagline,
-              style: AppTextStyles.body.copyWith(
-                  color: context.ink, fontWeight: FontWeight.w600)),
-          const SizedBox(height: AppSpacing.sm),
-          Text(_bio,
-              style: AppTextStyles.body
-                  .copyWith(color: context.inkMuted, height: 1.5)),
-        ],
-      ),
-    );
-  }
-}
-
-class _LinkTile extends StatelessWidget {
-  const _LinkTile({required this.link});
-  final _Link link;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => _open(context, link.url),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.cozy),
-        child: Row(
-          children: [
-            Container(
-              height: 36,
-              width: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                border: Border.all(color: context.hairline),
-                borderRadius: BorderRadius.circular(AppRadii.chip),
-              ),
-              child: Icon(link.icon, size: AppIconSize.dense, color: context.ink),
-            ),
-            const SizedBox(width: AppSpacing.cozy),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(link.label,
-                      style: AppTextStyles.body.copyWith(
-                          color: context.ink, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(link.value,
-                      style: AppTextStyles.caption
-                          .copyWith(color: context.inkMuted)),
-                ],
-              ),
-            ),
-            Icon(AppIcons.openExternal, size: AppIconSize.dense, color: context.inkSubtle),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RepoCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    // Matches the Home hero: a dark surface in both themes, with every
-    // foreground derived from label rather than assuming white-on-black.
-    final p = context.palette;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.roomy),
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: BorderRadius.circular(AppRadii.card),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(AppIcons.terminal, size: AppIconSize.dense, color: context.palette.label),
-              const SizedBox(width: AppSpacing.tight),
-              Text('Source code',
-                  style: AppTextStyles.caption.copyWith(
-                      color: p.label.withValues(alpha: 0.7),
-                      fontWeight: FontWeight.w600)),
+              const SizedBox(height: AppSpacing.lg),
+              Text(_tagline,
+                  style: AppTextStyles.rowTitle.copyWith(color: p.label)),
+              const SizedBox(height: AppSpacing.sm),
+              Text(_bio,
+                  style: AppTextStyles.body.copyWith(color: p.labelSecondary)),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-              'expense-tracker-flutter-mobile-app',
-              style: AppTextStyles.rowTitle
-                  .copyWith(color: p.label, fontWeight: FontWeight.w700)),
-          const SizedBox(height: AppSpacing.xs),
-          Text('Open source · MIT-style',
-              style: AppTextStyles.caption.copyWith(
-                  color: p.label.withValues(alpha: 0.6))),
-          const SizedBox(height: AppSpacing.cozy),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: context.palette.label,
-                foregroundColor: context.palette.onLabel,
-              ),
-              icon: const Icon(AppIcons.code),
-              label: const Text('View on GitHub'),
-              onPressed: () => _open(context, _repoUrl),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
+
+/// The author monogram, a step larger than a list row's avatar.
+const double _kAuthorAvatar = 56;

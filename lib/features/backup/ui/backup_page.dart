@@ -3,18 +3,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/haptics.dart';
+import '../../../core/icons.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme.dart';
 import '../../../data/providers.dart';
-import '../../../data/settings_repo.dart';
+import '../../shared/app_list_row.dart';
+import '../../shared/app_sheet.dart';
+import '../../shared/category_glyph.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/island/island.dart';
+import '../../shared/large_title_scaffold.dart';
+import '../../shared/monogram_avatar.dart';
 import '../data/backup_prefs.dart';
 import '../data/backup_repo.dart';
 import '../data/drive_client.dart';
 import '../data/google_auth.dart';
-import '../../shared/app_sheet.dart';
-import '../../../core/icons.dart';
-import '../../../core/widgets/tap_target.dart';
 
+/// Google Drive backup: connect, status, automatic settings, manual
+/// back up / restore. Entirely opt-in; nothing here runs until the user
+/// connects (CLAUDE.md § Backup).
+///
+/// The display name used to be edited here; it now lives on the Settings
+/// profile card, which is where people look for it.
 class BackupPage extends ConsumerStatefulWidget {
   const BackupPage({super.key});
 
@@ -25,58 +36,46 @@ class BackupPage extends ConsumerStatefulWidget {
 class _BackupPageState extends ConsumerState<BackupPage> {
   bool _busy = false;
 
+  IslandController get _island => ref.read(islandProvider.notifier);
+
   @override
   Widget build(BuildContext context) {
     final account = ref.watch(googleAuthProvider);
     final prefs = ref.watch(backupPrefsProvider);
+    const gap = SizedBox(height: AppSpacing.xxl);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Backup')),
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, AppSpacing.xxxl),
-          children: [
-            _SectionLabel('Display name'),
-            const SizedBox(height: AppSpacing.sm),
-            const _DisplayNameCard(),
-            const SizedBox(height: AppSpacing.xl),
-            _SectionLabel('Account'),
-            const SizedBox(height: AppSpacing.sm),
-            _AccountCard(
-              account: account,
+    return LargeTitleScaffold(
+      title: 'Backup',
+      backLabel: 'Settings',
+      bottomPadding: AppSpacing.xxxl,
+      slivers: [
+        SliverList.list(children: [
+          _AccountSection(
+            account: account,
+            busy: _busy,
+            onConnect: _onConnect,
+            onSignOut: _onSignOut,
+          ),
+          if (account != null) ...[
+            gap,
+            _StatusSection(
+              prefs: prefs,
               busy: _busy,
-              onConnect: _onConnect,
-              onSignOut: _onSignOut,
+              onRestore: _onRestoreManual,
             ),
-            if (account != null) ...[
-              const SizedBox(height: AppSpacing.lg),
-              _SectionLabel('Backup'),
-              const SizedBox(height: AppSpacing.sm),
-              _StatusCard(prefs: prefs, busy: _busy),
-              if (!_busy && (prefs.remoteNewer || prefs.lastError != null)) ...[
-                const SizedBox(height: AppSpacing.md),
-                _BackupWarning(
-                  prefs: prefs,
-                  onRestore: _onRestoreManual,
-                ),
-              ],
-              const SizedBox(height: AppSpacing.md),
-              _Toggles(prefs: prefs),
-              const SizedBox(height: AppSpacing.lg),
-              _Actions(
-                  prefs: prefs,
-                  busy: _busy,
-                  onBackup: _onBackup,
-                  onRestore: _onRestoreManual),
-            ],
-            const SizedBox(height: AppSpacing.xl),
-            _SectionLabel('About backup'),
-            const SizedBox(height: AppSpacing.sm),
-            _InfoCard(),
+            gap,
+            _AutomaticSection(prefs: prefs),
+            gap,
+            _Actions(
+              busy: _busy,
+              onBackup: _onBackup,
+              onRestore: _onRestoreManual,
+            ),
           ],
-        ),
-      ),
+          gap,
+          const _AboutSection(),
+        ]),
+      ],
     );
   }
 
@@ -91,14 +90,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         acc = await ref.read(googleAuthProvider.notifier).signIn();
       } on GoogleSignInFailure catch (e) {
         await ref.read(backupPrefsProvider.notifier).setEnabled(false);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(e.message),
-              duration: const Duration(seconds: 8),
-            ),
-          );
-        }
+        // Usually a configuration problem worth reading in full: a dialog,
+        // not a passing island message.
+        if (mounted) await _showError('Couldn’t connect Google Drive', e.message);
         return;
       }
       if (acc == null) {
@@ -106,6 +100,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         await ref.read(backupPrefsProvider.notifier).setEnabled(false);
         return;
       }
+      _island.showSaved('Google Drive connected', subtitle: acc.email);
       // After successful sign-in, see if there's a backup AND local DB is
       // empty → offer restore.
       await _maybeOfferRestore();
@@ -141,6 +136,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     try {
       await ref.read(googleAuthProvider.notifier).signOut();
       await ref.read(backupPrefsProvider.notifier).setEnabled(false);
+      _island.showInfo(AppIcons.cloudOff, 'Google Drive disconnected');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -151,9 +147,12 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     try {
       final r = await ref.read(backupRepoProvider).backupNow();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_backupMessage(r))),
-      );
+      if (r.outcome == BackupOutcome.success) {
+        AppHaptics.success();
+        _island.showSaved('Backed up', subtitle: 'Google Drive');
+      } else {
+        _island.showInfo(AppIcons.errorOutline, _backupMessage(r));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -163,9 +162,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     final info = await ref.read(backupRepoProvider).findLatest();
     if (!mounted) return;
     if (info == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No backup found in your Drive.')),
-      );
+      _island.showInfo(AppIcons.cloudOff, 'No backup found in your Drive');
       return;
     }
     final ok = await _showRestoreSheet(info);
@@ -177,13 +174,30 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     try {
       final r = await ref.read(backupRepoProvider).restoreFromDrive();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_restoreMessage(r))),
-      );
+      if (r.outcome == RestoreOutcome.success) {
+        AppHaptics.success();
+        _island.showSaved('Restored', subtitle: 'From Google Drive');
+      } else {
+        _island.showInfo(AppIcons.errorOutline, _restoreMessage(r));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<void> _showError(String title, String message) => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
 
   Future<bool?> _showRestoreSheet(RemoteBackupInfo info) {
     return AppSheet.show<bool>(
@@ -196,55 +210,44 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   String _backupMessage(BackupResult r) {
     switch (r.outcome) {
       case BackupOutcome.success:
-        return 'Backup uploaded ✓';
+        return 'Backed up';
       case BackupOutcome.notSignedIn:
-        return 'Sign in first.';
+        return 'Connect Google Drive first';
       case BackupOutcome.networkError:
-        return 'No internet. Backup paused.';
+        return 'No internet. Backup paused';
       case BackupOutcome.alreadyRunning:
-        return 'Backup already in progress.';
+        return 'Backup already in progress';
       case BackupOutcome.quotaExceeded:
-        return 'Drive storage full.';
+        return 'Drive storage full';
       case BackupOutcome.remoteNewer:
-        return 'Cloud has newer data — restore instead.';
+        return 'Cloud has newer data. Restore instead';
       case BackupOutcome.unknownError:
-        return 'Backup failed. ${r.message ?? ''}';
+        return 'Backup failed. ${r.message ?? ''}'.trim();
     }
   }
 
   String _restoreMessage(RestoreResult r) {
     switch (r.outcome) {
       case RestoreOutcome.success:
-        return 'Restored ✓';
+        return 'Restored';
       case RestoreOutcome.notSignedIn:
-        return 'Sign in first.';
+        return 'Connect Google Drive first';
       case RestoreOutcome.notFound:
-        return 'No backup found in your Drive.';
+        return 'No backup found in your Drive';
       case RestoreOutcome.schemaTooNew:
-        return 'Backup is from a newer version. Update the app first.';
+        return 'Backup is from a newer version. Update the app first';
       case RestoreOutcome.networkError:
-        return 'No internet.';
+        return 'No internet';
       case RestoreOutcome.unknownError:
-        return 'Restore failed. ${r.message ?? ''}';
+        return 'Restore failed. ${r.message ?? ''}'.trim();
     }
   }
 }
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.xs, AppSpacing.sm, AppSpacing.xs, 0),
-      child: Text(text,
-          style: AppTextStyles.caption.copyWith(color: context.inkMuted)),
-    );
-  }
-}
+// ── Sections ────────────────────────────────────────────────────────────────
 
-class _AccountCard extends StatelessWidget {
-  const _AccountCard({
+class _AccountSection extends StatelessWidget {
+  const _AccountSection({
     required this.account,
     required this.busy,
     required this.onConnect,
@@ -257,198 +260,102 @@ class _AccountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.roomy),
-      decoration: BoxDecoration(
-        border: Border.all(color: context.hairline),
-        borderRadius: BorderRadius.circular(AppRadii.card),
-      ),
-      child: account == null
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Not connected', style: AppTextStyles.rowTitle),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                    'Sign in to back up your data privately to Google Drive.',
-                    style: AppTextStyles.caption
-                        .copyWith(color: context.inkMuted)),
-                const SizedBox(height: AppSpacing.cozy),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: context.palette.label,
-                    foregroundColor: context.palette.onLabel,
-                  ),
-                  onPressed: busy ? null : onConnect,
-                  icon: const Icon(AppIcons.cloud),
-                  label: const Text('Connect Google'),
-                ),
-              ],
-            )
-          : Row(
-              children: [
-                Container(
-                  height: 44,
-                  width: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: context.palette.fill,
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: (account!.photoUrl != null)
-                      ? Image.network(account!.photoUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Center(
-                              child: Icon(AppIcons.person, color: context.ink)))
-                      : Center(child: Icon(AppIcons.person, color: context.ink)),
-                ),
-                const SizedBox(width: AppSpacing.cozy),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(account!.displayName ?? 'Google account',
-                          style: AppTextStyles.rowTitle
-                              .copyWith(color: context.ink)),
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(account!.email,
-                          style: AppTextStyles.caption
-                              .copyWith(color: context.inkMuted),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  onPressed: busy ? null : onSignOut,
-                  child: Text('Sign out',
-                      style: AppTextStyles.caption.copyWith(
-                          color: context.ink,
-                          fontWeight: FontWeight.w700)),
-                ),
-              ],
+    final p = context.palette;
+    final a = account;
+    if (a == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const GroupedSection(
+            header: 'Google Drive',
+            children: [
+              AppListRow(
+                leading: CategoryGlyph(icon: AppIcons.cloudOff),
+                title: 'Not connected',
+                detail: 'Back up privately to your own Drive',
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: FilledButton(
+              onPressed: busy ? null : onConnect,
+              child: const Text('Connect Google Drive'),
             ),
+          ),
+        ],
+      );
+    }
+    final name = a.displayName ?? 'Google account';
+    return GroupedSection(
+      header: 'Google Drive',
+      children: [
+        AppListRow(
+          leading: MonogramAvatar(name: name, semanticLabel: ''),
+          title: name,
+          detail: a.email,
+          trailing: TextButton(
+            onPressed: busy ? null : onSignOut,
+            child: Text('Disconnect',
+                style: AppTextStyles.button.copyWith(color: p.label)),
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.prefs, required this.busy});
+class _StatusSection extends StatelessWidget {
+  const _StatusSection({
+    required this.prefs,
+    required this.busy,
+    required this.onRestore,
+  });
   final BackupPrefs prefs;
   final bool busy;
+  final VoidCallback onRestore;
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final last = prefs.lastBackupAt;
     final title = busy
-        ? 'Backing up…'
+        ? 'Working…'
         : last == null
             ? 'Never backed up yet'
-            : 'Last backup · ${_relativeTime(last)}';
+            : 'Last backup ${_relativeTime(last)}';
     final icon = busy
         ? AppIcons.cloudSync
         : last == null
             ? AppIcons.cloudOff
             : AppIcons.cloudDone;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.roomy),
-      decoration: BoxDecoration(
-        border: Border.all(color: context.hairline),
-        borderRadius: BorderRadius.circular(AppRadii.card),
-      ),
-      child: Row(
-        children: [
-          Container(
-            height: 44,
-            width: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: context.palette.fill,
-              borderRadius: BorderRadius.circular(AppRadii.chip),
-            ),
-            child: XSwitcher(
-              duration: AppMotion.fast,
-              child: Icon(icon,
-                  key: ValueKey(icon.codePoint),
-                  color: context.palette.label,
-                  size: AppIconSize.md),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.cozy),
-          Expanded(
-            child: XSwitcher(
-              duration: AppMotion.fast,
-              child: Text(title,
-                  key: ValueKey(title),
-                  style: AppTextStyles.rowTitle.copyWith(color: context.ink)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BackupWarning extends StatelessWidget {
-  const _BackupWarning({required this.prefs, required this.onRestore});
-  final BackupPrefs prefs;
-  final VoidCallback onRestore;
-
-  @override
-  Widget build(BuildContext context) {
     // Conflict (cloud newer) takes priority over a generic failure message.
-    final isConflict = prefs.remoteNewer;
-    final message = isConflict
-        ? 'Your Google Drive backup is newer than this device. '
-            'Auto-backup is paused to avoid overwriting it — restore to sync up.'
-        : (prefs.lastError ?? 'Last automatic backup failed.');
-    final color = isConflict ? context.palette.label : context.palette.negative;
+    final conflict = !busy && prefs.remoteNewer;
+    final failed = !busy && !conflict && prefs.lastError != null;
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.cozy),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-        borderRadius: BorderRadius.circular(AppRadii.tile),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                  isConflict
-                      ? AppIcons.cloudSync
-                      : AppIcons.errorOutline,
-                  size: AppIconSize.dense,
-                  color: color),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(message,
-                    style: AppTextStyles.caption
-                        .copyWith(color: context.ink, height: 1.4)),
-              ),
-            ],
+    return GroupedSection(
+      header: 'Status',
+      footer: failed ? prefs.lastError : null,
+      children: [
+        AppListRow(
+          leading: XSwitcher(
+            duration: AppMotion.fast,
+            child: CategoryGlyph(key: ValueKey(icon.codePoint), icon: icon),
           ),
-          if (isConflict) ...[
-            const SizedBox(height: AppSpacing.snug),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: context.palette.label,
-                  foregroundColor: context.palette.onLabel,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.cozy, vertical: AppSpacing.sm),
-                ),
-                onPressed: onRestore,
-                icon: const Icon(AppIcons.cloudDownload, size: AppIconSize.dense),
-                label: const Text('Restore'),
-              ),
-            ),
-          ],
-        ],
-      ),
+          title: title,
+          detail: failed ? 'The last automatic backup failed' : null,
+          detailColor: failed ? p.negative : null,
+        ),
+        if (conflict)
+          AppListRow(
+            leading: const CategoryGlyph(icon: AppIcons.cloudDownload),
+            title: 'Drive has newer data',
+            detail: 'Auto-backup is paused. Restore to sync up.',
+            showChevron: true,
+            onTap: onRestore,
+          ),
+      ],
     );
   }
 }
@@ -462,139 +369,120 @@ String _relativeTime(DateTime t) {
   return '${(d.inDays / 30).floor()}mo ago';
 }
 
-class _Toggles extends ConsumerWidget {
-  const _Toggles({required this.prefs});
+class _AutomaticSection extends ConsumerWidget {
+  const _AutomaticSection({required this.prefs});
   final BackupPrefs prefs;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: context.hairline),
-        borderRadius: BorderRadius.circular(AppRadii.card),
-      ),
-      child: Column(
-        children: [
-          SwitchListTile.adaptive(
+    final notifier = ref.read(backupPrefsProvider.notifier);
+    return GroupedSection(
+      header: 'Automatic',
+      children: [
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.cloudSync),
+          title: 'Auto-backup',
+          detail: 'Once a day on app launch',
+          trailing: Switch(
             value: prefs.enabled,
-            title: Text('Auto-backup',
-                style: AppTextStyles.body
-                    .copyWith(color: context.ink, fontWeight: FontWeight.w600)),
-            subtitle: Text('Once a day on app launch',
-                style: AppTextStyles.caption
-                    .copyWith(color: context.inkMuted)),
-            onChanged: (v) =>
-                ref.read(backupPrefsProvider.notifier).setEnabled(v),
+            onChanged: (v) {
+              AppHaptics.selection();
+              notifier.setEnabled(v);
+            },
           ),
-          Divider(height: 1, color: context.hairline),
-          SwitchListTile.adaptive(
+          onTap: () {
+            AppHaptics.selection();
+            notifier.setEnabled(!prefs.enabled);
+          },
+        ),
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.sync),
+          title: 'Wi-Fi only',
+          detail: 'Skip auto-backup on mobile data',
+          trailing: Switch(
             value: prefs.wifiOnly,
-            title: Text('Wi-Fi only',
-                style: AppTextStyles.body.copyWith(
-                    color: prefs.enabled ? context.ink : context.inkSubtle,
-                    fontWeight: FontWeight.w600)),
-            subtitle: Text('Skip auto-backup on mobile data',
-                style: AppTextStyles.caption
-                    .copyWith(color: context.inkMuted)),
             onChanged: prefs.enabled
-                ? (v) =>
-                    ref.read(backupPrefsProvider.notifier).setWifiOnly(v)
+                ? (v) {
+                    AppHaptics.selection();
+                    notifier.setWifiOnly(v);
+                  }
                 : null,
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Actions extends StatelessWidget {
-  const _Actions({
-    required this.prefs,
-    required this.busy,
-    required this.onBackup,
-    required this.onRestore,
-  });
-  final BackupPrefs prefs;
-  final bool busy;
-  final VoidCallback onBackup;
-  final VoidCallback onRestore;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: context.palette.label,
-              foregroundColor: context.palette.onLabel,
-            ),
-            onPressed: busy ? null : onBackup,
-            icon: busy
-                ? SizedBox(
-                    height: AppSpacing.lg,
-                    width: AppSpacing.lg,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: context.palette.onLabel))
-                : const Icon(AppIcons.cloudUpload),
-            label: const Text('Back up now'),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: busy ? null : onRestore,
-            icon: const Icon(AppIcons.cloudDownload),
-            label: const Text('Restore'),
-          ),
+          onTap: prefs.enabled
+              ? () {
+                  AppHaptics.selection();
+                  notifier.setWifiOnly(!prefs.wifiOnly);
+                }
+              : null,
         ),
       ],
     );
   }
 }
 
-class _InfoCard extends StatelessWidget {
+class _Actions extends StatelessWidget {
+  const _Actions({
+    required this.busy,
+    required this.onBackup,
+    required this.onRestore,
+  });
+  final bool busy;
+  final VoidCallback onBackup;
+  final VoidCallback onRestore;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: context.palette.fill,
-        borderRadius: BorderRadius.circular(AppRadii.card),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: Row(
         children: [
-          Row(children: [
-            Icon(AppIcons.lockOutline, size: AppIconSize.sm, color: context.palette.label),
-            const SizedBox(width: AppSpacing.tight),
-            Text('Private app folder',
-                style: AppTextStyles.rowTitle.copyWith(
-                    color: context.palette.label, fontWeight: FontWeight.w700)),
-          ]),
-          const SizedBox(height: AppSpacing.tight),
-          Text(
-            'Backups are saved to a private folder in your Google Drive. '
-            "Only this app can read them — they don't appear in Drive's UI "
-            "and don't count toward visible storage.",
-            style: AppTextStyles.caption.copyWith(
-                color: context.palette.label.withValues(alpha: 0.75), height: 1.5),
+          Expanded(
+            child: FilledButton(
+              onPressed: busy ? null : onBackup,
+              child: busy
+                  ? SizedBox.square(
+                      dimension: AppSpacing.lg,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: p.labelTertiary))
+                  : const Text('Back up now'),
+            ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          TapTarget(
-            alignment: Alignment.centerLeft,
-            onTap: () => launchUrl(
-                Uri.parse(
-                    'https://developers.google.com/drive/api/guides/appdata'),
-                mode: LaunchMode.externalApplication),
-            child: Text('Learn more',
-                style: AppTextStyles.caption.copyWith(
-                    color: context.palette.label,
-                    fontWeight: FontWeight.w700,
-                    decoration: TextDecoration.underline)),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: busy ? null : onRestore,
+              child: const Text('Restore'),
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _AboutSection extends StatelessWidget {
+  const _AboutSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return GroupedSection(
+      header: 'About backup',
+      footer: 'Backups go to a private app folder in your Google Drive. Only '
+          'this app can read them. They don’t appear in Drive and don’t '
+          'count toward visible storage.',
+      children: [
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.lockOutline),
+          title: 'How the app folder works',
+          detail: 'developers.google.com',
+          trailing: Icon(AppIcons.openExternal,
+              size: AppIconSize.sm, color: context.palette.labelTertiary),
+          onTap: () => launchUrl(
+              Uri.parse('https://developers.google.com/drive/api/guides/appdata'),
+              mode: LaunchMode.externalApplication),
+        ),
+      ],
     );
   }
 }
@@ -605,59 +493,46 @@ class _RestoreSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final meta = info.metadata;
+    final when = meta != null
+        ? '${_relativeTime(meta.createdAt)} · ${meta.recordCount} records · v${meta.appVersion}'
+        : _relativeTime(info.modifiedAt);
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxl),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              height: 56,
-              width: 56,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: context.palette.fill,
-                borderRadius: BorderRadius.circular(AppRadii.tile),
-              ),
-              child: Icon(AppIcons.cloudDone,
-                  color: context.palette.label, size: 28),
+            const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: CategoryGlyph(icon: AppIcons.cloudDone, size: _kSheetGlyph),
             ),
             const SizedBox(height: AppSpacing.lg),
             Text('We found a backup',
-                style: AppTextStyles.headline.copyWith(color: context.ink)),
+                style: AppTextStyles.title.copyWith(color: p.label)),
             const SizedBox(height: AppSpacing.tight),
-            Text(
-              meta != null
-                  ? '${_relativeTime(meta.createdAt)} · ${meta.recordCount} records · v${meta.appVersion}'
-                  : _relativeTime(info.modifiedAt),
-              style:
-                  AppTextStyles.caption.copyWith(color: context.inkMuted),
-            ),
-            const SizedBox(height: AppSpacing.tight),
+            Text(when,
+                style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary)),
+            const SizedBox(height: AppSpacing.xxs),
             Text('${(info.sizeBytes / 1024).toStringAsFixed(1)} KB',
-                style:
-                    AppTextStyles.caption.copyWith(color: context.inkMuted)),
+                style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary)),
             const SizedBox(height: AppSpacing.xl),
             Text(
-              'Restoring will replace any data currently on this device.',
-              style: AppTextStyles.body.copyWith(color: context.inkMuted),
+              'Restoring replaces the data currently on this device.',
+              style: AppTextStyles.body.copyWith(color: p.label),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: context.palette.label,
-                foregroundColor: context.palette.onLabel,
-              ),
-              icon: const Icon(AppIcons.cloudDownload),
-              label: const Text('Restore'),
+            const SizedBox(height: AppSpacing.xl),
+            FilledButton(
               onPressed: () => Navigator.pop(context, true),
+              child: const Text('Restore'),
             ),
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Skip'),
+              child: const Text('Not now'),
             ),
           ],
         ),
@@ -666,88 +541,5 @@ class _RestoreSheet extends StatelessWidget {
   }
 }
 
-class _DisplayNameCard extends ConsumerStatefulWidget {
-  const _DisplayNameCard();
-
-  @override
-  ConsumerState<_DisplayNameCard> createState() => _DisplayNameCardState();
-}
-
-class _DisplayNameCardState extends ConsumerState<_DisplayNameCard> {
-  late final TextEditingController _controller;
-  String _saved = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _saved = ref.read(displayNameProvider);
-    _controller = TextEditingController(text: _saved);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    ref.listen<String>(displayNameProvider, (prev, next) {
-      if (next != _saved && _controller.text == _saved) {
-        _saved = next;
-        _controller.text = next;
-        _controller.selection = TextSelection.collapsed(offset: next.length);
-      }
-    });
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.cozy),
-      decoration: BoxDecoration(
-        border: Border.all(color: context.hairline),
-        borderRadius: BorderRadius.circular(AppRadii.card),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: _controller,
-            decoration: const InputDecoration(
-              hintText: 'Your name',
-            ),
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _save(),
-          ),
-          const SizedBox(height: AppSpacing.snug),
-          Align(
-            alignment: Alignment.centerRight,
-            child: ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _controller,
-              builder: (_, v, _) {
-                final dirty = v.text.trim() != _saved;
-                return FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: context.palette.label,
-                    foregroundColor: context.palette.onLabel,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.lg, vertical: AppSpacing.snug),
-                  ),
-                  onPressed: dirty ? _save : null,
-                  child: const Text('Save'),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _save() async {
-    final name = _controller.text.trim();
-    await ref.read(displayNameProvider.notifier).set(name);
-    setState(() => _saved = name);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Saved'), duration: Duration(seconds: 1)),
-    );
-  }
-}
+/// The restore sheet's lead glyph, a step up from a row tile.
+const double _kSheetGlyph = 48;

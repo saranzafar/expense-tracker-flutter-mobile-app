@@ -1,99 +1,112 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme.dart';
+import '../../../shared/app_list_row.dart';
+import '../../../shared/category_glyph.dart';
 import 'highlight.dart';
-import '../../../../core/icons.dart';
 
 /// A result row for sections that have no existing tile (projects,
 /// categories).
 ///
-/// Mirrors `RecordTile`'s anatomy exactly — 44×44 bordered icon box at
-/// [AppRadii.chip], 14px gap, one-line title, muted subline, trailing figure —
-/// so all five search sections read as a single continuous list rather than a
-/// stack of different components.
+/// Same anatomy as [AppListRow] (32dp [CategoryGlyph], row title, detail,
+/// trailing amount) so it sits in a grouped section beside record rows. It
+/// exists separately only because matched text is bold, which needs spans
+/// rather than [AppListRow]'s plain strings.
 class SearchResultRow extends StatelessWidget {
   const SearchResultRow({
     super.key,
     required this.icon,
     required this.title,
     required this.onTap,
+    this.glyphName,
     this.subtitle,
     this.trailing,
+    this.trailingDetail,
     this.highlight,
-    this.tint = false,
   });
 
   final IconData icon;
+
+  /// When set, the glyph is derived from this category name instead of [icon].
+  final String? glyphName;
   final String title;
   final String? subtitle;
   final String? trailing;
+  final String? trailingDetail;
 
   /// Query to emphasise inside [title] / [subtitle].
   final String? highlight;
-
-  /// Soft green icon box, matching how income and loan rows are tinted.
-  final bool tint;
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final titleStyle =
-        AppTextStyles.body.copyWith(color: context.ink, fontWeight: FontWeight.w600);
-    final subStyle = AppTextStyles.caption.copyWith(color: context.inkMuted);
+    final p = context.palette;
+    final titleStyle = AppTextStyles.rowTitle.copyWith(color: p.label);
+    final subStyle = AppTextStyles.rowDetail.copyWith(color: p.labelSecondary);
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadii.inner),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-        child: Row(
-          children: [
-            Container(
-              height: 44,
-              width: 44,
-              decoration: BoxDecoration(
-                color: tint ? context.palette.fill : Colors.transparent,
-                borderRadius: BorderRadius.circular(AppRadii.chip),
-                border: Border.all(color: context.hairline),
-              ),
-              child: Icon(icon, size: AppIconSize.md, color: context.ink),
-            ),
-            const SizedBox(width: AppSpacing.cozy),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text.rich(
-                    highlightSpan(title, highlight,
-                        base: titleStyle,
-                        match: highlightStyle(context, titleStyle)),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppListRow.minHeight),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md, vertical: AppSpacing.snug),
+            child: Row(
+              children: [
+                glyphName != null
+                    ? CategoryGlyph(name: glyphName)
+                    : CategoryGlyph(icon: icon),
+                const SizedBox(width: AppSpacing.snug),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text.rich(
+                        highlightSpan(title, highlight,
+                            base: titleStyle,
+                            match: highlightStyle(context, titleStyle)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text.rich(
+                          highlightSpan(subtitle!, highlight,
+                              base: subStyle,
+                              match: highlightStyle(context, subStyle)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
                   ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text.rich(
-                      highlightSpan(subtitle!, highlight,
-                          base: subStyle,
-                          match: highlightStyle(context, subStyle)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: AppSpacing.md),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(trailing!,
+                          maxLines: 1,
+                          style: AppTextStyles.amount.copyWith(color: p.label)),
+                      if (trailingDetail != null) ...[
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(trailingDetail!,
+                            maxLines: 1,
+                            style: AppTextStyles.caption
+                                .copyWith(color: p.labelSecondary)),
+                      ],
+                    ],
+                  ),
                 ],
-              ),
+              ],
             ),
-            if (trailing != null) ...[
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                trailing!,
-                style: AppTextStyles.body
-                    .copyWith(color: context.ink, fontWeight: FontWeight.w700),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );

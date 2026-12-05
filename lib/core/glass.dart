@@ -485,6 +485,7 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       title: appBar.title,
       actions: appBar.actions,
       leading: appBar.leading,
+      leadingWidth: appBar.leadingWidth,
       automaticallyImplyLeading: appBar.automaticallyImplyLeading,
       bottom: appBar.bottom,
       titleSpacing: appBar.titleSpacing,

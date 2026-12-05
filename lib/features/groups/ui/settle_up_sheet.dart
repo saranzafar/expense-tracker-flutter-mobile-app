@@ -1,16 +1,78 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/balances.dart';
 import '../../../core/currency.dart';
 import '../../../core/formatters.dart';
 import '../../../core/haptics.dart';
-import '../../../core/money_input.dart';
 import '../../../core/icons.dart';
+import '../../../core/money_input.dart';
 import '../../../core/theme.dart';
+import '../../../core/widgets/hold_to_confirm.dart';
+import '../../../data/database.dart';
 import '../../../data/providers.dart';
-import '../../shared/app_sheet.dart';
+import '../../../data/settings_repo.dart';
+import '../../shared/app_dialogs.dart';
+import '../../shared/app_list_row.dart';
+import '../../shared/family_drawer.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/island/island.dart';
+import '../../shared/monogram_avatar.dart';
+import '../../shared/pill_chip.dart';
 import '../data/group_providers.dart';
+import 'group_widgets.dart';
 
+/// How a settlement was paid. Brief §6 asks for it to ride in the settlement
+/// note, but settlements have no note column (local or server) and the schema
+/// is frozen at v8, so for now it is shown and announced, not stored.
+enum SettleMethod {
+  cash('Cash'),
+  bank('Bank'),
+  easypaisa('Easypaisa'),
+  jazzcash('JazzCash');
+
+  const SettleMethod(this.label);
+  final String label;
+}
+
+/// Opens the settle-up flow from anywhere (the shell tray's "Settle", a group
+/// row swipe, the group hero). With no [groupId] it first asks which group.
+/// Completes with true when a settlement was recorded.
+Future<bool?> showSettleUpDrawer(BuildContext context, {String? groupId}) {
+  final flow = _SettleFlow(groupId: groupId);
+  return showFamilyDrawer<bool>(
+    context,
+    semanticsLabel: 'Settle up',
+    steps: [
+      if (groupId == null)
+        FamilyDrawerStep(
+          title: 'Settle up',
+          builder: (context, c) => _PickGroup(
+            onPick: (id) {
+              flow.groupId = id;
+              c.next();
+            },
+          ),
+        ),
+      FamilyDrawerStep(
+        title: 'Settle up',
+        builder: (context, c) => _PickTransfer(
+          groupId: flow.groupId!,
+          onPick: (t, names) {
+            flow.pick(t, names);
+            c.next();
+          },
+        ),
+      ),
+      _amountStep(flow),
+    ],
+  ).whenComplete(() => flow.dispose());
+}
+
+/// Records one known transfer: opens straight on the amount step, prefilled
+/// with the whole debt (a part payment is entered by lowering it).
 Future<bool?> showSettleUpSheet(
   BuildContext context, {
   required String groupId,
@@ -20,49 +82,269 @@ Future<bool?> showSettleUpSheet(
   required String toName,
   required int amountMinor,
   required CurrencyOption currency,
-}) =>
-    AppSheet.show<bool>(
-      context,
-      builder: (_) => SettleUpSheet(
-        groupId: groupId,
-        fromId: fromId,
-        toId: toId,
-        fromName: fromName,
-        toName: toName,
-        amountMinor: amountMinor,
-        currency: currency,
-      ),
-    );
-
-/// Records "[fromName] paid [toName]". Prefilled with the whole debt, editable
-/// down for a part payment.
-class SettleUpSheet extends ConsumerStatefulWidget {
-  const SettleUpSheet({
-    super.key,
-    required this.groupId,
-    required this.fromId,
-    required this.toId,
-    required this.fromName,
-    required this.toName,
-    required this.amountMinor,
-    required this.currency,
-  });
-
-  final String groupId, fromId, toId, fromName, toName;
-  final int amountMinor;
-  final CurrencyOption currency;
-
-  @override
-  ConsumerState<SettleUpSheet> createState() => _SettleUpSheetState();
+}) {
+  final flow = _SettleFlow(groupId: groupId)
+    ..pick(Transfer(from: fromId, to: toId, amountMinor: amountMinor), (
+      from: fromName,
+      to: toName,
+    ));
+  return showFamilyDrawer<bool>(
+    context,
+    semanticsLabel: 'Settle up',
+    steps: [_amountStep(flow)],
+  ).whenComplete(() => flow.dispose());
 }
 
-class _SettleUpSheetState extends ConsumerState<SettleUpSheet> {
-  late final _amount =
-      TextEditingController(
-          text: minorToInputText(widget.amountMinor, widget.currency));
-  DateTime _date = DateTime.now();
-  String? _error;
-  bool _busy = false;
+typedef _Names = ({String from, String to});
+
+/// State shared by the steps of one settle-up flow.
+class _SettleFlow extends ChangeNotifier {
+  _SettleFlow({this.groupId});
+
+  String? groupId;
+  Transfer? transfer;
+  _Names names = (from: '', to: '');
+  int? amountMinor;
+  SettleMethod method = SettleMethod.cash;
+  DateTime date = DateTime.now();
+
+  void pick(Transfer t, _Names n) {
+    transfer = t;
+    names = n;
+    amountMinor = t.amountMinor;
+    notifyListeners();
+  }
+
+  void set({
+    int? amount,
+    bool clearAmount = false,
+    SettleMethod? m,
+    DateTime? d,
+  }) {
+    if (clearAmount) amountMinor = null;
+    if (amount != null) amountMinor = amount;
+    if (m != null) method = m;
+    if (d != null) date = d;
+    notifyListeners();
+  }
+
+  bool get valid {
+    final a = amountMinor;
+    final t = transfer;
+    return t != null && a != null && a > 0 && a <= t.amountMinor;
+  }
+
+  /// "Ali pays you" / "You pay Ali" / "Ali pays Sara".
+  String get title {
+    final from = names.from, to = names.to;
+    if (from == 'You') return 'You pay $to';
+    return '$from pays ${to == 'You' ? 'you' : to}';
+  }
+}
+
+FamilyDrawerStep<bool> _amountStep(_SettleFlow flow) => FamilyDrawerStep(
+  title: 'Settle up',
+  builder: (context, c) => _AmountStep(flow: flow),
+  actions: (context, c) => _ConfirmRow(flow: flow, controller: c),
+);
+
+// ── Step: which group ───────────────────────────────────────────────────────
+
+class _PickGroup extends ConsumerWidget {
+  const _PickGroup({required this.onPick});
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final groups = ref.watch(groupsProvider).valueOrNull;
+    final pos = ref.watch(groupPositionsProvider).valueOrNull ?? const {};
+    if (groups == null) {
+      return const SizedBox(height: AppSpacing.tapTarget);
+    }
+    if (groups.isEmpty) {
+      return Text(
+        'You’re not in any groups yet.',
+        style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+      );
+    }
+    // Groups with money outstanding first; settled ones stay pickable, since
+    // a payment can be recorded the other way too.
+    final sorted = [...groups]
+      ..sort((a, b) {
+        final x = (pos[a.id] ?? 0) == 0 ? 1 : 0;
+        final y = (pos[b.id] ?? 0) == 0 ? 1 : 0;
+        return x - y;
+      });
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Which group?',
+          style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        GroupedSection(
+          margin: EdgeInsets.zero,
+          children: [
+            for (final g in sorted)
+              Builder(
+                builder: (context) {
+                  final net = pos[g.id] ?? 0;
+                  final cur = currencyByCode(g.currency);
+                  return AppListRow(
+                    leading: MonogramAvatar(name: g.name),
+                    title: g.name,
+                    detail: net > 0
+                        ? 'You’re owed ${formatMoney(net, cur)}'
+                        : net < 0
+                        ? 'You owe ${formatMoney(-net, cur)}'
+                        : 'Settled',
+                    detailColor: net > 0
+                        ? p.positive
+                        : net < 0
+                        ? p.negative
+                        : null,
+                    showChevron: true,
+                    onTap: () {
+                      AppHaptics.selection();
+                      onPick(g.id);
+                    },
+                  );
+                },
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// ── Step: who pays whom ─────────────────────────────────────────────────────
+
+class _PickTransfer extends ConsumerWidget {
+  const _PickTransfer({required this.groupId, required this.onPick});
+  final String groupId;
+  final void Function(Transfer t, _Names names) onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final group = ref.watch(groupByIdProvider(groupId)).valueOrNull;
+    final balances = ref.watch(groupBalancesProvider(groupId)).valueOrNull;
+    final me = ref.watch(myMemberIdProvider(groupId)).valueOrNull;
+    final members = {
+      for (final m
+          in ref.watch(groupMembersProvider(groupId)).valueOrNull ??
+              const <GroupMemberRow>[])
+        m.id: m,
+    };
+    if (group == null || balances == null) {
+      return const SizedBox(height: AppSpacing.tapTarget);
+    }
+    final cur = currencyByCode(group.currency);
+    // Mine first: those are the ones I can settle with a clear conscience.
+    final transfers = [...balances.transfers]
+      ..sort((a, b) {
+        int mine(Transfer t) => t.from == me || t.to == me ? 0 : 1;
+        return mine(a) - mine(b);
+      });
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '${group.name} · who’s paying?',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (transfers.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+            child: Row(
+              children: [
+                Icon(
+                  AppIcons.checkCircleOutline,
+                  size: AppIconSize.md,
+                  color: p.labelSecondary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Everyone’s settled up',
+                    style: AppTextStyles.rowTitle.copyWith(color: p.label),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          GroupedSection(
+            margin: EdgeInsets.zero,
+            children: [
+              for (final t in transfers)
+                Builder(
+                  builder: (context) {
+                    final from = nameOf(t.from, members, me: me);
+                    final to = nameOf(t.to, members, me: me);
+                    final names = (from: from, to: to);
+                    final title = from == 'You'
+                        ? 'You pay $to'
+                        : '$from pays ${to == 'You' ? 'you' : to}';
+                    final verb = from == 'You' ? 'you owe' : 'owes';
+                    return AppListRow(
+                      leading: MonogramAvatar(
+                        name: from == 'You' ? to : from,
+                        semanticLabel: '',
+                      ),
+                      title: title,
+                      detail: '$verb ${formatMoney(t.amountMinor, cur)}',
+                      showChevron: true,
+                      onTap: () {
+                        AppHaptics.selection();
+                        onPick(t, names);
+                      },
+                    );
+                  },
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+// ── Step: amount, method, confirm ───────────────────────────────────────────
+
+class _AmountStep extends ConsumerStatefulWidget {
+  const _AmountStep({required this.flow});
+  final _SettleFlow flow;
+
+  @override
+  ConsumerState<_AmountStep> createState() => _AmountStepState();
+}
+
+class _AmountStepState extends ConsumerState<_AmountStep> {
+  late final CurrencyOption _cur = _currency();
+  late final TextEditingController _amount = TextEditingController(
+    text: minorToInputText(widget.flow.transfer?.amountMinor ?? 0, _cur),
+  );
+
+  CurrencyOption _currency() {
+    final gid = widget.flow.groupId;
+    final g = gid == null ? null : ref.read(groupByIdProvider(gid)).valueOrNull;
+    return g == null ? ref.read(currencyProvider) : currencyByCode(g.currency);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.flow.set(amount: widget.flow.transfer?.amountMinor);
+  }
 
   @override
   void dispose() {
@@ -73,105 +355,202 @@ class _SettleUpSheetState extends ConsumerState<SettleUpSheet> {
   Future<void> _pickDate() async {
     final d = await showDatePicker(
       context: context,
-      initialDate: _date,
+      initialDate: widget.flow.date,
       firstDate: DateTime(2000),
       lastDate: DateTime.now(),
     );
-    if (d != null) setState(() => _date = d);
-  }
-
-  Future<void> _save() async {
-    final minor = parseMoneyMinor(_amount.text, widget.currency);
-    if (minor == null || minor <= 0) {
-      setState(() => _error = 'Enter an amount');
-      return;
-    }
-    if (minor > widget.amountMinor) {
-      setState(() => _error =
-          'More than the ${formatMoney(widget.amountMinor, widget.currency)} owed');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    await ref.read(databaseProvider).recordSettlement(
-          groupId: widget.groupId,
-          fromMemberId: widget.fromId,
-          toMemberId: widget.toId,
-          amountMinor: minor,
-          occurredAt: _date,
-        );
-    AppHaptics.success();
-    ref.read(groupSyncServiceProvider).drain(force: true);
-    if (mounted) Navigator.of(context).pop(true);
+    if (d != null) widget.flow.set(d: d);
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    final flow = widget.flow;
+    final t = flow.transfer;
+    if (t == null) return const SizedBox.shrink();
+    final toMe = flow.names.to == 'You';
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-          AppSpacing.xl, AppSpacing.xs, AppSpacing.xl, AppSpacing.xl + bottom),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return ListenableBuilder(
+      listenable: flow,
+      builder: (context, _) {
+        final a = flow.amountMinor;
+        final over = a != null && a > t.amountMinor;
+        final String hint;
+        if (over) {
+          hint = 'More than the ${formatMoney(t.amountMinor, _cur)} owed';
+        } else if (a == t.amountMinor) {
+          hint = 'Full balance · edit to record part of it';
+        } else {
+          hint = 'Part of ${formatMoney(t.amountMinor, _cur)}';
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                flow.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.rowTitle.copyWith(color: p.label),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            // Symbol and digits centred as one unit: a prefixText would pin
+            // the symbol to the field's start edge, far from the number.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${_cur.symbol} ',
+                    style: AppTextStyles.heroMoney.copyWith(
+                      color: toMe ? p.positive : p.label,
+                    ),
+                  ),
+                  IntrinsicWidth(
+                    child: TextField(
+                      controller: _amount,
+                      keyboardType: moneyKeyboard(_cur),
+                      inputFormatters: moneyInputFormatters(_cur),
+                      style: AppTextStyles.heroMoney.copyWith(
+                        color: toMe ? p.positive : p.label,
+                      ),
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        semanticCounterText: '',
+                      ),
+                      onChanged: (s) {
+                        final m = parseMoneyMinor(s, _cur);
+                        flow.set(amount: m, clearAmount: m == null);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              hint,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.rowDetail.copyWith(
+                color: over ? p.negative : p.labelSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final m in SettleMethod.values) ...[
+                    PillChip(
+                      label: m.label,
+                      size: PillSize.compact,
+                      selected: flow.method == m,
+                      onTap: () => flow.set(m: m),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: p.label,
+                  minimumSize: const Size(0, AppSpacing.tapTarget),
+                ),
+                onPressed: _pickDate,
+                icon: const Icon(AppIcons.calendar, size: AppIconSize.dense),
+                label: Text(
+                  DateUtils.isSameDay(flow.date, DateTime.now())
+                      ? 'Paid today'
+                      : 'Paid ${formatDate(flow.date)}',
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ConfirmRow extends ConsumerWidget {
+  const _ConfirmRow({required this.flow, required this.controller});
+  final _SettleFlow flow;
+  final FamilyDrawerController<bool> controller;
+
+  Future<void> _save(WidgetRef ref) async {
+    final t = flow.transfer!;
+    final gid = flow.groupId!;
+    final minor = flow.amountMinor!;
+    final island = ref.read(islandProvider.notifier);
+    final group = ref.read(groupByIdProvider(gid)).valueOrNull;
+    final cur = group == null
+        ? ref.read(currencyProvider)
+        : currencyByCode(group.currency);
+    await ref
+        .read(databaseProvider)
+        .recordSettlement(
+          groupId: gid,
+          fromMemberId: t.from,
+          toMemberId: t.to,
+          amountMinor: minor,
+          occurredAt: flow.date,
+        );
+    unawaited(
+      ref
+          .read(groupSyncServiceProvider)
+          .drain(force: true)
+          .then<void>((_) {}, onError: (_) {}),
+    );
+    final from = flow.names.from, to = flow.names.to;
+    final title = from == 'You'
+        ? 'You paid $to ${formatMoney(minor, cur)}'
+        : '$from paid ${to == 'You' ? 'you' : to} ${formatMoney(minor, cur)}';
+    island.showSaved(title, subtitle: flow.method.label);
+    controller.close(true);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    return ListenableBuilder(
+      listenable: flow,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Settle up', style: AppTextStyles.rowTitle.copyWith(color: p.label)),
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            children: [
-              Flexible(
-                child: Text(widget.fromName,
-                    style: AppTextStyles.body.copyWith(color: p.labelSecondary)),
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                child: Icon(AppIcons.arrowForward, size: AppIconSize.sm),
-              ),
-              Flexible(
-                child: Text(widget.toName,
-                    style: AppTextStyles.body.copyWith(color: p.labelSecondary)),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          TextField(
-            controller: _amount,
-            autofocus: true,
-            keyboardType: moneyKeyboard(widget.currency),
-            inputFormatters: moneyInputFormatters(widget.currency),
-            style: AppTextStyles.amountInput.copyWith(color: p.label),
-            decoration: InputDecoration(
-              labelText: 'Amount (${widget.currency.code})',
-              helperText:
-                  'Owed: ${formatMoney(widget.amountMinor, widget.currency)}. Lower it for a part payment.',
-              errorText: _error,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            minVerticalPadding: AppSpacing.sm,
-            leading: const Icon(AppIcons.calendar),
-            title: Text(formatDate(_date)),
-            subtitle: const Text('Date paid'),
-            onTap: _pickDate,
-          ),
-          const SizedBox(height: AppSpacing.md),
+          // HoldToConfirm only has a minimum height; in a Column it must be
+          // given a bounded one.
           SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: p.label,
-                foregroundColor: p.onLabel,
-                minimumSize: const Size(0, AppSpacing.tapTarget),
+            height: HoldToConfirm.height,
+            child: HoldToConfirm(
+              label: 'Hold to confirm',
+              enabled: flow.valid,
+              onConfirmed: () => _save(ref),
+              confirmDialog: () => confirmDestructive(
+                context,
+                title: 'Record this payment?',
+                message: flow.title,
+                confirmLabel: 'Record',
               ),
-              onPressed: _busy ? null : _save,
-              child: const Text('Record payment'),
             ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Settlements are not income. They only move the group balance.',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
           ),
         ],
       ),

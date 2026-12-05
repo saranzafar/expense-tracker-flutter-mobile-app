@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/balances.dart';
 import '../../../core/currency.dart';
 import '../../../core/formatters.dart';
 import '../../../core/glass.dart';
@@ -8,21 +9,43 @@ import '../../../core/haptics.dart';
 import '../../../core/hero.dart';
 import '../../../core/icons.dart';
 import '../../../core/motion.dart';
-import '../../../core/routes.dart';
 import '../../../core/theme.dart';
+import '../../../core/widgets/sliding_segment.dart';
+import '../../../core/widgets/tap_target.dart';
 import '../../../data/database.dart';
-import '../../../data/providers.dart';
 import '../../records/ui/record_form_page.dart';
-import '../../shared/app_dialogs.dart';
+import '../../shared/app_list_row.dart';
+import '../../shared/category_glyph.dart';
 import '../../shared/empty_state.dart';
-import '../../shared/pill_chip.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/large_title_scaffold.dart';
+import '../../shared/loading.dart';
+import '../../shared/money.dart';
+import '../../shared/monogram_avatar.dart';
+import '../../shared/section_header.dart';
 import '../data/group_providers.dart';
 import 'balances_tab.dart';
+import 'expense_drawer.dart';
+import 'group_ledger.dart';
 import 'group_widgets.dart';
 import 'invite_page.dart';
 import 'members_tab.dart';
+import 'settle_up_sheet.dart';
 
-enum GroupTab { expenses, balances, members }
+enum GroupTab { activity, balances, members }
+
+/// How far the page scrolls before the group's name fades into the bar:
+/// about where the hero's own name line has passed under it.
+const double _kCompactTitleAt = 72;
+
+/// Diameter of the hero's monogram and the member strip's avatars.
+const double _kHeroAvatar = 44;
+
+/// Opens the add drawer in group mode, preset to [groupId].
+void openAddGroupExpense(BuildContext context, String groupId) {
+  AppHaptics.light();
+  openRecordForm(context, type: RecordType.expense, presetGroupId: groupId);
+}
 
 class GroupDetailPage extends ConsumerStatefulWidget {
   const GroupDetailPage({super.key, required this.groupId});
@@ -34,351 +57,801 @@ class GroupDetailPage extends ConsumerStatefulWidget {
 }
 
 class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
-  GroupTab _tab = GroupTab.expenses;
+  GroupTab _tab = GroupTab.activity;
   int _limit = GroupExpensesQuery.pageSize;
+
+  /// The member the activity feed is narrowed to (tap an avatar in the hero).
+  String? _filter;
+
+  /// Drives only the compact title's opacity; the page never rebuilds on
+  /// scroll.
+  final _compact = ValueNotifier<bool>(false);
+
+  @override
+  void dispose() {
+    _compact.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth == 0) _compact.value = n.metrics.pixels > _kCompactTitleAt;
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
     final id = widget.groupId;
+    final p = context.palette;
     // Keeps the realtime channel open while this page is on screen.
     ref.watch(groupRealtimeProvider(id));
-    final group = ref.watch(groupByIdProvider(id)).valueOrNull;
+    final groupAsync = ref.watch(groupByIdProvider(id));
+    final group = groupAsync.valueOrNull;
     final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
 
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: GlassAppBar(
-        disabled: glassDisabled(context),
-        appBar: AppBar(
-          title: Text(group?.name ?? 'Group',
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-          actions: [
-            IconButton(
-              tooltip: 'Invite people',
-              onPressed: () =>
-                  AppRoute.push<void>(context, InvitePage(groupId: id)),
-              icon: const Icon(AppIcons.personAdd),
-            ),
-          ],
+    final bar = AppBar(
+      automaticallyImplyLeading: false,
+      leadingWidth: _kBackWidth,
+      leading: const _BackToGroups(),
+      centerTitle: true,
+      title: ExcludeSemantics(
+        child: ValueListenableBuilder<bool>(
+          valueListenable: _compact,
+          builder: (context, show, child) => AnimatedOpacity(
+            opacity: show ? 1 : 0,
+            duration: AppMotion.fast,
+            child: child,
+          ),
+          child: Text(
+            group?.name ?? '',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.rowTitle.copyWith(color: p.label),
+          ),
         ),
       ),
-      floatingActionButton: _tab == GroupTab.members || group == null
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () {
-                AppHaptics.light();
-                AppRoute.push<void>(
-                  context,
-                  RecordFormPage(
-                      type: RecordType.expense, presetGroupId: id),
-                  modal: true,
-                );
-              },
-              // The theme's CircleBorder is for icon-only FABs; on an extended
-              // one it clips the label to "Add expe".
-              shape: const StadiumBorder(),
-              icon: const Icon(AppIcons.add),
-              label: const Text('Add expense'),
-            ),
-      body: group == null
-          ? Padding(
-              padding: EdgeInsets.only(top: top),
-              child: const EmptyState(
-                  icon: AppIcons.groups, title: 'Group not found'),
-            )
-          : HeroScope(
-              name: kGroupsHeroScope,
-              child: CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(AppSpacing.xl,
-                        top + AppSpacing.sm, AppSpacing.xl, 0),
-                    sliver: SliverToBoxAdapter(
-                      child: _Header(group: group),
-                    ),
+      actions: [
+        if (group != null) ...[
+          CircleIconButton(
+            icon: AppIcons.personAdd,
+            tooltip: 'Invite people',
+            onPressed: () => showInviteDrawer(context, groupId: id),
+          ),
+          CircleIconButton(
+            icon: AppIcons.add,
+            tooltip: 'Add expense',
+            onPressed: () => openAddGroupExpense(context, id),
+          ),
+        ],
+        const SizedBox(width: AppSpacing.sm),
+      ],
+    );
+
+    final Widget body;
+    if (groupAsync.isLoading && group == null) {
+      body = Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          top + AppSpacing.lg,
+          AppSpacing.xl,
+          0,
+        ),
+        child: const DelayedVisible(child: SkeletonRows(rows: 5)),
+      );
+    } else if (groupAsync.hasError && group == null) {
+      body = Padding(
+        padding: EdgeInsets.only(top: top),
+        child: EmptyState(
+          icon: AppIcons.errorOutline,
+          title: 'Couldn’t open this group',
+          message: 'Something went wrong reading it on this phone.',
+          actionLabel: 'Retry',
+          onAction: () => ref.invalidate(groupByIdProvider(id)),
+        ),
+      );
+    } else if (group == null) {
+      body = Padding(
+        padding: EdgeInsets.only(top: top),
+        child: const EmptyState(
+          icon: AppIcons.groups,
+          title: 'Group not found',
+          message: 'It may have been deleted, or you left it.',
+        ),
+      );
+    } else {
+      body = HeroScope(
+        name: kGroupsHeroScope,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  top + AppSpacing.sm,
+                  AppSpacing.lg,
+                  0,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: _Hero(
+                    group: group,
+                    filter: _filter,
+                    onFilter: (m) => setState(() {
+                      _filter = _filter == m ? null : m;
+                      _tab = GroupTab.activity;
+                    }),
                   ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.md),
-                    sliver: SliverToBoxAdapter(
-                      child: _Segments(
-                        tab: _tab,
-                        onChanged: (t) => setState(() => _tab = t),
-                      ),
-                    ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: SlidingSegment<GroupTab>(
+                    options: const [
+                      SegmentOption(GroupTab.activity, 'Activity'),
+                      SegmentOption(GroupTab.balances, 'Balances'),
+                      SegmentOption(GroupTab.members, 'Members'),
+                    ],
+                    selected: _tab,
+                    onChanged: (t) => setState(() => _tab = t),
                   ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0,
-                        AppSpacing.xl, AppSpacing.navClearance),
-                    sliver: switch (_tab) {
-                      GroupTab.expenses => ExpensesTab(
-                          groupId: id,
-                          currency: currencyByCode(group.currency),
-                          limit: _limit,
-                          onMore: () => setState(
-                              () => _limit += GroupExpensesQuery.pageSize),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: DirectionalSwitcher(
+                  index: _tab.index,
+                  child: KeyedSubtree(
+                    key: ValueKey(_tab),
+                    child: switch (_tab) {
+                      GroupTab.activity => ActivityView(
+                        groupId: id,
+                        currency: currencyByCode(group.currency),
+                        filter: _filter,
+                        limit: _limit,
+                        onClearFilter: () => setState(() => _filter = null),
+                        onMore: () => setState(
+                          () => _limit += GroupExpensesQuery.pageSize,
                         ),
-                      GroupTab.balances => BalancesTab(groupId: id),
-                      GroupTab.members => MembersTab(groupId: id),
+                      ),
+                      GroupTab.balances => BalancesView(groupId: id),
+                      GroupTab.members => MembersView(groupId: id),
                     },
                   ),
-                ],
+                ),
               ),
-            ),
-    );
-  }
-}
-
-class _Header extends ConsumerWidget {
-  const _Header({required this.group});
-  final GroupRow group;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.palette;
-    final me = ref.watch(myMemberIdProvider(group.id)).valueOrNull;
-    final net = ref.watch(groupBalancesProvider(group.id)
-        .select((b) => b.valueOrNull?.net[me] ?? (b.hasValue ? 0 : null)));
-    final count = ref.watch(groupMembersProvider(group.id).select(
-        (m) => m.valueOrNull?.where((x) => x.leftAt == null).length ?? 0));
-    final tag = HeroTags.group(HeroScope.maybeOf(context), group.id);
-
-    return Row(
-      children: [
-        MaybeHero(tag: tag, child: GroupAvatar(name: group.name)),
-        const SizedBox(width: AppSpacing.cozy),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(group.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.headline.copyWith(color: p.label)),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                '$count ${count == 1 ? 'member' : 'members'} · ${group.currency}',
-                style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              XSwitcher(
-                duration: AppMotion.fast,
-                child: PositionLine(
-                  key: ValueKey(net),
-                  net: net,
-                  currency: currencyByCode(group.currency),
-                  style: AppTextStyles.small,
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height:
+                      AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
                 ),
               ),
             ],
           ),
         ),
-      ],
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: p.canvas,
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(disabled: glassDisabled(context), appBar: bar),
+      body: RefreshIndicator(
+        edgeOffset: top,
+        color: p.label,
+        backgroundColor: p.raised,
+        onRefresh: () =>
+            ref.read(groupSyncServiceProvider).syncAll(force: true),
+        child: body,
+      ),
+    );
+  }
+
+  static const double _kBackWidth = 112;
+}
+
+/// "‹ Groups".
+class _BackToGroups extends StatelessWidget {
+  const _BackToGroups();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return TapTarget(
+      label: 'Back to Groups',
+      alignment: AlignmentDirectional.centerStart,
+      onTap: () => Navigator.maybePop(context),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: AppSpacing.md),
+        child: ExcludeSemantics(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(AppIcons.back, size: AppIconSize.md, color: p.label),
+              const SizedBox(width: AppSpacing.xs),
+              Flexible(
+                child: Text(
+                  'Groups',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.rowTitle.copyWith(
+                    color: p.label,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-class _Segments extends StatelessWidget {
-  const _Segments({required this.tab, required this.onChanged});
-  final GroupTab tab;
-  final ValueChanged<GroupTab> onChanged;
+/// Monogram, name, "4 members · PKR · you own it", sync chip; my net as the
+/// one hero number; spent / paid / share; the member strip; Settle up and
+/// Remind.
+class _Hero extends ConsumerWidget {
+  const _Hero({
+    required this.group,
+    required this.filter,
+    required this.onFilter,
+  });
 
-  static const _labels = {
-    GroupTab.expenses: 'Expenses',
-    GroupTab.balances: 'Balances',
-    GroupTab.members: 'Members',
-  };
+  final GroupRow group;
+  final String? filter;
+  final ValueChanged<String> onFilter;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-        spacing: AppSpacing.sm,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final cur = currencyByCode(group.currency);
+    final me = ref.watch(myMemberIdProvider(group.id)).valueOrNull;
+    final balances = ref.watch(groupBalancesProvider(group.id)).valueOrNull;
+    final ledger =
+        ref.watch(groupLedgerProvider(group.id)).valueOrNull ??
+        GroupLedger.empty;
+    final all =
+        ref.watch(groupMembersProvider(group.id)).valueOrNull ??
+        const <GroupMemberRow>[];
+    final members = {for (final m in all) m.id: m};
+    final active = [
+      for (final m in all)
+        if (m.leftAt == null) m,
+    ]..sort((a, b) => a.id == me ? -1 : (b.id == me ? 1 : 0));
+    final net = balances?.net[me] ?? 0;
+    final owner = members[me]?.role == 'owner';
+    final owers = [
+      for (final Transfer t in balances?.transfers ?? const [])
+        if (me != null && t.to == me) t,
+    ];
+
+    final label = net > 0
+        ? 'You’re owed'
+        : net < 0
+        ? 'You owe'
+        : 'You’re all square';
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: groupCard(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final t in GroupTab.values)
-            PillChip(
-              label: _labels[t]!,
-              selected: t == tab,
-              onTap: () {
-                if (t == tab) return;
-                AppHaptics.selection();
-                onChanged(t);
-              },
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              MaybeHero(
+                tag: HeroTags.group(HeroScope.maybeOf(context), group.id),
+                child: MonogramAvatar(
+                  name: group.name,
+                  size: _kHeroAvatar,
+                  semanticLabel: '',
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        group.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.title.copyWith(color: p.label),
+                      ),
+                    ),
+                    Text(
+                      [
+                        '${active.length} ${active.length == 1 ? 'member' : 'members'}',
+                        group.currency,
+                        if (owner) 'you own it',
+                      ].join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.rowDetail.copyWith(
+                        color: p.labelSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              const GroupSyncChip(),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            label,
+            style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: AppRollingMoney(
+              minor: net.abs(),
+              currency: cur,
+              color: net > 0
+                  ? p.positive
+                  : net < 0
+                  ? p.negative
+                  : p.label,
+              semanticsPrefix: label,
             ),
+          ),
+          Text(
+            'Spent ${formatMoney(ledger.spent, cur)} · you paid '
+            '${formatMoney(ledger.paidBy(me), cur)} · your share '
+            '${formatMoney(ledger.shareOf(me), cur)}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+          ),
+          if (active.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.lg),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final m in active)
+                    _MemberChip(
+                      name: nameOf(m.id, members, me: me),
+                      monogram: m.displayName,
+                      net: balances?.net[m.id] ?? 0,
+                      currency: cur,
+                      selected: filter == m.id,
+                      onTap: () {
+                        AppHaptics.selection();
+                        onFilter(m.id);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            children: [
+              Expanded(
+                child: InkButton(
+                  label: 'Settle up',
+                  onPressed: () {
+                    AppHaptics.light();
+                    showSettleUpDrawer(context, groupId: group.id);
+                  },
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: owers.isEmpty
+                    ? FillButton(
+                        label: 'Invite',
+                        onPressed: () =>
+                            showInviteDrawer(context, groupId: group.id),
+                      )
+                    : FillButton(
+                        label: 'Remind ${owers.length}',
+                        onPressed: () => remindPeople(
+                          context,
+                          ref,
+                          groupName: group.name,
+                          lines: [
+                            for (final t in owers)
+                              '${nameOf(t.from, members, me: me)}: '
+                                  '${formatMoney(t.amountMinor, cur)}',
+                          ],
+                        ),
+                      ),
+              ),
+            ],
+          ),
         ],
-      );
+      ),
+    );
+  }
 }
 
-/// Sliver. Paginated like Records: a "Show more" row raises the limit by one
-/// page while the newest page came back full.
-class ExpensesTab extends ConsumerWidget {
-  const ExpensesTab({
+/// Avatar, first name and net under it. Tap narrows the feed to them.
+class _MemberChip extends StatelessWidget {
+  const _MemberChip({
+    required this.name,
+    required this.monogram,
+    required this.net,
+    required this.currency,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String name;
+  final String monogram;
+  final int net;
+  final CurrencyOption currency;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final first = name.trim().split(RegExp(r'\s+')).first;
+    final amount = net == 0
+        ? 'settled'
+        : '${net > 0 ? '+' : '−'}${formatMoney(net.abs(), currency)}';
+    return Semantics(
+      button: true,
+      selected: selected,
+      label:
+          '$name, ${net == 0
+              ? 'settled'
+              : net > 0
+              ? 'is owed ${formatMoney(net, currency)}'
+              : 'owes ${formatMoney(-net, currency)}'}. '
+          '${selected ? 'Showing only their activity' : 'Show only their activity'}',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: _kHeroAvatar + AppSpacing.xxl,
+          child: Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Column(
+              children: [
+                MonogramAvatar(
+                  name: monogram,
+                  size: _kHeroAvatar,
+                  selected: selected,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  first,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption.copyWith(
+                    color: p.label,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  amount,
+                  maxLines: 1,
+                  overflow: TextOverflow.fade,
+                  softWrap: false,
+                  style: AppTextStyles.caption.copyWith(
+                    color: p.labelSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An item in the feed: an expense or a settlement, on one timeline.
+sealed class _FeedItem {
+  DateTime get at;
+}
+
+class _ExpenseItem extends _FeedItem {
+  _ExpenseItem(this.e);
+  final GroupExpenseRow e;
+  @override
+  DateTime get at => e.occurredAt;
+}
+
+class _SettlementItem extends _FeedItem {
+  _SettlementItem(this.s);
+  final SettlementRow s;
+  @override
+  DateTime get at => s.occurredAt;
+}
+
+/// The Activity tab: expenses and settlements grouped by day, each day its
+/// own inset section. Paginated like Records: "Show more" raises the limit.
+class ActivityView extends ConsumerWidget {
+  const ActivityView({
     super.key,
     required this.groupId,
     required this.currency,
     required this.limit,
     required this.onMore,
+    this.filter,
+    this.onClearFilter,
   });
 
   final String groupId;
   final CurrencyOption currency;
   final int limit;
   final VoidCallback onMore;
+  final String? filter;
+  final VoidCallback? onClearFilter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final expenses =
-        ref.watch(groupExpensesProvider(GroupExpensesQuery(groupId, limit: limit)));
+    final p = context.palette;
+    final ledgerAsync = ref.watch(groupLedgerProvider(groupId));
+    final me = ref.watch(myMemberIdProvider(groupId)).valueOrNull;
     final members = {
-      for (final m in ref.watch(groupMembersProvider(groupId)).valueOrNull ??
-          const <GroupMemberRow>[])
+      for (final m
+          in ref.watch(groupMembersProvider(groupId)).valueOrNull ??
+              const <GroupMemberRow>[])
         m.id: m,
     };
-    final me = ref.watch(myMemberIdProvider(groupId)).valueOrNull;
+    final ledger = ledgerAsync.valueOrNull;
+    if (ledger == null) {
+      if (ledgerAsync.hasError) {
+        return EmptyState(
+          icon: AppIcons.errorOutline,
+          boxed: true,
+          compact: true,
+          title: 'Couldn’t load the activity',
+          actionLabel: 'Retry',
+          onAction: () => ref.invalidate(groupLedgerProvider(groupId)),
+        );
+      }
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+        child: DelayedVisible(child: SkeletonRows(rows: 4)),
+      );
+    }
 
-    return expenses.when(
-      loading: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
-      error: (e, _) => SliverToBoxAdapter(child: Text('$e')),
-      data: (items) {
-        if (items.isEmpty) {
-          return SliverToBoxAdapter(
-            child: EmptyState(
-              icon: AppIcons.receipt,
-              boxed: true,
-              compact: true,
-              title: 'Add the first expense',
-              message: 'Who paid and who shares it. Balances work themselves out.',
-              actionLabel: 'Add expense',
-              onAction: () => AppRoute.push<void>(
-                context,
-                RecordFormPage(
-                    type: RecordType.expense, presetGroupId: groupId),
-                modal: true,
+    final f = filter;
+    final items = <_FeedItem>[
+      for (final e in ledger.expenses)
+        if (f == null || ledger.involves(e, f)) _ExpenseItem(e),
+      for (final s in ledger.settlements)
+        if (f == null || s.fromMemberId == f || s.toMemberId == f)
+          _SettlementItem(s),
+    ]..sort((a, b) => b.at.compareTo(a.at));
+
+    if (items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        child: f != null
+            ? EmptyState(
+                icon: AppIcons.noFilterMatch,
+                boxed: true,
+                compact: true,
+                title: 'Nothing with ${nameOf(f, members, me: me)} yet',
+                actionLabel: 'Show everyone',
+                onAction: onClearFilter,
+              )
+            : EmptyState(
+                icon: AppIcons.receipt,
+                boxed: true,
+                compact: true,
+                title: 'Add the first expense',
+                message:
+                    'Who paid and who shares it. Balances work themselves out.',
+                actionLabel: 'Add expense',
+                onAction: () => openAddGroupExpense(context, groupId),
+              ),
+      );
+    }
+
+    final shown = items.take(limit).toList();
+    final days = <DateTime, List<_FeedItem>>{};
+    for (final i in shown) {
+      (days[DateUtils.dateOnly(i.at)] ??= []).add(i);
+    }
+    final now = DateTime.now();
+    String dayLabel(DateTime d) {
+      final today = DateUtils.dateOnly(now);
+      if (d == today) return 'Today';
+      if (d == today.subtract(const Duration(days: 1))) return 'Yesterday';
+      return formatDayHeader(d);
+    }
+
+    var index = 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (f != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.xs,
+              AppSpacing.md,
+              0,
+            ),
+            child: SectionHeader(
+              'Showing ${nameOf(f, members, me: me)}',
+              trailing: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: p.label,
+                  minimumSize: const Size(0, AppSpacing.tapTarget),
+                ),
+                onPressed: onClearFilter,
+                child: const Text('Show everyone'),
               ),
             ),
-          );
-        }
-        final more = items.length >= limit;
-        return SliverList.builder(
-          itemCount: items.length + (more ? 1 : 0),
-          itemBuilder: (context, i) {
-            if (i == items.length) {
-              return TextButton(
+          ),
+        for (final day in days.entries) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.md),
+            child: GroupedSection(
+              header: dayLabel(day.key),
+              children: [
+                for (final item in day.value)
+                  FadeIn(
+                    key: ValueKey(switch (item) {
+                      _ExpenseItem(:final e) => e.id,
+                      _SettlementItem(:final s) => s.id,
+                    }),
+                    delay: AppMotion.staggerDelay(index++),
+                    child: switch (item) {
+                      _ExpenseItem(:final e) => _ExpenseRow(
+                        groupId: groupId,
+                        expense: e,
+                        ledger: ledger,
+                        members: members,
+                        me: me,
+                        currency: currency,
+                      ),
+                      _SettlementItem(:final s) => _SettlementRow(
+                        settlement: s,
+                        members: members,
+                        me: me,
+                        currency: currency,
+                      ),
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (items.length > shown.length)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Center(
+              child: TextButton(
                 style: TextButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.tapTarget)),
+                  foregroundColor: p.label,
+                  minimumSize: const Size(0, AppSpacing.tapTarget),
+                ),
                 onPressed: onMore,
                 child: const Text('Show more'),
-              );
-            }
-            return FadeIn(
-              key: ValueKey(items[i].id),
-              delay: AppMotion.staggerDelay(i),
-              child: GroupExpenseTile(
-                expense: items[i],
-                members: members,
-                me: me,
-                currency: currency,
               ),
-            );
-          },
-        );
-      },
+            ),
+          ),
+      ],
     );
   }
 }
 
-class GroupExpenseTile extends ConsumerWidget {
-  const GroupExpenseTile({
-    super.key,
+class _ExpenseRow extends StatelessWidget {
+  const _ExpenseRow({
+    required this.groupId,
     required this.expense,
+    required this.ledger,
     required this.members,
     required this.me,
     required this.currency,
   });
 
+  final String groupId;
   final GroupExpenseRow expense;
+  final GroupLedger ledger;
   final Map<String, GroupMemberRow> members;
   final String? me;
   final CurrencyOption currency;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final p = context.palette;
-    final myShare = ref.watch(groupSharesForExpenseProvider(expense.id).select(
-        (s) => s.valueOrNull
-            ?.where((x) => x.memberId == me)
-            .map((x) => x.owedMinor)
-            .firstOrNull));
-    final payer = nameOf(expense.paidByMemberId, members, me: me);
-    final paid = payer == 'You' ? 'You paid' : '$payer paid';
-    final title = (expense.description?.trim().isNotEmpty ?? false)
-        ? expense.description!.trim()
+    final e = expense;
+    final shares = ledger.shares[e.id] ?? const <String, int>{};
+    final payer = nameOf(e.paidByMemberId, members, me: me);
+    final effect = ledger.effectOn(e, me);
+    final title = (e.description?.trim().isNotEmpty ?? false)
+        ? e.description!.trim()
         : 'Expense';
+    final detail =
+        '$payer paid ${formatMoney(e.amountMinor, currency)} · '
+        '${splitModeLabel(e.splitMode)} · ${shares.length} '
+        '${shares.length == 1 ? 'person' : 'people'}';
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.snug),
-      child: Row(
+    final Widget trailing;
+    final String spoken;
+    if (effect != 0) {
+      trailing = Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadii.chip),
-              border: Border.all(color: p.hairline),
-            ),
-            child: Icon(AppIcons.receipt, size: AppIconSize.md, color: p.label),
+          AppMoneyText(
+            minor: effect.abs(),
+            currency: currency,
+            tone: effect > 0 ? MoneyTone.positive : MoneyTone.negative,
           ),
-          const SizedBox(width: AppSpacing.cozy),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.body
-                        .copyWith(color: p.label, fontWeight: FontWeight.w600)),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '$paid ${formatMoney(expense.amountMinor, currency)} · ${formatShortDate(expense.occurredAt)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                myShare == null ? 'Not in this' : formatMoney(myShare, currency),
-                style: AppTextStyles.body
-                    .copyWith(color: p.label, fontWeight: FontWeight.w700),
-              ),
-              if (myShare != null)
-                Text('your share',
-                    style: AppTextStyles.micro.copyWith(color: p.labelSecondary)),
-            ],
-          ),
-          PopupMenuButton<String>(
-            tooltip: 'Expense options',
-            icon: Icon(AppIcons.more, color: p.labelSecondary),
-            onSelected: (v) async {
-              if (v != 'delete') return;
-              final ok = await confirmDestructive(
-                context,
-                title: 'Delete this expense?',
-                message: 'It is removed for everyone in the group.',
-              );
-              if (ok) {
-                await ref.read(databaseProvider).deleteGroupExpense(expense.id);
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'delete', child: Text('Delete')),
-            ],
+          Text(
+            effect > 0 ? 'you lent' : 'you borrowed',
+            style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
           ),
         ],
+      );
+      spoken = effect > 0
+          ? 'you lent ${formatMoney(effect, currency)}'
+          : 'you borrowed ${formatMoney(-effect, currency)}';
+    } else {
+      final inIt = shares.containsKey(me);
+      trailing = Text(
+        inIt ? 'your share' : 'not in this',
+        style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+      );
+      spoken = inIt ? 'you paid your share' : 'you’re not in this one';
+    }
+
+    return AppListRow(
+      leading: CategoryGlyph(name: e.categoryName),
+      title: title,
+      detail: detail,
+      trailing: trailing,
+      semanticLabel: '$title. $detail. $spoken',
+      onTap: () {
+        AppHaptics.light();
+        showGroupExpenseDrawer(context, groupId: groupId, expenseId: e.id);
+      },
+    );
+  }
+}
+
+class _SettlementRow extends StatelessWidget {
+  const _SettlementRow({
+    required this.settlement,
+    required this.members,
+    required this.me,
+    required this.currency,
+  });
+
+  final SettlementRow settlement;
+  final Map<String, GroupMemberRow> members;
+  final String? me;
+  final CurrencyOption currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = settlement;
+    final from = nameOf(s.fromMemberId, members, me: me);
+    final to = nameOf(s.toMemberId, members, me: me);
+    final title = '$from paid ${to == 'You' ? 'you' : to}';
+    return AppListRow(
+      leading: const CategoryGlyph(icon: AppIcons.swap),
+      title: title,
+      detail: 'Settlement · ${formatShortDate(s.occurredAt)}',
+      trailing: AppMoneyText(
+        minor: s.amountMinor,
+        currency: currency,
+        showSign: false,
       ),
     );
   }

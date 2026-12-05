@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../core/icons.dart';
@@ -30,11 +31,16 @@ class FamilyDrawerStep<T> {
   const FamilyDrawerStep({
     required this.builder,
     this.title,
+    this.titleListenable,
     this.actions,
   });
 
   /// Header title, top-left ("New expense").
   final String? title;
+
+  /// A title that follows the step's own state ("Split Rs 4,800" as the
+  /// amount changes). Wins over [title] when set.
+  final ValueListenable<String>? titleListenable;
 
   /// The step's body. Scrolls if it outgrows the screen.
   final FamilyDrawerBuilder<T> builder;
@@ -71,6 +77,17 @@ class FamilyDrawerController<T> extends ChangeNotifier {
     if (_closed || target == _index) return;
     _history.add(_index);
     _index = target;
+    notifyListeners();
+  }
+
+  /// Go to step [i] and forget the way back: for a step the user must not
+  /// return from (a code that was already redeemed, say). The header's back
+  /// arrow hides and system back closes the drawer.
+  void replace(int i) {
+    assert(i >= 0 && i < stepCount, 'no step $i');
+    if (_closed) return;
+    _history.clear();
+    _index = i;
     notifyListeners();
   }
 
@@ -372,6 +389,32 @@ Widget _maybeAnimatedSize({required bool animate, required Widget child}) =>
           )
         : child;
 
+class _StepTitle extends StatelessWidget {
+  const _StepTitle({required this.title, required this.listenable});
+  final String? title;
+  final ValueListenable<String>? listenable;
+
+  Widget _text(BuildContext context, String s) => Semantics(
+        header: true,
+        child: Text(
+          s,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.title.copyWith(color: context.palette.label),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final l = listenable;
+    if (l == null) return _text(context, title ?? '');
+    return ValueListenableBuilder<String>(
+      valueListenable: l,
+      builder: (context, s, _) => _text(context, s),
+    );
+  }
+}
+
 /// Header + current step body + pinned actions.
 class _StepFrame<T> extends StatelessWidget {
   const _StepFrame({
@@ -449,14 +492,9 @@ class _StepFrame<T> extends StatelessWidget {
                   const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: swap(
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        step.title ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.title.copyWith(color: palette.label),
-                      ),
+                    _StepTitle(
+                      title: step.title,
+                      listenable: step.titleListenable,
                     ),
                   ),
                 ),

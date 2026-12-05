@@ -1,141 +1,195 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/currency.dart';
 import '../../../core/formatters.dart';
-import '../../../core/category_icons.dart';
 import '../../../core/haptics.dart';
-import '../../../core/motion.dart';
-import '../../../core/routes.dart';
 import '../../../core/hero.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
-import '../../../core/widgets/icon_badge.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
+import '../../../data/settings_repo.dart';
 import '../../search/ui/widgets/highlight.dart';
+import '../../shared/app_list_row.dart';
+import '../../shared/category_glyph.dart';
+import '../../shared/money.dart';
+import '../data/activity_data.dart';
 import '../ui/record_form_page.dart';
 
+final _time = DateFormat.Hm();
+
+/// Which way the money in [r] moved for the user's cash: income and borrowed
+/// money came in, expenses and money lent went out. Drives the row's sign and
+/// the Activity day total, so the two always agree (audit #15, #17).
+int cashDelta(RecordRow r) => switch (r.type) {
+  RecordType.income || RecordType.loanTaken => r.amountMinor,
+  RecordType.expense || RecordType.loanGiven => -r.amountMinor,
+};
+
+/// One record as an [AppListRow]: a [CategoryGlyph], the description (or the
+/// counterparty for a loan), a detail line, and the amount signed by cash
+/// direction. A group mirror carries a group badge in the detail line and the
+/// whole bill under its share ("of 4,800").
+///
+/// Used by Activity, Home's recent list and global search.
 class RecordTile extends ConsumerWidget {
   const RecordTile({
     super.key,
     required this.record,
     required this.currency,
     this.highlight,
+    this.showTime = false,
   });
   final RecordRow record;
   final CurrencyOption currency;
 
   /// When set, occurrences of this query are emphasised in the title and
-  /// subline. Optional so every existing call site is unaffected.
+  /// detail line.
   final String? highlight;
+
+  /// Leads the detail line with the time ("21:40") instead of the date: for
+  /// lists that already group rows under a day header.
+  final bool showTime;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isExpense = record.type == RecordType.expense;
-    final isIncome = record.type == RecordType.income;
-    final isLoanGiven = record.type == RecordType.loanGiven;
-    final isLoanTaken = record.type == RecordType.loanTaken;
+    final p = context.palette;
+    final r = record;
+    final isIncome = r.type == RecordType.income;
+    final isLoanGiven = r.type == RecordType.loanGiven;
+    final isLoanTaken = r.type == RecordType.loanTaken;
     final isLoan = isLoanGiven || isLoanTaken;
 
-    // Loans keep their directional icon — the counterparty is the subject.
-    // Categorised money rows get the category's own icon, which is what makes
-    // a long list scannable at a glance.
-    final heroTag = HeroTags.record(HeroScope.maybeOf(context), record.id);
-    final catId = record.categoryId;
-    // O(1) lookup that rebuilds this row only when *its* category changes.
+    final heroTag = HeroTags.record(HeroScope.maybeOf(context), r.id);
+    final catId = r.categoryId;
+    // O(1) lookups that rebuild this row only when *its* entry changes.
     final catName = (isLoan || catId == null)
         ? null
         : ref.watch(categoryMapProvider.select((m) => m[catId]))?.name;
-    final IconData icon = isLoanTaken
+    final gid = r.groupExpenseId;
+    final mirror = gid == null
+        ? null
+        : ref.watch(recordMirrorsProvider.select((m) => m.valueOrNull?[gid]));
+    final hidden = ref.watch(balanceHiddenProvider);
+
+    final IconData? icon = isLoanTaken
         ? AppIcons.loanTaken
         : isLoanGiven
-            ? AppIcons.loanGiven
-            : catName != null
-                ? iconForCategory(catName)
-                : (isExpense ? AppIcons.expense : AppIcons.income);
+        ? AppIcons.loanGiven
+        : catName == null
+        ? (isIncome ? AppIcons.income : AppIcons.expense)
+        : null;
 
-    final String title = isLoan
-        ? (record.counterparty?.isNotEmpty == true
-            ? record.counterparty!
-            : (isLoanTaken ? 'Loan taken' : 'Loan given'))
-        : record.description?.isNotEmpty == true
-            ? record.description!
-            : (isExpense ? 'Expense' : 'Income');
+    final title = isLoan
+        ? (r.counterparty?.isNotEmpty == true
+              ? r.counterparty!
+              : (isLoanTaken ? 'Loan taken' : 'Loan given'))
+        : r.description?.isNotEmpty == true
+        ? r.description!
+        : (isIncome ? 'Income' : 'Expense');
 
-    final String subtitle = isLoan
-        ? (record.returned
-            ? '${isLoanTaken ? 'Repaid' : 'Returned'} · ${formatShortDate(record.occurredAt)}'
-            : record.expectedReturnAt != null
-                ? 'Due ${formatShortDate(record.expectedReturnAt!)}'
-                : formatShortDate(record.occurredAt))
-        : formatShortDate(record.occurredAt);
+    // ── Detail line ────────────────────────────────────────────────────────
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final overdue =
+        isLoan &&
+        !r.returned &&
+        r.expectedReturnAt != null &&
+        r.expectedReturnAt!.isBefore(today);
+    final when = showTime
+        ? _time.format(r.occurredAt)
+        : formatShortDate(r.occurredAt);
+    final parts = <String>[
+      when,
+      if (isLoan) isLoanTaken ? 'Borrowed' : 'Lent',
+      if (isLoan && r.returned) isLoanTaken ? 'Repaid' : 'Returned',
+      if (overdue)
+        'Overdue · due ${formatShortDate(r.expectedReturnAt!)}'
+      else if (isLoan && !r.returned && r.expectedReturnAt != null)
+        'Due ${formatShortDate(r.expectedReturnAt!)}',
+      if (mirror == null && catName != null) catName,
+    ];
+    final detailText = parts.join(' · ');
 
-    final String amount = isIncome
-        ? formatMoneySigned(record.amountMinor, currency, negative: false)
-        : formatMoneySigned(record.amountMinor, currency, negative: true);
-
-    // Category name (expenses/income only) folded into the subline.
-    final String subline =
-        catName != null ? '$catName · $subtitle' : subtitle;
-
-    return PressScale(
-      scale: AppMotion.pressRow,
-      onTap: () {
-        AppHaptics.light();
-        AppRoute.push(
-          context,
-          RecordFormPage(
-              type: record.type, existing: record, heroTag: heroTag),
-        );
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.snug, horizontal: AppSpacing.tight),
-        child: Row(
-          children: [
-            MaybeHero(
-              tag: heroTag,
-              child: IconBadge(icon, tinted: isIncome || isLoan),
-            ),
-            const SizedBox(width: AppSpacing.cozy),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Builder(builder: (context) {
-                    final titleStyle = AppTextStyles.body.copyWith(
-                        color: context.ink, fontWeight: FontWeight.w600);
-                    return Text.rich(
-                      highlightSpan(title, highlight,
-                          base: titleStyle,
-                          match: highlightStyle(context, titleStyle)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    );
-                  }),
-                  const SizedBox(height: AppSpacing.xs),
-                  Builder(builder: (context) {
-                    final subStyle = AppTextStyles.caption
-                        .copyWith(color: context.inkMuted);
-                    return Text.rich(
-                      highlightSpan(subline, highlight,
-                          base: subStyle,
-                          match: highlightStyle(context, subStyle)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    );
-                  }),
-                ],
+    final titleBase = AppTextStyles.rowTitle.copyWith(color: p.label);
+    final detailBase = AppTextStyles.rowDetail.copyWith(
+      color: overdue ? p.negative : p.labelSecondary,
+    );
+    final detailSpan = TextSpan(
+      children: [
+        highlightSpan(
+          detailText,
+          highlight,
+          base: detailBase,
+          match: highlightStyle(context, detailBase),
+        ),
+        if (mirror != null) ...[
+          const TextSpan(text: ' · '),
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: AppSpacing.xxs),
+              child: Icon(
+                AppIcons.groups,
+                size: AppIconSize.xs,
+                color: p.labelSecondary,
               ),
             ),
-            const SizedBox(width: AppSpacing.snug),
-            Text(amount,
-                style: AppTextStyles.body.copyWith(
-                    color: isIncome ? context.palette.positive : context.ink,
-                    fontWeight: FontWeight.w700)),
-          ],
-        ),
+          ),
+          highlightSpan(
+            mirror.groupName,
+            highlight,
+            base: detailBase,
+            match: highlightStyle(context, detailBase),
+          ),
+        ],
+      ],
+    );
+
+    // ── Amount ─────────────────────────────────────────────────────────────
+    final delta = cashDelta(r);
+    final tone = delta > 0 ? MoneyTone.positive : MoneyTone.neutral;
+    final ofWhole = mirror != null && mirror.totalMinor != r.amountMinor
+        ? 'of ${formatMoney(mirror.totalMinor, currency)}'
+        : null;
+
+    return AppListRow(
+      leading: MaybeHero(
+        tag: heroTag,
+        child: CategoryGlyph(name: catName, icon: icon),
       ),
+      title: title,
+      titleSpan: highlightSpan(
+        title,
+        highlight,
+        base: titleBase,
+        match: highlightStyle(context, titleBase),
+      ),
+      detail: mirror == null ? detailText : '$detailText · ${mirror.groupName}',
+      detailSpan: detailSpan,
+      detailColor: overdue ? p.negative : null,
+      trailing: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppMoneyText(minor: r.amountMinor, tone: tone, currency: currency),
+          if (ofWhole != null && !hidden) ...[
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              ofWhole,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+            ),
+          ],
+        ],
+      ),
+      onTap: () {
+        AppHaptics.light();
+        openRecordForm(context, type: r.type, existing: r);
+      },
     );
   }
 }

@@ -5,12 +5,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/motion.dart';
 import 'core/theme.dart';
 import 'data/onboarding_repo.dart';
+import 'data/database.dart';
+import 'data/providers.dart';
 import 'data/settings_repo.dart';
+import 'features/shared/island/island.dart';
 import 'features/onboarding/ui/onboarding_page.dart';
 import 'shell/home_shell.dart';
 
+/// The app's one navigator. The island lives above it (see [XpenseApp]), so
+/// anything the island opens goes through this key.
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
 class XpenseApp extends ConsumerWidget {
   const XpenseApp({super.key});
+
+  /// Tapping the sync status: if ops were refused (parked), take the person
+  /// to Groups, where the failed ops are listed with their reasons.
+  static Future<void> _onIslandStatusTap(WidgetRef ref) async {
+    final List<PendingOpRow> failed =
+        await ref.read(databaseProvider).watchFailedOps().first;
+    if (failed.isEmpty) return;
+    rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+    ref.read(shellNavProvider.notifier).goToTab(ShellTab.groups);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,6 +40,13 @@ class XpenseApp extends ConsumerWidget {
       themeMode: mode,
       themeAnimationDuration: AppMotion.med,
       themeAnimationCurve: AppMotion.enter,
+      navigatorKey: rootNavigatorKey,
+      // Mounted once, above the navigator: the island floats over every
+      // route and survives pushes and pops.
+      builder: (context, child) => IslandHost(
+        onStatusTap: (_) => _onIslandStatusTap(ref),
+        child: child!,
+      ),
       // AppBarTheme covers pages that have an AppBar; this covers the ones
       // that don't — splash, onboarding and the search overlay.
       home: Builder(

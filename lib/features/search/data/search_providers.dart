@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
@@ -16,9 +17,13 @@ import '../../../data/providers.dart';
 
 /// Key for a searched slice of records.
 ///
+/// [query] may be empty when a quick filter alone drives the search ("Overdue
+/// loans" with nothing typed): the text match is then skipped and the
+/// filter does the narrowing.
+///
 /// Hand-written `==`/`hashCode` matching the house pattern in `providers.dart`.
 class RecordSearchQuery {
-  /// Normalised (see `normalizeQuery`) and non-empty.
+  /// Normalised (see `normalizeQuery`); empty means "no text match".
   final String query;
   final Set<RecordType> types;
   final bool? loanReturned;
@@ -54,7 +59,7 @@ final recordSearchProvider = StreamProvider.autoDispose
   return ref.watch(databaseProvider).watchRecords(
         typesIn: q.types,
         loanReturned: q.loanReturned,
-        query: q.query,
+        query: q.query.isEmpty ? null : q.query,
         categoryIdsIn: matchingCategoryIds(ref, q.query),
         limit: q.limit,
       );
@@ -107,3 +112,70 @@ final pendingSearchProvider = StateProvider<PendingSearch?>((_) => null);
 /// on close *and* in dispose.
 final searchBackInterceptorProvider =
     StateProvider<VoidCallback?>((_) => null);
+
+/// The quick filters under the global search field. Each narrows the results
+/// on its own or together with typed text.
+enum SearchQuickFilter {
+  /// Loans not returned whose expected return date has passed.
+  overdueLoans,
+
+  /// Projects whose received payments are below the agreed total.
+  unpaidProjects,
+
+  /// Records above [kLargeAmountMinor].
+  large,
+
+  /// Records from the last 7 days, today included.
+  lastWeek,
+}
+
+/// The "> 5,000" threshold, in minor units. Every currency stores amounts as
+/// hundredths (see `formatMoney`), so this is 5,000 in the display currency.
+const int kLargeAmountMinor = 5000 * 100;
+
+/// Recent searches, newest first, at most [kRecentSearchLimit]. Persisted in
+/// SharedPreferences: a convenience list, not data, so it is not in the
+/// database and does not ride along in a Drive backup.
+const int kRecentSearchLimit = 8;
+const _kRecentSearches = 'recent_searches_v1';
+
+class RecentSearchesNotifier extends Notifier<List<String>> {
+  @override
+  List<String> build() {
+    _load();
+    return const [];
+  }
+
+  Future<void> _load() async {
+    final p = await SharedPreferences.getInstance();
+    final saved = p.getStringList(_kRecentSearches) ?? const [];
+    // Merge rather than replace: an add() that landed before the read
+    // finished must not be lost.
+    state = [
+      ...state,
+      for (final q in saved)
+        if (!state.contains(q)) q,
+    ].take(kRecentSearchLimit).toList();
+  }
+
+  /// Moves [query] to the front. Blank queries are ignored.
+  Future<void> add(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return;
+    state = [q, ...state.where((e) => e != q)]
+        .take(kRecentSearchLimit)
+        .toList();
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList(_kRecentSearches, state);
+  }
+
+  Future<void> clear() async {
+    state = const [];
+    final p = await SharedPreferences.getInstance();
+    await p.remove(_kRecentSearches);
+  }
+}
+
+final recentSearchesProvider =
+    NotifierProvider<RecentSearchesNotifier, List<String>>(
+        RecentSearchesNotifier.new);

@@ -40,10 +40,12 @@ TextSpan highlightSpan(
   return TextSpan(children: spans, style: base);
 }
 
-/// Emphasis for a matched run — heavier weight plus a soft green wash that
-/// reads in both themes.
+/// Emphasis for a matched run: bold ink, nothing else.
+///
+/// r3 dropped the background wash (it read as the lime highlight the brief
+/// retired, and colour in this app means money). Weight alone carries the
+/// match and works the same in both themes.
 TextStyle highlightStyle(BuildContext context, TextStyle base) => base.copyWith(
-      color: context.ink,
-      fontWeight: FontWeight.w800,
-      backgroundColor: context.palette.fill,
+      color: context.palette.label,
+      fontWeight: FontWeight.w700,
     );

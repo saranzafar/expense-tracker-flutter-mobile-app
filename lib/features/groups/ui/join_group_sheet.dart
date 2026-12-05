@@ -9,14 +9,38 @@ import '../../../core/routes.dart';
 import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
-import '../../shared/app_sheet.dart';
+import '../../shared/app_list_row.dart';
+import '../../shared/family_drawer.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/monogram_avatar.dart';
 import '../data/group_providers.dart';
 import '../data/join_code.dart';
+import 'group_widgets.dart';
 import 'scan_page.dart';
 
-/// Resolves to the joined group's id, or null if dismissed.
-Future<String?> showJoinGroupSheet(BuildContext context) =>
-    AppSheet.show<String>(context, builder: (_) => const JoinGroupSheet());
+/// Joins a group by code (typed, pasted or scanned), then asks "Which one are
+/// you?" when the group has unclaimed placeholders. Resolves to the joined
+/// group's id, or null if dismissed.
+Future<String?> showJoinGroupSheet(BuildContext context) async {
+  final flow = _JoinFlow();
+  final id = await showFamilyDrawer<String>(
+    context,
+    semanticsLabel: 'Join a group',
+    steps: [
+      FamilyDrawerStep(
+        title: 'Join a group',
+        builder: (context, c) => _CodeStep(flow: flow, controller: c),
+        actions: (context, c) => _JoinActions(flow: flow, controller: c),
+      ),
+      FamilyDrawerStep(
+        title: 'Which one are you?',
+        builder: (context, c) => _ClaimStep(flow: flow, controller: c),
+      ),
+    ],
+  );
+  flow.dispose();
+  return id;
+}
 
 /// Upper-cases as you type and drops everything that cannot be part of a code
 /// (spaces, dashes), so a pasted "abc-def ghj" lands as `ABCDEFGHJ`.
@@ -25,7 +49,9 @@ class JoinCodeFormatter extends TextInputFormatter {
 
   @override
   TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue, TextEditingValue newValue) {
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     final text = normalizeJoinCode(newValue.text);
     return TextEditingValue(
       text: text,
@@ -34,171 +60,226 @@ class JoinCodeFormatter extends TextInputFormatter {
   }
 }
 
-class JoinGroupSheet extends ConsumerStatefulWidget {
-  const JoinGroupSheet({super.key});
+class _JoinFlow extends ChangeNotifier {
+  String code = '';
 
-  @override
-  ConsumerState<JoinGroupSheet> createState() => _JoinGroupSheetState();
+  /// Bumped when a scan fills the code, so the field picks it up.
+  int scans = 0;
+  bool busy = false;
+  String? error;
+  String? joinedGroupId;
+  List<GroupMemberRow> placeholders = const [];
+
+  void update(VoidCallback f) {
+    f();
+    notifyListeners();
+  }
 }
 
-class _JoinGroupSheetState extends ConsumerState<JoinGroupSheet> {
-  final _code = TextEditingController();
-  bool _busy = false;
-  String? _error;
+Future<void> _submit(
+  WidgetRef ref,
+  _JoinFlow flow,
+  FamilyDrawerController<String> c,
+) async {
+  final code = normalizeJoinCode(flow.code);
+  if (!isCompleteJoinCode(code)) {
+    flow.update(() => flow.error = 'Codes are $kJoinCodeLength characters');
+    return;
+  }
+  flow.update(() {
+    flow.busy = true;
+    flow.error = null;
+  });
+  try {
+    final gid = await ref.read(groupSyncServiceProvider).joinGroup(code);
+    if (c.isClosed) return;
+    if (gid == null) {
+      flow.update(() {
+        flow.busy = false;
+        flow.error = 'No group with that code';
+      });
+      return;
+    }
+    final members = await ref.read(databaseProvider).groupMembersOnce(gid);
+    if (c.isClosed) return;
+    final open = [
+      for (final m in members)
+        if (m.userId == null && m.leftAt == null) m,
+    ];
+    AppHaptics.success();
+    if (open.isEmpty) {
+      c.close(gid);
+      return;
+    }
+    flow.update(() {
+      flow.busy = false;
+      flow.joinedGroupId = gid;
+      flow.placeholders = open;
+    });
+    c.next();
+  } catch (e) {
+    if (c.isClosed) return;
+    flow.update(() {
+      flow.busy = false;
+      flow.error = _messageFor(e);
+    });
+  }
+}
 
-  /// Set once the join succeeded and the group has people to claim.
-  String? _joinedGroupId;
-  List<GroupMemberRow> _placeholders = const [];
+String _messageFor(Object e) {
+  if (e is PostgrestException && e.code == 'PT429') {
+    return 'Too many attempts, try in a few minutes';
+  }
+  if (e is StateError) return 'Sign in to join a group';
+  return 'Couldn’t reach the server. Check your connection.';
+}
+
+class _CodeStep extends ConsumerStatefulWidget {
+  const _CodeStep({required this.flow, required this.controller});
+  final _JoinFlow flow;
+  final FamilyDrawerController<String> controller;
+
+  @override
+  ConsumerState<_CodeStep> createState() => _CodeStepState();
+}
+
+class _CodeStepState extends ConsumerState<_CodeStep> {
+  late final _code = TextEditingController(text: widget.flow.code);
+  late int _scans = widget.flow.scans;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.flow.addListener(_sync);
+  }
+
+  void _sync() {
+    if (widget.flow.scans == _scans) return;
+    _scans = widget.flow.scans;
+    _code.text = widget.flow.code;
+  }
 
   @override
   void dispose() {
+    widget.flow.removeListener(_sync);
     _code.dispose();
     super.dispose();
-  }
-
-  Future<void> _scan() async {
-    final raw = await AppRoute.push<String>(context, const ScanPage());
-    if (raw == null || !mounted) return;
-    final code = normalizeJoinCode(raw);
-    _code.text = code;
-    if (isCompleteJoinCode(code)) _submit();
-  }
-
-  Future<void> _submit() async {
-    final code = normalizeJoinCode(_code.text);
-    if (!isCompleteJoinCode(code)) {
-      setState(() => _error = 'Codes are $kJoinCodeLength characters');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final gid = await ref.read(groupSyncServiceProvider).joinGroup(code);
-      if (!mounted) return;
-      if (gid == null) {
-        setState(() {
-          _busy = false;
-          _error = 'No group with that code';
-        });
-        return;
-      }
-      final members = await ref.read(databaseProvider).groupMembersOnce(gid);
-      if (!mounted) return;
-      final open = [
-        for (final m in members)
-          if (m.userId == null && m.leftAt == null) m,
-      ];
-      AppHaptics.success();
-      if (open.isEmpty) {
-        Navigator.of(context).pop(gid);
-        return;
-      }
-      setState(() {
-        _busy = false;
-        _joinedGroupId = gid;
-        _placeholders = open;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = _messageFor(e);
-      });
-    }
-  }
-
-  String _messageFor(Object e) {
-    if (e is PostgrestException && e.code == 'PT429') {
-      return 'Too many attempts, try in a few minutes';
-    }
-    if (e is StateError) return 'Sign in to join a group';
-    return 'Couldn’t reach the server. Check your connection.';
-  }
-
-  Future<void> _claim(GroupMemberRow? placeholder) async {
-    final gid = _joinedGroupId!;
-    if (placeholder != null) {
-      final uid = ref.read(currentUserIdProvider);
-      if (uid != null) {
-        setState(() => _busy = true);
-        await ref
-            .read(databaseProvider)
-            .claimPlaceholder(placeholderId: placeholder.id, myUserId: uid);
-        AppHaptics.success();
-        ref.read(groupSyncServiceProvider).drain(force: true);
-      }
-    }
-    if (mounted) Navigator.of(context).pop(gid);
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final bottom = MediaQuery.viewInsetsOf(context).bottom;
-
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-          AppSpacing.xl, AppSpacing.xs, AppSpacing.xl, AppSpacing.xl + bottom),
-      child: _joinedGroupId != null
-          ? ClaimPlaceholderStep(
-              placeholders: _placeholders,
-              busy: _busy,
-              onPick: _claim,
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Join a group',
-                    style: AppTextStyles.rowTitle.copyWith(color: p.label)),
-                const SizedBox(height: AppSpacing.lg),
-                TextField(
-                  controller: _code,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.characters,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  inputFormatters: const [JoinCodeFormatter()],
-                  textInputAction: TextInputAction.go,
-                  onSubmitted: (_) => _submit(),
-                  style: AppTextStyles.rowTitle
-                      .copyWith(color: p.label, letterSpacing: 3),
-                  decoration: InputDecoration(
-                    labelText: 'Join code',
-                    hintText: 'ABC DEF GHJ',
-                    errorText: _error,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: p.label,
-                      foregroundColor: p.onLabel,
-                      minimumSize: const Size(0, AppSpacing.tapTarget),
-                    ),
-                    onPressed: _busy ? null : _submit,
-                    child: const Text('Join'),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                SizedBox(
-                  width: double.infinity,
-                  child: TextButton.icon(
-                    style: TextButton.styleFrom(
-                        minimumSize: const Size(0, AppSpacing.tapTarget)),
-                    onPressed: _busy ? null : _scan,
-                    icon: const Icon(AppIcons.qrScanner),
-                    label: const Text('Scan QR'),
-                  ),
-                ),
-              ],
+    final flow = widget.flow;
+    return ListenableBuilder(
+      listenable: flow,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Type the code a friend shared, or scan their QR.',
+            style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _code,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            autocorrect: false,
+            enableSuggestions: false,
+            inputFormatters: const [JoinCodeFormatter()],
+            textInputAction: TextInputAction.go,
+            onChanged: (v) => flow.code = v,
+            onSubmitted: (_) => _submit(ref, flow, widget.controller),
+            style: AppTextStyles.title.copyWith(
+              color: p.label,
+              letterSpacing: AppSpacing.xs,
             ),
+            decoration: InputDecoration(
+              labelText: 'Join code',
+              hintText: 'ABC DEF GHJ',
+              errorText: flow.error,
+            ),
+          ),
+        ],
+      ),
     );
   }
+}
+
+class _JoinActions extends ConsumerWidget {
+  const _JoinActions({required this.flow, required this.controller});
+  final _JoinFlow flow;
+  final FamilyDrawerController<String> controller;
+
+  Future<void> _scan(BuildContext context, WidgetRef ref) async {
+    final raw = await AppRoute.push<String>(context, const ScanPage());
+    if (raw == null || controller.isClosed) return;
+    final code = normalizeJoinCode(raw);
+    flow.update(() {
+      flow.code = code;
+      flow.scans++;
+    });
+    if (isCompleteJoinCode(code)) await _submit(ref, flow, controller);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ListenableBuilder(
+    listenable: flow,
+    builder: (context, _) => Row(
+      children: [
+        Expanded(
+          child: FillButton(
+            label: 'Scan QR',
+            icon: AppIcons.qrScanner,
+            onPressed: flow.busy ? null : () => _scan(context, ref),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: InkButton(
+            label: 'Join',
+            onPressed: flow.busy ? null : () => _submit(ref, flow, controller),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ClaimStep extends ConsumerWidget {
+  const _ClaimStep({required this.flow, required this.controller});
+  final _JoinFlow flow;
+  final FamilyDrawerController<String> controller;
+
+  Future<void> _claim(WidgetRef ref, GroupMemberRow? placeholder) async {
+    final gid = flow.joinedGroupId!;
+    if (placeholder != null) {
+      final uid = ref.read(currentUserIdProvider);
+      if (uid != null) {
+        flow.update(() => flow.busy = true);
+        await ref
+            .read(databaseProvider)
+            .claimPlaceholder(placeholderId: placeholder.id, myUserId: uid);
+        AppHaptics.success();
+        ref
+            .read(groupSyncServiceProvider)
+            .drain(force: true)
+            .then<void>((_) {}, onError: (_) {});
+      }
+    }
+    controller.close(gid);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ListenableBuilder(
+    listenable: flow,
+    builder: (context, _) => ClaimPlaceholderStep(
+      placeholders: flow.placeholders,
+      busy: flow.busy,
+      onPick: (m) => _claim(ref, m),
+    ),
+  );
 }
 
 /// "Which one are you?" Shown only when the group has people who were added
@@ -221,36 +302,30 @@ class ClaimPlaceholderStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Which one are you?',
-            style: AppTextStyles.rowTitle.copyWith(color: p.label)),
-        const SizedBox(height: AppSpacing.xs),
         Text(
           'These people were added by name. Pick yourself to take over their expenses.',
-          style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+          style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        for (final m in placeholders)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            minVerticalPadding: AppSpacing.sm,
-            leading: const Icon(AppIcons.person),
-            title: Text(m.displayName),
-            trailing: const Icon(AppIcons.chevron),
-            enabled: !busy,
-            onTap: () => onPick(m),
-          ),
-        const SizedBox(height: AppSpacing.sm),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton(
-            style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, AppSpacing.tapTarget)),
-            onPressed: busy ? null : () => onPick(null),
-            child: const Text('I’m new'),
-          ),
+        const SizedBox(height: AppSpacing.md),
+        GroupedSection(
+          margin: EdgeInsets.zero,
+          children: [
+            for (final m in placeholders)
+              AppListRow(
+                leading: MonogramAvatar(name: m.displayName, semanticLabel: ''),
+                title: m.displayName,
+                showChevron: true,
+                onTap: busy ? null : () => onPick(m),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        FillButton(
+          label: 'I’m new',
+          onPressed: busy ? null : () => onPick(null),
         ),
       ],
     );

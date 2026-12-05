@@ -34,11 +34,13 @@ class SupabaseProfileStore implements ProfileStore {
     required String userId,
     required String displayName,
   }) async {
-    await _client.from('profiles').upsert(
-      {'id': userId, 'display_name': displayName},
-      onConflict: 'id',
-      ignoreDuplicates: true,
-    );
+    await _client
+        .from('profiles')
+        .upsert(
+          {'id': userId, 'display_name': displayName},
+          onConflict: 'id',
+          ignoreDuplicates: true,
+        );
   }
 }
 
@@ -70,10 +72,10 @@ class AccountRepo {
     required ProfileStore profiles,
     required GoogleIdentity google,
     AccountDeleter? deleter,
-  })  : _auth = auth,
-        _profiles = profiles,
-        _google = google,
-        _deleter = deleter;
+  }) : _auth = auth,
+       _profiles = profiles,
+       _google = google,
+       _deleter = deleter;
 
   final GoTrueClient _auth;
   final ProfileStore _profiles;
@@ -84,7 +86,8 @@ class AccountRepo {
   static final _codeRe = RegExp(r'^\d{6}$');
 
   static String normalizeEmail(String raw) => raw.trim().toLowerCase();
-  static bool isValidEmail(String raw) => _emailRe.hasMatch(normalizeEmail(raw));
+  static bool isValidEmail(String raw) =>
+      _emailRe.hasMatch(normalizeEmail(raw));
   static bool isValidCode(String raw) => _codeRe.hasMatch(raw);
 
   /// Returns false if the user dismissed the Google picker.
@@ -94,14 +97,20 @@ class AccountRepo {
     final idToken = _google.idToken(account);
     if (idToken == null) {
       throw const AccountException(
-          'Google did not return an ID token. Check the server client id.');
+        'Google did not return an ID token. Check the server client id.',
+      );
     }
-    final res = await _guard(() => _auth.signInWithIdToken(
-          provider: OAuthProvider.google,
-          idToken: idToken,
-        ));
-    await _ensureProfile(res.user,
-        preferredName: account.displayName, email: account.email);
+    final res = await _guard(
+      () => _auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
+      ),
+    );
+    await _ensureProfile(
+      res.user,
+      preferredName: account.displayName,
+      email: account.email,
+    );
     return true;
   }
 
@@ -109,23 +118,29 @@ class AccountRepo {
     if (!isValidEmail(email)) {
       throw const AccountException('Enter a valid email address.');
     }
-    await _guard(() => _auth.signInWithOtp(
-          email: normalizeEmail(email),
-          shouldCreateUser: true,
-        ));
+    await _guard(
+      () => _auth.signInWithOtp(
+        email: normalizeEmail(email),
+        shouldCreateUser: true,
+      ),
+    );
   }
 
   Future<void> verifyEmailCode(String email, String code) async {
     if (!isValidCode(code)) {
       throw const AccountException('Enter the 6-digit code.');
     }
-    final res = await _guard(() => _auth.verifyOTP(
-          email: normalizeEmail(email),
-          token: code,
-          type: OtpType.email,
-        ));
+    final res = await _guard(
+      () => _auth.verifyOTP(
+        email: normalizeEmail(email),
+        token: code,
+        type: OtpType.email,
+      ),
+    );
     if (res.session == null) {
-      throw const AccountException('That code did not work. Request a new one.');
+      throw const AccountException(
+        'That code did not work. Request a new one.',
+      );
     }
     await _ensureProfile(res.user, email: normalizeEmail(email));
   }
@@ -144,9 +159,11 @@ class AccountRepo {
     try {
       await _guard(deleter.deleteMyAccount);
     } on FunctionException catch (e) {
-      throw AccountException(e.status == 401
-          ? 'Your session has expired. Sign in again, then retry.'
-          : 'Could not delete the account. Try again.');
+      throw AccountException(
+        e.status == 401
+            ? 'Your session has expired. Sign in again, then retry.'
+            : 'Could not delete the account. Try again.',
+      );
     }
     try {
       // The user no longer exists server-side, so a global sign-out would 401.
@@ -156,8 +173,11 @@ class AccountRepo {
     }
   }
 
-  Future<void> _ensureProfile(User? user,
-      {String? preferredName, required String email}) async {
+  Future<void> _ensureProfile(
+    User? user, {
+    String? preferredName,
+    required String email,
+  }) async {
     if (user == null) return;
     var name = (preferredName ?? '').trim();
     if (name.isEmpty) name = email.split('@').first;
@@ -181,12 +201,14 @@ class AccountRepo {
       throw AccountException(e.message);
     } on AuthRetryableFetchException {
       throw const AccountException(
-          'Network error. Check your connection and try again.');
+        'Network error. Check your connection and try again.',
+      );
     } on AuthException catch (e) {
       throw AccountException(_authMessage(e));
     } on SocketException {
       throw const AccountException(
-          'Network error. Check your connection and try again.');
+        'Network error. Check your connection and try again.',
+      );
     } on TimeoutException {
       throw const AccountException('The request timed out. Try again.');
     }

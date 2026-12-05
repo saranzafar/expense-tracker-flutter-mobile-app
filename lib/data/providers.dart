@@ -81,12 +81,16 @@ class RecordsQuery {
   /// do nothing.
   final String? query;
 
+  /// Row order. In == and hashCode like every other field.
+  final RecordSort sort;
+
   const RecordsQuery({
     required this.type,
     required this.range,
     this.categoryIds = const [],
     this.limit = 50,
     this.query,
+    this.sort = RecordSort.newest,
   });
 
   @override
@@ -96,10 +100,12 @@ class RecordsQuery {
       other.range == range &&
       listEquals(other.categoryIds, categoryIds) &&
       other.limit == limit &&
-      other.query == query;
+      other.query == query &&
+      other.sort == sort;
 
   @override
-  int get hashCode => Object.hash(type, range, Object.hashAll(categoryIds), limit, query);
+  int get hashCode =>
+      Object.hash(type, range, Object.hashAll(categoryIds), limit, query, sort);
 }
 
 // autoDispose: the `query` field makes this family's key space unbounded, so
@@ -115,6 +121,7 @@ final filteredRecordsProvider = StreamProvider.autoDispose
         query: q.query,
         categoryIdsIn: matchingCategoryIds(ref, q.query),
         limit: q.limit,
+        sort: q.sort,
       );
 });
 
@@ -274,7 +281,11 @@ final chartDataProvider =
 class RecordsTotals {
   final int incomeMinor;
   final int expenseMinor;
-  const RecordsTotals({required this.incomeMinor, required this.expenseMinor});
+
+  /// Rows matching the filter (every type the query includes), unlimited.
+  final int count;
+  const RecordsTotals(
+      {required this.incomeMinor, required this.expenseMinor, this.count = 0});
   int get netMinor => incomeMinor - expenseMinor;
   static const zero = RecordsTotals(incomeMinor: 0, expenseMinor: 0);
 }
@@ -328,7 +339,8 @@ final filteredTotalsProvider = StreamProvider.autoDispose
       if (row.type == RecordType.income) income += row.amountMinor;
       if (row.type == RecordType.expense) expense += row.amountMinor;
     }
-    return RecordsTotals(incomeMinor: income, expenseMinor: expense);
+    return RecordsTotals(
+        incomeMinor: income, expenseMinor: expense, count: rows.length);
   });
 });
 

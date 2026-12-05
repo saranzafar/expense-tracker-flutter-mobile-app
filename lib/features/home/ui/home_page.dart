@@ -1,557 +1,173 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/currency.dart';
-import '../../../core/hero.dart';
+import '../../../core/formatters.dart';
+import '../../../core/haptics.dart';
+import '../../../core/icons.dart';
 import '../../../core/motion.dart';
+import '../../../core/routes.dart';
 import '../../../core/theme.dart';
-import '../../../data/database.dart';
+import '../../../data/people.dart';
 import '../../../data/providers.dart';
+import '../../../data/screen_common.dart';
 import '../../../data/settings_repo.dart';
-import '../../../shell/home_shell.dart';
-import '../../backup/ui/widgets/profile_chip.dart';
+import '../../account/data/account_providers.dart';
+import '../../groups/data/group_providers.dart';
 import '../../search/ui/global_search_page.dart';
 import '../../search/ui/search_expand.dart';
-import '../../search/ui/search_icon_button.dart';
-import '../../records/ui/record_form_page.dart';
-import '../../records/widgets/record_tile.dart';
-import '../../shared/empty_state.dart';
-import '../../../core/routes.dart';
-import '../../shared/section_header.dart';
-import 'home_chart_card.dart';
-import 'widgets/groups_summary_card.dart';
-import 'widgets/settings_moved_coach.dart';
-import '../../../core/icons.dart';
-import '../../../core/widgets/tap_target.dart';
+import '../../settings/ui/settings_page.dart';
+import '../../shared/large_title_scaffold.dart';
+import '../../shared/monogram_avatar.dart';
+import '../data/home_providers.dart';
+import 'widgets/balance_hero.dart';
+import 'widgets/home_tiles.dart';
+import 'widgets/month_donut.dart';
+import 'widgets/recent_activity.dart';
+import 'widgets/up_next_section.dart';
 
-/// The page itself watches nothing: every section below is its own
+/// "Good evening" by the local hour.
+String greetingFor(DateTime now) {
+  final h = now.hour;
+  if (h >= 5 && h < 12) return 'Good morning';
+  if (h >= 12 && h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+/// Home: greeting, the available-balance hero, the 2×2 bento, Up next, this
+/// month's donut and recent activity by day.
+///
+/// The page watches only the name and the clock; every section is its own
 /// `ConsumerWidget` and subscribes only to what it renders, so a new record
-/// rebuilds the cards that show it instead of the whole `ListView`.
+/// rebuilds the sections that show it rather than the whole scroll view.
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          color: context.palette.label,
-          onRefresh: () async {
-            ref.invalidate(dashboardStatsProvider);
-            ref.invalidate(recentRecordsProvider);
-            ref.invalidate(chartDataProvider);
-            ref.invalidate(customChartDataProvider);
-            await ref.read(dashboardStatsProvider.future);
-          },
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.navClearance),
+    final name = ref.watch(displayNameProvider).trim();
+    final greeting = greetingFor(ref.watch(clockProvider)());
+    final title = name.isEmpty ? greeting : '$greeting, $name';
+
+    Widget stagger(int i, Widget child) =>
+        FadeIn(delay: AppMotion.staggerDelay(i), child: child);
+
+    return LargeTitleScaffold(
+      title: title,
+      compactTitle: 'Home',
+      showBack: false,
+      subtitle: const _HeaderSubtitle(),
+      actions: const [_SearchButton(), _AvatarButton()],
+      onRefresh: () async {
+        ref.invalidate(dashboardStatsProvider);
+        ref.invalidate(recentRecordsProvider);
+        ref.invalidate(peopleLedgerProvider);
+        ref.invalidate(weekCashFlowProvider);
+        await ref.read(dashboardStatsProvider.future);
+      },
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          sliver: SliverList.list(
             children: [
-              const _Header(),
-              const SettingsMovedCoach(),
-              const SizedBox(height: AppSpacing.xl),
-              FadeIn(
-                delay: AppMotion.staggerDelay(1),
-                child: const _BalanceSection(),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              FadeIn(
-                delay: AppMotion.staggerDelay(2),
-                child: const _OutstandingSection(),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              const GroupsSummaryCard(),
-              FadeIn(
-                delay: AppMotion.staggerDelay(3),
-                child: const HomeChartCard(),
-              ),
-              const SizedBox(height: AppSpacing.xxl),
-              const _RecentHeader(),
-              const SizedBox(height: AppSpacing.sm),
-              const _RecentSection(),
+              stagger(0, const BalanceHero()),
+              const SizedBox(height: AppSpacing.md),
+              stagger(1, const HomeTiles()),
+              stagger(2, const UpNextSection()),
+              stagger(3, const MonthDonutSection()),
+              stagger(4, const RecentActivitySection()),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Greeting + search + profile. Only the display name changes it.
-class _Header extends ConsumerWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final name = ref.watch(displayNameProvider);
-    final greeting = name.isEmpty ? 'Hello there' : 'Hi, $name';
-
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              XSwitcher(
-                duration: AppMotion.fast,
-                child: Text(
-                  greeting,
-                  key: ValueKey(greeting),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style:
-                      AppTextStyles.caption.copyWith(color: context.inkMuted),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text('Your money',
-                  style: AppTextStyles.headline.copyWith(color: context.ink)),
-            ],
-          ),
-        ),
-        SearchIconButton(
-          chip: true,
-          onTap: (origin) => Navigator.of(context).push(
-            SearchExpandRoute<void>(
-              origin: origin,
-              builder: (_) => const GlobalSearchPage(),
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        const ProfileChip(),
       ],
     );
   }
 }
 
-class _BalanceSection extends ConsumerWidget {
-  const _BalanceSection();
+/// "Fri 5 Dec · ✓ All synced". The sync half appears only when Groups is on
+/// and someone is signed in; it is ink-secondary, never green.
+class _HeaderSubtitle extends ConsumerWidget {
+  const _HeaderSubtitle();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final stats = ref.watch(dashboardStatsProvider);
-    final currency = ref.watch(currencyProvider);
-    final balanceHidden = ref.watch(balanceHiddenProvider);
-
-    return XSwitcher(
-      child: stats.when(
-        loading: () =>
-            const _BalanceCardSkeleton(key: ValueKey('balance-loading')),
-        error: (e, _) =>
-            Text('Error: $e', key: const ValueKey('balance-error')),
-        data: (s) => _BalanceCard(
-            key: const ValueKey('balance-data'),
-            stats: s,
-            currency: currency,
-            hidden: balanceHidden,
-            onToggle: () =>
-                ref.read(balanceHiddenProvider.notifier).set(!balanceHidden)),
-      ),
+    final p = context.palette;
+    final now = ref.watch(clockProvider)();
+    final sync = _syncText(ref);
+    final style = AppTextStyles.rowDetail.copyWith(color: p.labelSecondary);
+    return Text(
+      sync == null ? formatDayHeader(now) : '${formatDayHeader(now)} · $sync',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
     );
+  }
+
+  static String? _syncText(WidgetRef ref) {
+    if (!ref.watch(supabaseEnabledProvider) || !ref.watch(isSignedInProvider)) {
+      return null;
+    }
+    final conn = ref.watch(connectivityProvider).valueOrNull;
+    final offline = conn != null &&
+        conn.every((c) => c == ConnectivityResult.none);
+    final pending = ref.watch(pendingOpsCountProvider).valueOrNull ?? 0;
+    final failed =
+        ref.watch(failedOpsProvider.select((f) => f.valueOrNull?.length ?? 0));
+    if (offline) return pending == 0 ? 'Offline' : 'Offline · $pending queued';
+    if (failed > 0) return 'Sync problem';
+    if (pending > 0) return 'Syncing $pending';
+    return '✓ All synced';
   }
 }
 
-class _OutstandingSection extends ConsumerWidget {
-  const _OutstandingSection();
+/// Search: grows the full-screen search out of this button's rect.
+class _SearchButton extends StatefulWidget {
+  const _SearchButton();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final stats = ref.watch(dashboardStatsProvider);
-    final currency = ref.watch(currencyProvider);
-
-    return XSwitcher(
-      child: stats.maybeWhen(
-        data: (s) => s.outstandingLoanCount + s.outstandingBorrowedCount == 0
-            ? const SizedBox.shrink(key: ValueKey('out-empty'))
-            : _OutstandingCard(
-                key: const ValueKey('out-card'), stats: s, currency: currency),
-        orElse: () => const SizedBox.shrink(key: ValueKey('out-none')),
-      ),
-    );
-  }
+  State<_SearchButton> createState() => _SearchButtonState();
 }
 
-/// "Recent activity" label. Needs only to know whether stats have loaded.
-class _RecentHeader extends ConsumerWidget {
-  const _RecentHeader();
+class _SearchButtonState extends State<_SearchButton> {
+  final _key = GlobalKey();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final loaded = ref.watch(dashboardStatsProvider.select((s) => s.hasValue));
-
-    return SectionHeader(
-      'Recent activity',
-      trailing: loaded
-          ? TapTarget(
-              onTap: () => ref.read(shellNavProvider.notifier).goToTab(ShellTab.records),
-              alignment: Alignment.centerRight,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('See all',
-                      style: AppTextStyles.caption
-                          .copyWith(color: context.inkMuted)),
-                  Icon(AppIcons.chevron,
-                      size: AppIconSize.sm, color: context.inkSubtle),
-                ],
-              ),
-            )
-          : const SizedBox.shrink(),
-    );
-  }
-}
-
-class _RecentSection extends ConsumerWidget {
-  const _RecentSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final recent = ref.watch(recentRecordsProvider);
-    final currency = ref.watch(currencyProvider);
-
-    return XSwitcher(
-      child: recent.when(
-        loading: () => const Padding(
-          key: ValueKey('recent-loading'),
-          padding: EdgeInsets.symmetric(vertical: AppSpacing.xxxl),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-        error: (e, _) => Text('$e', key: const ValueKey('recent-error')),
-        data: (items) {
-          if (items.isEmpty) {
-            return EmptyState(
-              key: const ValueKey('recent-empty'),
-              illustration: 'assets/illustrations/track.svg',
-              boxed: true,
-              compact: true,
-              title: 'Nothing tracked yet',
-              message: 'Log an expense or income to get started.',
-              actionLabel: 'Add first record',
-              onAction: () => AppRoute.push(
-                  context, const RecordFormPage(type: RecordType.expense),
-                  modal: true),
-            );
-          }
-          return HeroScope(
-            name: 'home',
-            child: Column(
-              key: const ValueKey('recent-list'),
-              children: [
-                for (final r in items)
-                  FadeIn(
-                    key: ValueKey(r.id),
-                    child: RecordTile(record: r, currency: currency),
-                  ),
-              ],
-            ),
-          );
+  Widget build(BuildContext context) {
+    return KeyedSubtree(
+      key: _key,
+      child: CircleIconButton(
+        icon: AppIcons.search,
+        tooltip: 'Search',
+        onPressed: () {
+          final origin = globalRectOf(_key);
+          if (origin == null) return;
+          Navigator.of(context).push(SearchExpandRoute<void>(
+            origin: origin,
+            builder: (_) => const GlobalSearchPage(),
+          ));
         },
       ),
     );
   }
 }
 
-class _BalanceCard extends StatelessWidget {
-  const _BalanceCard({
-    super.key,
-    required this.stats,
-    required this.currency,
-    required this.hidden,
-    required this.onToggle,
-  });
-  final DashboardStats stats;
-  final CurrencyOption currency;
-  final bool hidden;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    // The hero is an ordinary card: flat, no sheen, no decoration. Every
-    // foreground derives from `label`.
-    final cardBg = p.card;
-    final foreground = p.label;
-    // Palette tokens, not ad-hoc alphas of `label`: a translucent label
-    // flattens to ~4.49:1 on white, under the AA floor the palette asserts.
-    final muted = p.labelSecondary;
-    final subtle = p.labelTertiary; // icons only
-    final hairline = p.hairline;
-    // Neutral: only the balance figure itself carries the accent.
-    final valueColor = foreground;
-
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.hero),
-        boxShadow: context.softShadow,
-      ),
-      child: ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadii.hero),
-      child: Container(
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(AppRadii.hero),
-        ),
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.xxl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        height: 5,
-                        width: 5,
-                        decoration: BoxDecoration(
-                          color: context.palette.label,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text('AVAILABLE BALANCE',
-                          style:
-                              AppTextStyles.overline.copyWith(color: muted)),
-                      const Spacer(),
-                      TapTarget(
-                        onTap: onToggle,
-                        label: hidden ? 'Show balance' : 'Hide balance',
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.tight, vertical: AppSpacing.xs),
-                          child: Icon(
-                            hidden
-                                ? AppIcons.hidden
-                                : AppIcons.visible,
-                            color: muted,
-                            size: AppIconSize.dense,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
-                        decoration: BoxDecoration(
-                          color: p.fill,
-                          borderRadius: BorderRadius.circular(AppRadii.pill),
-                        ),
-                        child: Text(currency.code,
-                            style: AppTextStyles.caption.copyWith(
-                                color: foreground,
-                                fontWeight: FontWeight.w700)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  XSwitcher(
-                    child: hidden
-                        ? Text(
-                            '••••••',
-                            key: const ValueKey('bal-hidden'),
-                            style: AppTextStyles.heroAmount.copyWith(color: context.palette.label),
-                          )
-                        : AnimatedMoney(
-                            key: const ValueKey('bal-shown'),
-                            minor: stats.availableBalance,
-                            currency: currency,
-                            style: AppTextStyles.heroAmount.copyWith(color: context.palette.label),
-                          ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  Container(height: 1, color: hairline),
-                  const SizedBox(height: AppSpacing.lg),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _MiniStat(
-                          label: 'Income (mo)',
-                          minor: stats.monthIncomeMinor,
-                          currency: currency,
-                          icon: AppIcons.income,
-                          valueColor: valueColor,
-                          mutedColor: muted,
-                          subtleColor: subtle,
-                          accentDot: true,
-                          hidden: hidden,
-                        ),
-                      ),
-                      Container(width: 1, height: 36, color: hairline),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: AppSpacing.md),
-                          child: _MiniStat(
-                            label: 'Expense (mo)',
-                            minor: stats.monthExpenseMinor,
-                            currency: currency,
-                            icon: AppIcons.expense,
-                            valueColor: valueColor,
-                            mutedColor: muted,
-                            subtleColor: subtle,
-                            hidden: hidden,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      ),
-    );
-  }
-}
-
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({
-    required this.label,
-    required this.minor,
-    required this.currency,
-    required this.icon,
-    required this.valueColor,
-    required this.mutedColor,
-    required this.subtleColor,
-    this.accentDot = false,
-    this.hidden = false,
-  });
-  final String label;
-  final int minor;
-  final CurrencyOption currency;
-  final IconData icon;
-  final Color valueColor;
-  final Color mutedColor;
-  final Color subtleColor;
-  final bool accentDot;
-  final bool hidden;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(children: [
-          Icon(icon,
-              size: AppIconSize.xs,
-              color: accentDot ? context.palette.label : subtleColor),
-          const SizedBox(width: AppSpacing.xs),
-          Text(label,
-              style: AppTextStyles.caption.copyWith(color: mutedColor)),
-        ]),
-        const SizedBox(height: AppSpacing.xs),
-        XSwitcher(
-          child: hidden
-              ? Text('•••',
-                  key: const ValueKey('mini-hidden'),
-                  style: AppTextStyles.rowTitle
-                      .copyWith(color: valueColor, fontWeight: FontWeight.w700))
-              : AnimatedMoney(
-                  key: const ValueKey('mini-shown'),
-                  minor: minor,
-                  currency: currency,
-                  style: AppTextStyles.rowTitle
-                      .copyWith(color: valueColor, fontWeight: FontWeight.w700),
-                ),
-        ),
-      ],
-    );
-  }
-}
-
-class _BalanceCardSkeleton extends StatelessWidget {
-  const _BalanceCardSkeleton({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 200,
-      decoration: BoxDecoration(
-        color: context.palette.card,
-        borderRadius: BorderRadius.circular(AppRadii.panel),
-      ),
-      child: Center(
-          child: CircularProgressIndicator(color: context.palette.label)),
-    );
-  }
-}
-
-class _OutstandingCard extends ConsumerWidget {
-  const _OutstandingCard(
-      {super.key, required this.stats, required this.currency});
-  final DashboardStats stats;
-  final CurrencyOption currency;
+/// The avatar: Settings lives behind it (it holds Account and Backup too).
+class _AvatarButton extends ConsumerWidget {
+  const _AvatarButton();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return PressScale(
-      onTap: () => ref.read(shellNavProvider.notifier).goToTab(ShellTab.loans),
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.palette.fill,
-          borderRadius: BorderRadius.circular(AppRadii.card),
-        ),
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Row(
-          children: [
-            Container(
-              height: 40,
-              width: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: context.surface,
-                borderRadius: BorderRadius.circular(AppRadii.chip),
-              ),
-              child: Icon(AppIcons.loans,
-                  color: context.ink, size: AppIconSize.md),
-            ),
-          const SizedBox(width: AppSpacing.cozy),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (stats.outstandingLoanCount > 0) ...[
-                  Text(
-                      'Lent · ${stats.outstandingLoanCount}',
-                      style: AppTextStyles.caption
-                          .copyWith(color: context.inkMuted)),
-                  const SizedBox(height: AppSpacing.xxs),
-                  AnimatedMoney(
-                    minor: stats.outstandingLoanMinor,
-                    currency: currency,
-                    style: AppTextStyles.rowTitle.copyWith(
-                        fontWeight: FontWeight.w700, color: context.ink),
-                  ),
-                ],
-                if (stats.outstandingLoanCount > 0 &&
-                    stats.outstandingBorrowedCount > 0)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                    child: Container(
-                        height: 1,
-                        color: context.hairline),
-                  ),
-                if (stats.outstandingBorrowedCount > 0) ...[
-                  Text(
-                      'Borrowed · ${stats.outstandingBorrowedCount}',
-                      style: AppTextStyles.caption
-                          .copyWith(color: context.inkMuted)),
-                  const SizedBox(height: AppSpacing.xxs),
-                  AnimatedMoney(
-                    minor: stats.outstandingBorrowedMinor,
-                    currency: currency,
-                    style: AppTextStyles.rowTitle.copyWith(
-                        fontWeight: FontWeight.w700, color: context.ink),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          Icon(AppIcons.chevron, color: context.inkSubtle),
-        ],
-      ),
+    final name = ref.watch(displayNameProvider).trim();
+    return CircleIconButton(
+      tooltip: 'Settings and account',
+      onPressed: () {
+        AppHaptics.light();
+        AppRoute.push<void>(context, const SettingsPage());
+      },
+      child: MonogramAvatar(
+        name: name.isEmpty ? '?' : name,
+        size: CircleIconButton.visualSize,
+        semanticLabel: '',
       ),
     );
   }

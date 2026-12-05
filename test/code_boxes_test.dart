@@ -13,21 +13,21 @@ class _HarnessState extends State<_Harness> {
   String code = '';
   @override
   Widget build(BuildContext context) => MaterialApp(
-        home: Scaffold(
-          body: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                CodeBoxes(onChanged: (v) => setState(() => code = v)),
-                FilledButton(
-                  onPressed: code.length == kCodeLength ? () {} : null,
-                  child: const Text('Verify'),
-                ),
-              ],
+    home: Scaffold(
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            CodeBoxes(onChanged: (v) => setState(() => code = v)),
+            FilledButton(
+              onPressed: code.length == kCodeLength ? () {} : null,
+              child: const Text('Verify'),
             ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 void main() {
@@ -48,8 +48,9 @@ void main() {
     expect(verifyEnabled(t), isTrue);
   });
 
-  testWidgets('a pasted code fills all six boxes, ignoring separators',
-      (t) async {
+  testWidgets('a pasted code fills all six boxes, ignoring separators', (
+    t,
+  ) async {
     await t.pumpWidget(const _Harness());
     await t.enterText(find.byType(TextField), '123 456');
     await t.pump();
@@ -75,8 +76,9 @@ void main() {
     expect(find.text('3'), findsOneWidget);
   });
 
-  testWidgets('backspace steps the active box left and disables verify',
-      (t) async {
+  testWidgets('backspace steps the active box left and disables verify', (
+    t,
+  ) async {
     await t.pumpWidget(const _Harness());
     await t.enterText(find.byType(TextField), '123456');
     await t.pump();
@@ -97,13 +99,14 @@ void main() {
     expect(afterThree, greaterThan(t.getTopLeft(find.text('2')).dx));
   });
 
-  testWidgets('focus comes back when the boxes are re-enabled after a resend',
-      (t) async {
+  testWidgets('focus comes back when the boxes are re-enabled after a resend', (
+    t,
+  ) async {
     Widget boxes({required bool enabled}) => MaterialApp(
-          home: Scaffold(
-            body: CodeBoxes(enabled: enabled, onChanged: (_) {}),
-          ),
-        );
+      home: Scaffold(
+        body: CodeBoxes(enabled: enabled, onChanged: (_) {}),
+      ),
+    );
     await t.pumpWidget(boxes(enabled: true));
     await t.pump();
     bool focused() =>
@@ -118,5 +121,44 @@ void main() {
     await t.pump(); // post-frame focus request
     await t.pump();
     expect(focused(), isTrue);
+  });
+
+  double scaleOf(WidgetTester t, String digit) => t
+      .widget<ScaleTransition>(
+        find
+            .ancestor(
+              of: find.text(digit),
+              matching: find.byType(ScaleTransition),
+            )
+            .first,
+      )
+      .scale
+      .value;
+
+  testWidgets('a cell pops when a digit lands, then settles at 1', (t) async {
+    await t.pumpWidget(const _Harness());
+    await t.enterText(find.byType(TextField), '4');
+    await t.pump();
+    expect(scaleOf(t, '4'), lessThan(1));
+    await t.pumpAndSettle();
+    expect(scaleOf(t, '4'), closeTo(1, 0.001));
+    // Backspace does not pop the remaining cells.
+    await t.enterText(find.byType(TextField), '48');
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '4');
+    await t.pump();
+    expect(scaleOf(t, '4'), 1);
+  });
+
+  testWidgets('no pop under reduced motion', (t) async {
+    await t.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(disableAnimations: true),
+        child: _Harness(),
+      ),
+    );
+    await t.enterText(find.byType(TextField), '4');
+    await t.pump();
+    expect(scaleOf(t, '4'), 1);
   });
 }

@@ -1,54 +1,141 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/currency.dart';
 import '../../../core/haptics.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../shared/app_dialogs.dart';
+import '../../shared/app_list_row.dart';
+import '../../shared/category_glyph.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/island/island.dart';
+import '../../shared/money.dart';
+import '../../shared/monogram_avatar.dart';
 import '../data/group_providers.dart';
 import 'group_widgets.dart';
+import 'invite_page.dart';
 
-/// Sliver. People in the group, add a person, leave, regenerate the code.
-class MembersTab extends ConsumerWidget {
+/// Sliver form of [MembersView], for a `CustomScrollView`.
+class MembersTab extends StatelessWidget {
   const MembersTab({super.key, required this.groupId});
+
+  final String groupId;
+
+  @override
+  Widget build(BuildContext context) =>
+      SliverToBoxAdapter(child: MembersView(groupId: groupId));
+}
+
+/// People in the group with their claim status and balance (tap → person
+/// page), then invite, add a person, a new join code, and leave.
+class MembersView extends ConsumerWidget {
+  const MembersView({super.key, required this.groupId});
 
   final String groupId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final all = ref.watch(groupMembersProvider(groupId)).valueOrNull ??
+    final all =
+        ref.watch(groupMembersProvider(groupId)).valueOrNull ??
         const <GroupMemberRow>[];
-    final members = [for (final m in all) if (m.leftAt == null) m];
     final me = ref.watch(myMemberIdProvider(groupId)).valueOrNull;
+    final members = [
+      for (final m in all)
+        if (m.leftAt == null) m,
+    ]..sort((a, b) => a.id == me ? -1 : (b.id == me ? 1 : 0));
     final isOwner = all.where((m) => m.id == me).firstOrNull?.role == 'owner';
+    final group = ref.watch(groupByIdProvider(groupId)).valueOrNull;
+    final net =
+        ref.watch(groupBalancesProvider(groupId)).valueOrNull?.net ??
+        const <String, int>{};
+    final cur = group == null ? null : currencyByCode(group.currency);
 
-    return SliverList(
-      delegate: SliverChildListDelegate([
-        for (final m in members) _MemberRow(member: m, isMe: m.id == me),
-        const SizedBox(height: AppSpacing.sm),
-        _ActionRow(
-          icon: AppIcons.personAdd,
-          label: 'Add person',
-          hint: 'Someone who isn’t on the app yet',
-          onTap: () => _addPerson(context, ref),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GroupedSection(
+          header:
+              '${members.length} ${members.length == 1 ? 'member' : 'members'}',
+          children: [
+            for (final m in members)
+              Builder(
+                builder: (context) {
+                  final isMe = m.id == me;
+                  final tags = [
+                    if (isMe) 'You',
+                    if (m.role == 'owner') 'Owner',
+                    if (m.userId == null)
+                      'Not on the app yet · can claim with the code',
+                  ];
+                  final n = net[m.id] ?? 0;
+                  return AppListRow(
+                    leading: MonogramAvatar(
+                      name: m.displayName,
+                      semanticLabel: '',
+                    ),
+                    title: m.displayName,
+                    detail: tags.isEmpty ? null : tags.join(' · '),
+                    showChevron: !isMe,
+                    trailing: cur == null
+                        ? null
+                        : n == 0
+                        ? Text(
+                            'settled',
+                            style: AppTextStyles.rowDetail.copyWith(
+                              color: p.labelSecondary,
+                            ),
+                          )
+                        : AppMoneyText(
+                            minor: n.abs(),
+                            currency: cur,
+                            tone: n > 0
+                                ? MoneyTone.positive
+                                : MoneyTone.negative,
+                          ),
+                    onTap: isMe
+                        ? null
+                        : () => openPerson(context, ref, m.displayName),
+                  );
+                },
+              ),
+          ],
         ),
-        if (isOwner)
-          _ActionRow(
-            icon: AppIcons.refresh,
-            label: 'New join code',
-            hint: 'The old code stops working',
-            onTap: () => _regenerate(context, ref),
-          ),
-        _ActionRow(
-          icon: AppIcons.leave,
-          label: 'Leave group',
-          color: p.negative,
-          onTap: () => _leave(context, ref, me),
+        const SizedBox(height: AppSpacing.xl),
+        GroupedSection(
+          children: [
+            AppListRow(
+              leading: const CategoryGlyph(icon: AppIcons.qrCode),
+              title: 'Invite people',
+              detail: 'Share the code or the QR',
+              showChevron: true,
+              onTap: () => showInviteDrawer(context, groupId: groupId),
+            ),
+            AppListRow(
+              leading: const CategoryGlyph(icon: AppIcons.personAdd),
+              title: 'Add person',
+              detail: 'Someone who isn’t on the app yet',
+              onTap: () => _addPerson(context, ref),
+            ),
+            if (isOwner)
+              AppListRow(
+                leading: const CategoryGlyph(icon: AppIcons.refresh),
+                title: 'New join code',
+                detail: 'The old code stops working',
+                onTap: () => _regenerate(context, ref),
+              ),
+            AppListRow(
+              leading: CategoryGlyph(icon: AppIcons.leave, color: p.negative),
+              title: 'Leave group',
+              onTap: () => _leave(context, ref, me),
+            ),
+          ],
         ),
-      ]),
+      ],
     );
   }
 
@@ -63,10 +150,11 @@ class MembersTab extends ConsumerWidget {
     if (name == null || name.trim().isEmpty) return;
     await ref.read(databaseProvider).addPlaceholder(groupId, name);
     AppHaptics.success();
+    ref.read(islandProvider.notifier).showSaved('Added ${name.trim()}');
   }
 
   Future<void> _regenerate(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final island = ref.read(islandProvider.notifier);
     final ok = await confirmDestructive(
       context,
       title: 'Make a new join code?',
@@ -77,29 +165,27 @@ class MembersTab extends ConsumerWidget {
     try {
       await ref.read(groupSyncServiceProvider).regenerateJoinCode(groupId);
       AppHaptics.success();
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('New code ready')));
+      island.showInfo(AppIcons.refresh, 'New code ready');
     } catch (_) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(
-            content: Text('Couldn’t change the code. Check your connection.')));
+      island.showInfo(
+        AppIcons.cloudOff,
+        'Couldn’t change the code. Check your connection.',
+      );
     }
   }
 
   Future<void> _leave(BuildContext context, WidgetRef ref, String? me) async {
     final nav = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final net = ref.read(groupBalancesProvider(groupId)).valueOrNull?.net[me] ?? 0;
+    final island = ref.read(islandProvider.notifier);
+    final net =
+        ref.read(groupBalancesProvider(groupId)).valueOrNull?.net[me] ?? 0;
     if (net != 0) {
       // The server refuses too (PT409); say so before it comes to that.
       AppHaptics.warning();
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(
-            content: Text(
-                'You can’t leave while you owe or are owed money. Settle up first.')));
+      island.showInfo(
+        AppIcons.info,
+        'You can’t leave while you owe or are owed money. Settle up first.',
+      );
       return;
     }
     final ok = await confirmDestructive(
@@ -111,79 +197,5 @@ class MembersTab extends ConsumerWidget {
     if (!ok) return;
     await ref.read(databaseProvider).leaveGroup(groupId);
     nav.pop();
-  }
-}
-
-class _MemberRow extends StatelessWidget {
-  const _MemberRow({required this.member, required this.isMe});
-  final GroupMemberRow member;
-  final bool isMe;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final placeholder = member.userId == null;
-    final tags = [
-      if (isMe) 'You',
-      if (member.role == 'owner') 'Owner',
-      if (placeholder) 'Not on app yet',
-    ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Row(
-        children: [
-          GroupAvatar(name: member.displayName, size: 40),
-          const SizedBox(width: AppSpacing.cozy),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(member.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.body
-                        .copyWith(color: p.label, fontWeight: FontWeight.w600)),
-                if (tags.isNotEmpty)
-                  Text(tags.join(' · '),
-                      style: AppTextStyles.caption
-                          .copyWith(color: p.labelSecondary)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.hint,
-    this.color,
-  });
-  final IconData icon;
-  final String label;
-  final String? hint;
-  final Color? color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final c = color ?? p.label;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      minVerticalPadding: AppSpacing.sm,
-      leading: Icon(icon, color: c),
-      title: Text(label, style: AppTextStyles.body.copyWith(color: c)),
-      subtitle: hint == null
-          ? null
-          : Text(hint!,
-              style: AppTextStyles.caption.copyWith(color: p.labelSecondary)),
-      onTap: onTap,
-    );
   }
 }

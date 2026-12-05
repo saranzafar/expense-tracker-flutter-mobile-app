@@ -10,16 +10,31 @@ import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../shared/app_dialogs.dart';
-import '../../shared/empty_state.dart';
-import '../../shared/section_header.dart';
+import '../../shared/grouped_section.dart';
+import '../../shared/money.dart';
 import '../data/group_providers.dart';
 import 'group_widgets.dart';
 import 'settle_up_sheet.dart';
 
-/// Sliver. Your line, the simplify switch, the settle-up plan, everyone's
-/// balance and the settlement history.
-class BalancesTab extends ConsumerWidget {
+/// Height of one diverging bar.
+const double _kBarHeight = 6;
+
+/// Sliver form of [BalancesView], for a `CustomScrollView`.
+class BalancesTab extends StatelessWidget {
   const BalancesTab({super.key, required this.groupId});
+
+  final String groupId;
+
+  @override
+  Widget build(BuildContext context) =>
+      SliverToBoxAdapter(child: BalancesView(groupId: groupId));
+}
+
+/// Everyone's balance as diverging bars from the centre (owed to the right,
+/// owing to the left), the simplify switch, the suggested transfers with
+/// Settle up / Remind, and the payment history.
+class BalancesView extends ConsumerWidget {
+  const BalancesView({super.key, required this.groupId});
 
   final String groupId;
 
@@ -28,88 +43,196 @@ class BalancesTab extends ConsumerWidget {
     final group = ref.watch(groupByIdProvider(groupId)).valueOrNull;
     final balances = ref.watch(groupBalancesProvider(groupId)).valueOrNull;
     final me = ref.watch(myMemberIdProvider(groupId)).valueOrNull;
-    final memberList = ref.watch(groupMembersProvider(groupId)).valueOrNull ??
+    final memberList =
+        ref.watch(groupMembersProvider(groupId)).valueOrNull ??
         const <GroupMemberRow>[];
     if (group == null || balances == null) {
-      return const SliverToBoxAdapter(child: SizedBox.shrink());
+      return const SizedBox(height: AppSpacing.tapTarget);
     }
     final members = {for (final m in memberList) m.id: m};
     final currency = currencyByCode(group.currency);
     final isOwner = members[me]?.role == 'owner';
-    final myNet = balances.net[me] ?? 0;
+    final shown = [
+      for (final m in memberList)
+        if (m.leftAt == null || (balances.net[m.id] ?? 0) != 0) m,
+    ];
+    final maxAbs = shown.fold<int>(
+      0,
+      (a, m) => (balances.net[m.id] ?? 0).abs() > a
+          ? (balances.net[m.id] ?? 0).abs()
+          : a,
+    );
 
-    return SliverList(
-      delegate: SliverChildListDelegate([
-        _YourLine(net: myNet, currency: currency),
-        const SizedBox(height: AppSpacing.lg),
-        _SimplifyRow(group: group, isOwner: isOwner),
-        const SectionHeader('How to settle up'),
-        const SizedBox(height: AppSpacing.sm),
-        if (balances.transfers.isEmpty)
-          const EmptyState(
-            icon: AppIcons.checkCircleOutline,
-            boxed: true,
-            compact: true,
-            title: 'Everyone’s settled up',
-          )
-        else
-          for (final t in balances.transfers)
-            _TransferRow(
-              groupId: groupId,
-              transfer: t,
-              members: members,
-              me: me,
-              currency: currency,
-            ),
-        const SizedBox(height: AppSpacing.xl),
-        const SectionHeader('Everyone'),
-        const SizedBox(height: AppSpacing.sm),
-        for (final m in memberList)
-          if (m.leftAt == null || (balances.net[m.id] ?? 0) != 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(nameOf(m.id, members, me: me),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.body
-                            .copyWith(color: context.ink)),
-                  ),
-                  PositionLine(
-                    net: balances.net[m.id] ?? 0,
-                    currency: currency,
-                    short: true,
-                  ),
-                ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GroupedSection(
+          header: 'Everyone',
+          dividerIndent: AppSpacing.md,
+          children: [
+            for (final m in shown)
+              _DivergingRow(
+                name: nameOf(m.id, members, me: me),
+                net: balances.net[m.id] ?? 0,
+                maxAbs: maxAbs,
+                currency: currency,
               ),
-            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        GroupedSection(
+          header: 'How to settle up',
+          dividerIndent: AppSpacing.md,
+          children: [
+            if (balances.transfers.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Row(
+                  children: [
+                    Icon(
+                      AppIcons.checkCircleOutline,
+                      size: AppIconSize.md,
+                      color: context.palette.label,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Everyone’s settled up',
+                        style: AppTextStyles.rowTitle.copyWith(
+                          color: context.palette.label,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              for (final t in balances.transfers)
+                _TransferRow(
+                  group: group,
+                  transfer: t,
+                  members: members,
+                  me: me,
+                  currency: currency,
+                ),
+            _SimplifyRow(group: group, isOwner: isOwner),
+          ],
+        ),
         _SettlementHistory(
-            groupId: groupId, members: members, me: me, currency: currency),
-      ]),
+          groupId: groupId,
+          members: members,
+          me: me,
+          currency: currency,
+        ),
+      ],
     );
   }
 }
 
-class _YourLine extends StatelessWidget {
-  const _YourLine({required this.net, required this.currency});
+/// Name, a bar growing from the centre (right = is owed, left = owes), and
+/// the signed amount. The bar is ink either way; the sign and the word carry
+/// the meaning, the amount's colour repeats it.
+class _DivergingRow extends StatelessWidget {
+  const _DivergingRow({
+    required this.name,
+    required this.net,
+    required this.maxAbs,
+    required this.currency,
+  });
+
+  final String name;
   final int net;
+  final int maxAbs;
   final CurrencyOption currency;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: p.hairline),
+    final f = maxAbs == 0 ? 0.0 : net.abs() / maxAbs;
+    Widget half({required bool right, required bool filled}) => Expanded(
+      child: Align(
+        alignment: right
+            ? AlignmentDirectional.centerStart
+            : AlignmentDirectional.centerEnd,
+        child: FractionallySizedBox(
+          widthFactor: filled ? f : 0,
+          child: Container(
+            height: _kBarHeight,
+            decoration: BoxDecoration(
+              color: p.label,
+              borderRadius: BorderRadius.circular(AppRadii.pill),
+            ),
+          ),
+        ),
       ),
-      child: PositionLine(
-          net: net, currency: currency, style: AppTextStyles.rowTitle),
+    );
+    final spoken = net == 0
+        ? '$name, settled'
+        : net > 0
+        ? '$name is owed ${formatMoney(net, currency)}'
+        : '$name owes ${formatMoney(-net, currency)}';
+
+    return Semantics(
+      label: spoken,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.md,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.rowTitle.copyWith(color: p.label),
+              ),
+            ),
+            Expanded(
+              flex: 4,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Row(
+                    children: [
+                      half(right: false, filled: net < 0),
+                      half(right: true, filled: net > 0),
+                    ],
+                  ),
+                  // The zero line.
+                  Container(
+                    width: kHairlineWidth * 2,
+                    height: AppSpacing.lg,
+                    color: p.labelTertiary,
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: net == 0
+                    ? Text(
+                        'settled',
+                        style: AppTextStyles.rowDetail.copyWith(
+                          color: p.labelSecondary,
+                        ),
+                      )
+                    : AppMoneyText(
+                        minor: net.abs(),
+                        currency: currency,
+                        tone: net > 0 ? MoneyTone.positive : MoneyTone.negative,
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -122,24 +245,30 @@ class _SimplifyRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    return MergeSemantics(
-      child: SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        value: group.simplifyDebts,
-        onChanged: isOwner
-            ? (v) {
-                AppHaptics.selection();
-                ref.read(databaseProvider).setSimplifyDebts(group.id, v);
-              }
-            : null,
-        title: Text('Simplify debts',
-            style: AppTextStyles.body
-                .copyWith(color: p.label, fontWeight: FontWeight.w600)),
-        subtitle: Text(
-          isOwner
-              ? 'Fewer payments, but people may pay someone they didn’t split with.'
-              : 'Fewer payments, but people may pay someone they didn’t split with. Only the group owner can change this.',
-          style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+    // A ListTile paints on the nearest Material; the grouped card is a
+    // DecoratedBox, so give it a transparent one of its own.
+    return Material(
+      type: MaterialType.transparency,
+      child: MergeSemantics(
+        child: SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          value: group.simplifyDebts,
+          onChanged: isOwner
+              ? (v) {
+                  AppHaptics.selection();
+                  ref.read(databaseProvider).setSimplifyDebts(group.id, v);
+                }
+              : null,
+          title: Text(
+            'Simplify debts',
+            style: AppTextStyles.rowTitle.copyWith(color: p.label),
+          ),
+          subtitle: Text(
+            isOwner
+                ? 'Fewer payments, but people may pay someone they didn’t split with.'
+                : 'Fewer payments, but people may pay someone they didn’t split with. Only the group owner can change this.',
+            style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+          ),
         ),
       ),
     );
@@ -148,14 +277,14 @@ class _SimplifyRow extends ConsumerWidget {
 
 class _TransferRow extends ConsumerWidget {
   const _TransferRow({
-    required this.groupId,
+    required this.group,
     required this.transfer,
     required this.members,
     required this.me,
     required this.currency,
   });
 
-  final String groupId;
+  final GroupRow group;
   final Transfer transfer;
   final Map<String, GroupMemberRow> members;
   final String? me;
@@ -168,66 +297,95 @@ class _TransferRow extends ConsumerWidget {
     final to = nameOf(transfer.to, members, me: me);
     final money = formatMoney(transfer.amountMinor, currency);
     final mine = me != null && (transfer.from == me || transfer.to == me);
+    final toMe = me != null && transfer.to == me;
 
-    return Semantics(
-      label: '$from ${from == 'You' ? 'pay' : 'pays'} $to $money',
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-        child: Row(
-          children: [
-            Expanded(
-              child: ExcludeSemantics(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(from,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.body.copyWith(
-                              color: p.label, fontWeight: FontWeight.w600)),
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpacing.md,
+        end: AppSpacing.xs,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              label: '$from ${from == 'You' ? 'pay' : 'pays'} $to $money',
+              excludeSemantics: true,
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      from,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.rowTitle.copyWith(color: p.label),
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                      child: Icon(AppIcons.arrowForward, size: AppIconSize.sm),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
                     ),
-                    Flexible(
-                      child: Text(to,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.body.copyWith(
-                              color: p.label, fontWeight: FontWeight.w600)),
+                    child: Icon(
+                      AppIcons.arrowForward,
+                      size: AppIconSize.sm,
+                      color: p.labelSecondary,
                     ),
-                    const SizedBox(width: AppSpacing.md),
-                    Text(money,
-                        style: AppTextStyles.body.copyWith(
-                            color: p.label, fontWeight: FontWeight.w700)),
-                  ],
-                ),
+                  ),
+                  Flexible(
+                    child: Text(
+                      to,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.rowTitle.copyWith(color: p.label),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    money,
+                    style: AppTextStyles.amount.copyWith(color: p.label),
+                  ),
+                ],
               ),
             ),
-            if (mine)
-              TextButton(
-                style: TextButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.tapTarget)),
-                onPressed: () {
-                  AppHaptics.light();
-                  showSettleUpSheet(
-                    context,
-                    groupId: groupId,
-                    fromId: transfer.from,
-                    toId: transfer.to,
-                    fromName: from,
-                    toName: to,
-                    amountMinor: transfer.amountMinor,
-                    currency: currency,
-                  );
-                },
-                child: const Text('Settle up'),
-              )
-            else
-              const SizedBox(height: AppSpacing.tapTarget),
-          ],
-        ),
+          ),
+          if (toMe)
+            IconButton(
+              tooltip: 'Remind $from',
+              onPressed: () => remindPeople(
+                context,
+                ref,
+                groupName: group.name,
+                lines: ['$from: $money'],
+              ),
+              icon: Icon(
+                AppIcons.share,
+                size: AppIconSize.dense,
+                color: p.label,
+              ),
+            ),
+          if (mine)
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: p.label,
+                minimumSize: const Size(0, AppSpacing.tapTarget),
+              ),
+              onPressed: () {
+                AppHaptics.light();
+                showSettleUpSheet(
+                  context,
+                  groupId: group.id,
+                  fromId: transfer.from,
+                  toId: transfer.to,
+                  fromName: from,
+                  toName: to,
+                  amountMinor: transfer.amountMinor,
+                  currency: currency,
+                );
+              },
+              child: const Text('Settle up'),
+            )
+          else
+            const SizedBox(height: AppSpacing.tapTarget),
+        ],
       ),
     );
   }
@@ -248,58 +406,75 @@ class _SettlementHistory extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final list = ref.watch(groupSettlementsProvider(groupId)).valueOrNull ??
+    final list =
+        ref.watch(groupSettlementsProvider(groupId)).valueOrNull ??
         const <SettlementRow>[];
     if (list.isEmpty) return const SizedBox.shrink();
     final p = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: AppSpacing.xl),
-        const SectionHeader('Payments recorded'),
-        const SizedBox(height: AppSpacing.sm),
-        for (final s in list)
-          Row(
-            children: [
-              const Icon(AppIcons.swap, size: AppIconSize.md),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${nameOf(s.fromMemberId, members, me: me)} paid ${nameOf(s.toMemberId, members, me: me)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.body.copyWith(color: p.label),
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xl),
+      child: GroupedSection(
+        header: 'Payments recorded',
+        dividerIndent: AppSpacing.md,
+        children: [
+          for (final s in list)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpacing.md,
+                top: AppSpacing.xs,
+                bottom: AppSpacing.xs,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${nameOf(s.fromMemberId, members, me: me)} paid ${nameOf(s.toMemberId, members, me: me)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.rowTitle.copyWith(
+                            color: p.label,
+                          ),
+                        ),
+                        Text(
+                          formatShortDate(s.occurredAt),
+                          style: AppTextStyles.rowDetail.copyWith(
+                            color: p.labelSecondary,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(formatShortDate(s.occurredAt),
-                        style: AppTextStyles.caption
-                            .copyWith(color: p.labelSecondary)),
-                  ],
-                ),
+                  ),
+                  AppMoneyText(
+                    minor: s.amountMinor,
+                    currency: currency,
+                    showSign: false,
+                  ),
+                  IconButton(
+                    tooltip: 'Delete payment',
+                    icon: Icon(
+                      AppIcons.delete,
+                      size: AppIconSize.dense,
+                      color: p.labelSecondary,
+                    ),
+                    onPressed: () async {
+                      final ok = await confirmDestructive(
+                        context,
+                        title: 'Delete this payment?',
+                        message: 'Balances go back to what they were.',
+                      );
+                      if (ok) {
+                        await ref.read(databaseProvider).deleteSettlement(s.id);
+                      }
+                    },
+                  ),
+                ],
               ),
-              Text(formatMoney(s.amountMinor, currency),
-                  style: AppTextStyles.body.copyWith(
-                      color: p.label, fontWeight: FontWeight.w700)),
-              IconButton(
-                tooltip: 'Delete payment',
-                constraints: const BoxConstraints(
-                    minWidth: AppSpacing.tapTarget,
-                    minHeight: AppSpacing.tapTarget),
-                icon: Icon(AppIcons.delete, color: p.labelSecondary),
-                onPressed: () async {
-                  final ok = await confirmDestructive(context,
-                      title: 'Delete this payment?',
-                      message: 'Balances go back to what they were.');
-                  if (ok) {
-                    await ref.read(databaseProvider).deleteSettlement(s.id);
-                  }
-                },
-              ),
-            ],
-          ),
-      ],
+            ),
+        ],
+      ),
     );
   }
 }
