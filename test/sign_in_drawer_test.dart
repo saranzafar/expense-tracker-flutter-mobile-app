@@ -280,6 +280,11 @@ void main() {
 
       expect(find.text('Also back up to Drive?'), findsOneWidget);
       expect(find.text('Set up backup'), findsOneWidget);
+      // The island confirms the sign-in now; the offer is secondary.
+      final island = h.container.read(islandProvider);
+      expect(island, isA<IslandSaved>());
+      expect(island.semanticsLabel, 'Signed in. Groups unlocked');
+      expect(find.textContaining('Groups are unlocked'), findsNothing);
       // The code is spent: there is no back arrow to the code step.
       expect(find.byTooltip('Back'), findsNothing);
       expect(h.completed, isFalse);

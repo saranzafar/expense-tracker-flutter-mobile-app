@@ -20,10 +20,11 @@ const kResendSeconds = 60;
 /// Opens the sign-in drawer: method (Google first, then email) → email →
 /// 6-digit code. Resolves true once a session exists, null when dismissed.
 ///
-/// On success the island says "Signed in · Groups unlocked". With
-/// [offerBackup], and Drive backup not already on, the drawer ends on a
-/// "Also back up to Drive?" step instead of closing: offered, never done
-/// automatically, because Groups sign-in must not turn backup on.
+/// The island says "Signed in · Groups unlocked" the moment the session
+/// exists, so it is the confirmation even when the drawer stays open. With
+/// [offerBackup], and Drive backup not already on, the drawer then ends on a
+/// secondary "Also back up to Drive?" step instead of closing: offered, never
+/// done automatically, because Groups sign-in must not turn backup on.
 Future<bool?> showSignInSheet(
   BuildContext context, {
   bool offerBackup = false,
@@ -33,6 +34,9 @@ Future<bool?> showSignInSheet(
   final flow = SignInFlow(
     container.read(accountRepoProvider)!,
     offerBackup: offerBackup && !container.read(backupPrefsProvider).enabled,
+    onSignedIn: () => container
+        .read(islandProvider.notifier)
+        .showSaved('Signed in', subtitle: 'Groups unlocked'),
   );
   final outcome = await showFamilyDrawer<SignInOutcome>(
     context,
@@ -43,9 +47,6 @@ Future<bool?> showSignInSheet(
   // A session can exist even when the drawer was dismissed from the backup
   // offer (✕, scrim, back): the sign-in itself already happened.
   if (!flow.signedIn) return null;
-  container
-      .read(islandProvider.notifier)
-      .showSaved('Signed in', subtitle: 'Groups unlocked');
   if (outcome == SignInOutcome.setUpBackup) {
     unawaited(navigator.push(AppRoute.page<void>(const BackupPage())));
   }
@@ -67,10 +68,14 @@ enum SignInStep { method, email, code, backup }
 /// timer that [stop] cancels.
 @visibleForTesting
 class SignInFlow extends ChangeNotifier {
-  SignInFlow(this._repo, {this.offerBackup = false});
+  SignInFlow(this._repo, {this.offerBackup = false, this.onSignedIn});
 
   final AccountRepo _repo;
   final bool offerBackup;
+
+  /// Runs once, when the session first exists: before the backup offer, so
+  /// the island confirms the sign-in rather than the drawer.
+  final VoidCallback? onSignedIn;
 
   String email = '';
   String code = '';
@@ -164,6 +169,7 @@ class SignInFlow extends ChangeNotifier {
     signedIn = true;
     _timer?.cancel();
     AppHaptics.success();
+    onSignedIn?.call();
     if (offerBackup) {
       // No way back from here: the code is spent and the session exists.
       c.replace(SignInStep.backup.index);
@@ -301,12 +307,11 @@ List<FamilyDrawerStep<SignInOutcome>> signInSteps(SignInFlow flow) {
     FamilyDrawerStep(
       title: 'Also back up to Drive?',
       builder: (context, c) => const _Body(
-        lead: 'Signed in. Groups are unlocked.',
+        lead: 'Optional. Drive backup is separate from Groups.',
         children: [
           _Note(
-            'Drive backup is separate from Groups and stays off until you '
-            'turn it on. It keeps a copy of your records in your own Google '
-            'Drive.',
+            'It stays off until you turn it on, and keeps a copy of your '
+            'records in your own Google Drive.',
           ),
         ],
       ),
