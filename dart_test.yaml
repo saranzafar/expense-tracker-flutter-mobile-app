@@ -1,0 +1,5 @@
+tags:
+  # Design-QA renders (test/visual). Skipped in the normal suite; run with
+  #   flutter test --run-skipped -t golden test/visual
+  golden:
+    skip: "Design-QA render; run with --run-skipped -t golden"
