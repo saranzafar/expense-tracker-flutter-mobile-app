@@ -6,6 +6,7 @@ import '../../../core/theme.dart';
 import '../../../data/database.dart';
 import '../../groups/ui/split_editor_sheet.dart';
 import '../../shared/category_glyph.dart';
+import '../../shared/segment_line.dart';
 
 /// "Equally among 5 · you lent Rs 800": how the bill is divided and what it
 /// means for you, following the payer like the split step's outcome line
@@ -289,9 +290,9 @@ class _OutcomeLine extends StatelessWidget {
     final o = splitOutcome(draft, totalMinor, myId, paidById, currency);
     final people = res.shares!.values.where((v) => v > 0).length;
     final paid = '$payerName paid ${formatMoney(totalMinor, currency)}';
-    final InlineSpan detail;
+    final InlineSpan? detail;
     if (o == null) {
-      detail = const TextSpan(text: '');
+      detail = null;
     } else if (o.iPaid) {
       detail = o.lent > 0
           ? TextSpan(
@@ -305,15 +306,16 @@ class _OutcomeLine extends StatelessWidget {
               style: base.copyWith(color: p.negative))
           : const TextSpan(text: "you're not in this split");
     }
-    return Text.rich(
-      TextSpan(
-        style: base,
-        children: [
-          TextSpan(text: '$paid · '),
-          detail,
-          TextSpan(text: ' · $people ${people == 1 ? 'person' : 'people'}'),
-        ],
-      ),
+    // Each part wraps as a unit: "4 people" must not leave "people" alone
+    // on the second line.
+    return SegmentLine(
+      key: const ValueKey('split-outcome-line'),
+      style: base,
+      segments: [
+        TextSpan(text: paid),
+        ?detail,
+        TextSpan(text: '$people ${people == 1 ? 'person' : 'people'}'),
+      ],
     );
   }
 }

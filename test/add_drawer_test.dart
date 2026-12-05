@@ -18,6 +18,7 @@ import 'package:xpense_traker/features/records/ui/add_record_sheet.dart';
 import 'package:xpense_traker/features/records/ui/amount_keypad.dart';
 import 'package:xpense_traker/features/records/ui/record_form_page.dart';
 import 'package:xpense_traker/features/shared/island/island.dart';
+import 'package:xpense_traker/features/shared/monogram_avatar.dart';
 
 class _FixedCurrency extends CurrencyNotifier {
   _FixedCurrency(this.code);
@@ -387,6 +388,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('split-weight-2')), findsOneWidget);
       expect(find.byKey(const ValueKey('split-weight-1')), findsOneWidget);
+      // A bottom-right corner badge, off the centred initial (it used to sit
+      // on the top edge and cover the letter).
+      final badgeKey = find.byKey(const ValueKey('split-weight-2'));
+      final strip = find
+          .ancestor(of: badgeKey, matching: find.byType(Stack))
+          .first;
+      final badge = tester.getRect(badgeKey);
+      final avatar = tester.getRect(find
+          .descendant(of: strip, matching: find.byType(MonogramAvatar))
+          .first);
+      final initial = tester.getRect(find
+          .descendant(
+              of: strip,
+              matching: find.descendant(
+                  of: find.byType(MonogramAvatar),
+                  matching: find.byType(Text)))
+          .first);
+      // The test font's glyphs are full squares, so the badge may graze the
+      // initial's line box at the corner; its centre must sit below and to
+      // the right of the letter.
+      expect(badge.center.dx, greaterThan(initial.right),
+          reason: 'badge $badge sits over the initial $initial');
+      expect(badge.center.dy, greaterThan(initial.bottom),
+          reason: 'badge $badge sits over the initial $initial');
+      expect(badge.bottom, greaterThan(avatar.bottom));
+      expect(badge.right, greaterThan(avatar.right));
       // The proportion bar paints (it used to lay out 0dp tall).
       expect(tester.getSize(find.byType(ProportionBar)).height, greaterThan(0));
       final segs = find.descendant(
