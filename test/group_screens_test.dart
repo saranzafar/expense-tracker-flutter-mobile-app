@@ -4,13 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xpense_traker/core/balances.dart';
 import 'package:xpense_traker/core/category_icons.dart';
+import 'package:xpense_traker/core/currency.dart';
 import 'package:xpense_traker/core/theme.dart';
 import 'package:xpense_traker/data/database.dart';
 import 'package:xpense_traker/data/providers.dart';
 import 'package:xpense_traker/features/groups/data/group_providers.dart';
 import 'package:xpense_traker/features/groups/ui/group_detail_page.dart';
 import 'package:xpense_traker/features/groups/ui/group_ledger.dart';
+import 'package:xpense_traker/features/groups/ui/group_widgets.dart';
 import 'package:xpense_traker/features/groups/ui/settle_up_sheet.dart';
 
 /// Flat 4B: me (m1, owner), Ali, Sara. I paid 3,000 for Dinner split three
@@ -187,5 +190,63 @@ void main() {
     expect(find.text('JazzCash'), findsNothing);
     await finish(t);
     await db.close();
+  });
+  testWidgets(
+    'settle amount for a PKR debt with a fraction is whole and grouped',
+    (t) async {
+      final db = await seed();
+      await t.pumpWidget(
+        host(
+          db,
+          Builder(
+            builder: (c) => Scaffold(
+              body: TextButton(
+                onPressed: () => showSettleUpSheet(
+                  c,
+                  groupId: 'g1',
+                  fromId: 'm2',
+                  toId: 'm1',
+                  fromName: 'Ali',
+                  toName: 'You',
+                  amountMinor: 325714,
+                  currency: currencyByCode('PKR'),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('open'));
+      await settle(t);
+      final field = find.byType(TextField);
+      expect(t.widget<TextField>(field).controller!.text, '3,257');
+      expect(
+        find.text('Full balance · edit to record part of it'),
+        findsOneWidget,
+      );
+      // Retyping the rounded balance still means the whole (exact) debt.
+      await t.enterText(field, '3257');
+      await settle(t);
+      expect(t.widget<TextField>(field).controller!.text, '3,257');
+      expect(
+        find.text('Full balance · edit to record part of it'),
+        findsOneWidget,
+      );
+      await t.enterText(field, '3000');
+      await settle(t);
+      expect(t.widget<TextField>(field).controller!.text, '3,000');
+      expect(find.text('Part of Rs 3,257'), findsOneWidget);
+      await finish(t);
+      await db.close();
+    },
+  );
+
+  test('suggested transfers sort largest first, stable on ties', () {
+    const a = Transfer(from: 'h', to: 'me', amountMinor: 257143);
+    const b = Transfer(from: 's', to: 'me', amountMinor: 188571);
+    const c = Transfer(from: 'a', to: 'me', amountMinor: 325714);
+    const d = Transfer(from: 'b', to: 'me', amountMinor: 188571);
+    expect([a, b, c, d]..sort(compareTransfersLargestFirst), [c, a, d, b]);
   });
 }

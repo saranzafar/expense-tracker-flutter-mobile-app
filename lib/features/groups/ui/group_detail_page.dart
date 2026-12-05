@@ -422,10 +422,11 @@ class _Hero extends ConsumerWidget {
               semanticsPrefix: label,
             ),
           ),
+          const SizedBox(height: AppSpacing.xs),
           Text(
-            'Spent ${maskedMoney(ledger.spent, cur, hidden)} · you paid '
-            '${maskedMoney(ledger.paidBy(me), cur, hidden)} · your share '
-            '${maskedMoney(ledger.shareOf(me), cur, hidden)}',
+            'Spent ${_nb(maskedMoney(ledger.spent, cur, hidden))} · you paid '
+            '${_nb(maskedMoney(ledger.paidBy(me), cur, hidden))} · your share '
+            '${_nb(maskedMoney(ledger.shareOf(me), cur, hidden))}',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
@@ -889,3 +890,7 @@ class _SettlementRow extends StatelessWidget {
     );
   }
 }
+
+/// Non-breaking spaces inside one amount, so "Rs 1,886" never wraps between
+/// the symbol and the digits.
+String _nb(String money) => money.replaceAll(' ', '\u{a0}');

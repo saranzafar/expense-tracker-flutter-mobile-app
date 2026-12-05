@@ -194,21 +194,31 @@ class _ExpenseDetail extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xxs),
-        Text(
-          effect > 0
-              ? '$payer paid · you lent ${formatMoney(effect, cur)}'
-              : effect < 0
-              ? '$payer paid · you borrowed ${formatMoney(-effect, cur)}'
-              : shares.containsKey(me)
-              ? '$payer paid · your share is covered'
-              : '$payer paid · you’re not in this one',
-          style: AppTextStyles.rowDetail.copyWith(
-            color: effect > 0
-                ? p.positive
-                : effect < 0
-                ? p.negative
-                : p.labelSecondary,
+        // Only the money fragment carries the colour; "$payer paid" is
+        // context, not money moving to or from you.
+        Text.rich(
+          TextSpan(
+            text: '$payer paid · ',
+            children: [
+              TextSpan(
+                text: effect > 0
+                    ? 'you lent ${formatMoney(effect, cur)}'
+                    : effect < 0
+                    ? 'you borrowed ${formatMoney(-effect, cur)}'
+                    : shares.containsKey(me)
+                    ? 'your share is covered'
+                    : 'you’re not in this one',
+                style: TextStyle(
+                  color: effect > 0
+                      ? p.positive
+                      : effect < 0
+                      ? p.negative
+                      : p.labelSecondary,
+                ),
+              ),
+            ],
           ),
+          style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
         ),
         const SizedBox(height: AppSpacing.lg),
         GroupedSection(
@@ -288,49 +298,56 @@ class _ExpenseActions extends ConsumerWidget {
         )
         ?.where((x) => x.id == expenseId)
         .firstOrNull;
-    return Row(
-      children: [
-        Expanded(
-          child: FillButton(
-            label: 'Delete for everyone',
-            destructive: true,
-            onPressed: e == null
-                ? null
-                : () async {
-                    final db = ref.read(databaseProvider);
-                    final sync = ref.read(groupSyncServiceProvider);
-                    final island = ref.read(islandProvider.notifier);
-                    final ok = await confirmDestructive(
-                      context,
-                      title: 'Delete for everyone?',
-                      message:
-                          'This removes the expense for every member of the group.',
-                      confirmLabel: 'Delete for everyone',
-                    );
-                    if (!ok) return;
-                    AppHaptics.warning();
-                    await db.deleteGroupExpense(e.id);
-                    unawaited(sync.drain().then<void>((_) {}, onError: (_) {}));
-                    island.showSaved('Deleted for everyone');
-                    controller.close();
-                  },
+    // The destructive label is long and must never read "Delete for ever…":
+    // it takes its natural width (up to 65%), Edit takes the rest.
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth * 0.65),
+            child: FillButton(
+              label: 'Delete for everyone',
+              destructive: true,
+              onPressed: e == null
+                  ? null
+                  : () async {
+                      final db = ref.read(databaseProvider);
+                      final sync = ref.read(groupSyncServiceProvider);
+                      final island = ref.read(islandProvider.notifier);
+                      final ok = await confirmDestructive(
+                        context,
+                        title: 'Delete for everyone?',
+                        message:
+                            'This removes the expense for every member of the group.',
+                        confirmLabel: 'Delete for everyone',
+                      );
+                      if (!ok) return;
+                      AppHaptics.warning();
+                      await db.deleteGroupExpense(e.id);
+                      unawaited(
+                        sync.drain().then<void>((_) {}, onError: (_) {}),
+                      );
+                      island.showSaved('Deleted for everyone');
+                      controller.close();
+                    },
+            ),
           ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: InkButton(
-            label: 'Edit',
-            onPressed: e == null
-                ? null
-                : () {
-                    AppHaptics.light();
-                    final db = ref.read(databaseProvider);
-                    controller.close();
-                    openGroupExpenseEditor(navigator, db, e);
-                  },
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: InkButton(
+              label: 'Edit',
+              onPressed: e == null
+                  ? null
+                  : () {
+                      AppHaptics.light();
+                      final db = ref.read(databaseProvider);
+                      controller.close();
+                      openGroupExpenseEditor(navigator, db, e);
+                    },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

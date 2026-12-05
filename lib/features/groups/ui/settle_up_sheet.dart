@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/balances.dart';
 import '../../../core/currency.dart';
@@ -83,6 +85,27 @@ Future<bool?> showSettleUpSheet(
 }
 
 typedef _Names = ({String from, String to});
+
+/// Digits only, regrouped on every edit ("3257" → "3,257"), caret at the end.
+class _GroupedDigitsFormatter extends TextInputFormatter {
+  _GroupedDigitsFormatter(this.format);
+  final NumberFormat format;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) return TextEditingValue.empty;
+    if (digits.length > 15) return oldValue;
+    final text = format.format(int.parse(digits));
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+}
 
 /// State shared by the steps of one settle-up flow.
 class _SettleFlow extends ChangeNotifier {
@@ -227,10 +250,12 @@ class _PickTransfer extends ConsumerWidget {
     }
     final cur = currencyByCode(group.currency);
     // Mine first: those are the ones I can settle with a clear conscience.
+    // Then largest first, the same order as the Balances tab.
     final transfers = [...balances.transfers]
       ..sort((a, b) {
         int mine(Transfer t) => t.from == me || t.to == me ? 0 : 1;
-        return mine(a) - mine(b);
+        final m = mine(a) - mine(b);
+        return m != 0 ? m : compareTransfersLargestFirst(a, b);
       });
 
     return Column(
@@ -313,9 +338,38 @@ class _AmountStep extends ConsumerStatefulWidget {
 
 class _AmountStepState extends ConsumerState<_AmountStep> {
   late final CurrencyOption _cur = _currency();
+  late final NumberFormat _grouping = NumberFormat.decimalPattern(_cur.locale);
   late final TextEditingController _amount = TextEditingController(
-    text: minorToInputText(widget.flow.transfer?.amountMinor ?? 0, _cur),
+    text: _inputText(widget.flow.transfer?.amountMinor ?? 0),
   );
+
+  /// Minor units are always 1/100 (see [formatMoney]), but a balance split
+  /// by shares can carry a fraction the currency doesn't have (Rs 3257.14).
+  /// A zero-decimal currency rounds to whole units, as [formatMoney] does.
+  int _roundToCurrency(int minor) =>
+      _cur.decimals == 0 ? ((minor + 50) ~/ 100) * 100 : minor;
+
+  /// Zero-decimal currencies get grouping ("3,257"); the formatter keeps it
+  /// while typing. Decimal currencies keep the plain edit text, because
+  /// their field accepts ',' as the decimal separator.
+  String _inputText(int minor) => _cur.decimals == 0
+      ? _grouping.format(_roundToCurrency(minor) ~/ 100)
+      : minorToInputText(minor, _cur);
+
+  List<TextInputFormatter> get _formatters => _cur.decimals == 0
+      ? [_GroupedDigitsFormatter(_grouping)]
+      : moneyInputFormatters(_cur);
+
+  /// The typed amount. Typing back the rounded full balance means the full
+  /// balance, so the exact debt (fraction included) is settled.
+  int? _parse(String s, Transfer t) {
+    final m = parseMoneyMinor(
+      _cur.decimals == 0 ? s.replaceAll(RegExp(r'\D'), '') : s,
+      _cur,
+    );
+    if (m != null && m == _roundToCurrency(t.amountMinor)) return t.amountMinor;
+    return m;
+  }
 
   CurrencyOption _currency() {
     final gid = widget.flow.groupId;
@@ -397,7 +451,7 @@ class _AmountStepState extends ConsumerState<_AmountStep> {
                     child: TextField(
                       controller: _amount,
                       keyboardType: moneyKeyboard(_cur),
-                      inputFormatters: moneyInputFormatters(_cur),
+                      inputFormatters: _formatters,
                       style: AppTextStyles.heroMoney.copyWith(
                         color: toMe ? p.positive : p.label,
                       ),
@@ -411,7 +465,7 @@ class _AmountStepState extends ConsumerState<_AmountStep> {
                         semanticCounterText: '',
                       ),
                       onChanged: (s) {
-                        final m = parseMoneyMinor(s, _cur);
+                        final m = _parse(s, t);
                         flow.set(amount: m, clearAmount: m == null);
                       },
                     ),

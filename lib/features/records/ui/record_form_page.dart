@@ -650,7 +650,7 @@ class RecordFormModel extends ChangeNotifier {
             ? (o.lent > 0 ? 'you lent ${formatMoney(o.lent, currency)}' : null)
             : (o.owe > 0 ? 'you owe ${formatMoney(o.owe, currency)}' : null);
     island.showSaved(name == null ? 'Split saved' : 'Split with $name',
-        subtitle: sub);
+        subtitle: sub, subtitlePositive: o != null && o.iPaid && o.lent > 0);
   }
 
   // ── Delete ──
