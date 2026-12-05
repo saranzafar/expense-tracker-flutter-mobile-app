@@ -71,9 +71,14 @@ class MoneyButton extends StatelessWidget {
     final p = context.palette;
     final bg = primary ? p.label : p.fill;
     final fg = primary ? p.onLabel : p.label;
+    // Two lines before an ellipsis: at large text scales "Add repayment" or
+    // "Record payment" in a half-width button would otherwise read as
+    // "Add repaym…". Put side-by-side buttons in an IntrinsicHeight row with
+    // stretch so a wrapped label does not leave its neighbour shorter.
     final text = Text(
       label,
-      maxLines: 1,
+      maxLines: 2,
+      textAlign: TextAlign.center,
       overflow: TextOverflow.ellipsis,
       style: AppTextStyles.button.copyWith(color: fg),
     );
@@ -85,7 +90,10 @@ class MoneyButton extends StatelessWidget {
         disabledBackgroundColor: p.fill,
         disabledForegroundColor: p.labelTertiary,
         minimumSize: const Size.fromHeight(AppSpacing.tapTarget),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.inner),
         ),

@@ -30,8 +30,8 @@ Future<void> markLoanSettledWithUndo(WidgetRef ref, RecordRow loan) async {
 }
 
 /// Opens the repayment drawer for [loan], saves the instalment and offers
-/// island undo (which deletes exactly that instalment; the loan re-opens if
-/// the instalment had settled it, see `deleteLoanPayment`).
+/// island undo (which deletes exactly that instalment and puts the loan's
+/// settled mark back as it was before the add).
 Future<void> addLoanRepayment(
   BuildContext context,
   WidgetRef ref,
@@ -53,6 +53,9 @@ Future<void> addLoanRepayment(
     saveLabel: 'Save repayment',
   );
   if (input == null) return;
+  final before = await (db.select(
+    db.records,
+  )..where((r) => r.id.equals(loan.id))).getSingleOrNull();
   await db.addLoanPayment(
     loanId: loan.id,
     amountMinor: input.amountMinor,
@@ -70,12 +73,23 @@ Future<void> addLoanRepayment(
   if (added == null) {
     island.showSaved(label);
   } else {
-    island.showUndo(label, () => db.deleteLoanPayment(added.id));
+    island.showUndo(label, () async {
+      await db.deleteLoanPayment(added.id);
+      if (before != null) {
+        await db.restoreLoanReturned(
+          loan.id,
+          returned: before.returned,
+          returnedAt: before.returnedAt,
+        );
+      }
+    });
   }
 }
 
-/// Deletes one instalment with island undo. Undo re-adds the same amount,
-/// note and date (a new row; nothing references instalment ids).
+/// Deletes one instalment with island undo. Undo puts back the original row
+/// (same id and createdAt) and the loan's settled mark as it was before the
+/// delete, so an auto-settled loan keeps its settle date and a forgiven one
+/// stays settled.
 Future<void> deleteLoanRepaymentWithUndo(
   WidgetRef ref,
   LoanPayment payment,
@@ -83,14 +97,16 @@ Future<void> deleteLoanRepaymentWithUndo(
   final db = ref.read(databaseProvider);
   final island = ref.read(islandProvider.notifier);
   final currency = ref.read(currencyProvider);
+  final loan = await (db.select(
+    db.records,
+  )..where((r) => r.id.equals(payment.loanId))).getSingleOrNull();
   await db.deleteLoanPayment(payment.id);
   island.showUndo(
     'Repayment ${formatMoney(payment.amountMinor, currency)} deleted',
-    () => db.addLoanPayment(
-      loanId: payment.loanId,
-      amountMinor: payment.amountMinor,
-      note: payment.note,
-      paidAt: payment.paidAt,
+    () => db.restoreLoanPayment(
+      payment,
+      loanReturned: loan?.returned ?? false,
+      loanReturnedAt: loan?.returnedAt,
     ),
   );
 }

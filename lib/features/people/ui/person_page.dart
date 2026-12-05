@@ -238,20 +238,26 @@ class PersonPage extends ConsumerWidget {
           showSettleUpDrawer(context, groupId: groupToSettle.groupId);
     }
 
-    final buttons = Row(
-      children: [
-        Expanded(
-          child: MoneyButton(label: 'Record payment', onPressed: recordPayment),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: MoneyButton(
-            primary: false,
-            label: 'Send reminder',
-            onPressed: total > 0 ? () => _remind(s, currency) : null,
+    final buttons = IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: MoneyButton(
+              label: 'Record payment',
+              onPressed: recordPayment,
+            ),
           ),
-        ),
-      ],
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: MoneyButton(
+              primary: false,
+              label: 'Send reminder',
+              onPressed: total > 0 ? () => _remind(s, currency) : null,
+            ),
+          ),
+        ],
+      ),
     );
 
     return [

@@ -720,6 +720,24 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// Undo for [deleteLoanPayment]: puts [payment] back as it was (same id and
+  /// createdAt) and the loan's settled mark exactly as it was before the
+  /// delete, rather than re-deriving it from the new total.
+  Future<void> restoreLoanPayment(
+    LoanPayment payment, {
+    required bool loanReturned,
+    required DateTime? loanReturnedAt,
+  }) async {
+    await transaction(() async {
+      await into(loanPayments).insertOnConflictUpdate(payment);
+      await restoreLoanReturned(
+        payment.loanId,
+        returned: loanReturned,
+        returnedAt: loanReturnedAt,
+      );
+    });
+  }
+
   Future<void> deleteLoanPayment(String paymentId) async {
     await transaction(() async {
       final pay = await (select(loanPayments)
@@ -727,9 +745,7 @@ class AppDatabase extends _$AppDatabase {
           .getSingleOrNull();
       if (pay == null) return;
       await (delete(loanPayments)..where((p) => p.id.equals(paymentId))).go();
-      // Removing an instalment can drop a settled loan back below its
-      // principal, so the settled mark has to be re-evaluated both ways.
-      await _settleIfCovered(pay.loanId);
+      await _reopenIfUncovered(pay.loanId, removedMinor: pay.amountMinor);
     });
   }
 
@@ -743,18 +759,40 @@ class AppDatabase extends _$AppDatabase {
     return row.read(total) ?? 0;
   }
 
+  /// Settles an open loan once its instalments cover the principal. Never
+  /// re-opens: a loan settled early by [markLoanReturned] (the rest forgiven)
+  /// stays settled whatever is added to it.
   Future<void> _settleIfCovered(String loanId) async {
     final loan = await (select(records)..where((r) => r.id.equals(loanId)))
         .getSingleOrNull();
-    if (loan == null) return;
+    if (loan == null || loan.returned) return;
     final repaid = await repaidTotal(loanId);
-    final covered = repaid >= loan.amountMinor;
-    if (covered == loan.returned) return;
+    if (repaid < loan.amountMinor) return;
     await (update(records)..where((r) => r.id.equals(loanId))).write(
       RecordsCompanion(
-        returned: Value(covered),
-        returnedAt: Value(covered ? DateTime.now() : null),
+        returned: const Value(true),
+        returnedAt: Value(DateTime.now()),
       ),
+    );
+  }
+
+  /// Re-opens a settled loan that removing [removedMinor] of instalments has
+  /// dropped below its principal, but only when the instalments covered it
+  /// before the removal (the settle was, or could have been, automatic). A
+  /// loan settled while still short was forgiven by hand, and that mark is
+  /// never overridden.
+  Future<void> _reopenIfUncovered(
+    String loanId, {
+    required int removedMinor,
+  }) async {
+    final loan = await (select(records)..where((r) => r.id.equals(loanId)))
+        .getSingleOrNull();
+    if (loan == null || !loan.returned) return;
+    final repaid = await repaidTotal(loanId);
+    final wasCovered = repaid + removedMinor >= loan.amountMinor;
+    if (!wasCovered || repaid >= loan.amountMinor) return;
+    await (update(records)..where((r) => r.id.equals(loanId))).write(
+      const RecordsCompanion(returned: Value(false), returnedAt: Value(null)),
     );
   }
 

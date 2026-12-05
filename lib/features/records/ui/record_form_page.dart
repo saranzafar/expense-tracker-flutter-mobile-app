@@ -600,7 +600,7 @@ class RecordFormModel extends ChangeNotifier {
     final d = draft ??
         SplitDraft.equal(
             members.where((m) => m.leftAt == null).map((m) => m.id));
-    final result = d.evaluate(minor);
+    final result = d.evaluate(minor, stepMinor: splitStepMinor(currency));
     if (!result.isOk) {
       // The split step shows what is wrong, in place.
       nav.toSplit();
@@ -639,7 +639,7 @@ class RecordFormModel extends ChangeNotifier {
     final groups = container.read(groupsProvider).valueOrNull ?? const [];
     final name =
         groups.where((g) => g.id == gid).map((g) => g.name).firstOrNull;
-    final o = splitOutcome(d, minor, myId, paidBy);
+    final o = splitOutcome(d, minor, myId, paidBy, currency);
     final sub = o == null
         ? null
         : o.iPaid
@@ -1035,7 +1035,10 @@ class _SplitCard extends ConsumerWidget {
     ref.watch(currencyProvider);
     final currency = form.currency;
     final total = form.amountMinor;
-    final res = s.draft.evaluate(total);
+    final res = s.draft.evaluate(
+      total,
+      stepMinor: splitStepMinor(currency),
+    );
     final mine = s.myId == null ? null : res.shares?[s.myId];
     final name =
         groups.where((g) => g.id == groupId).map((g) => g.name).firstOrNull ??
@@ -1130,7 +1133,10 @@ class RecordSplitActions extends ConsumerWidget {
           final ok = gid != null &&
               _resolveSplit(ref, form, gid)
                   .draft
-                  .evaluate(form.amountMinor)
+                  .evaluate(
+                    form.amountMinor,
+                    stepMinor: splitStepMinor(form.currency),
+                  )
                   .isOk;
           return Row(
             children: [
