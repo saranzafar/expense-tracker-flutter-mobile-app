@@ -1032,31 +1032,36 @@ class _SummaryStrip extends ConsumerWidget {
             }
 
             final rowScale = fit(4);
-            final grid = scaler.scale(1) > _gridTextScale ||
-                rowScale < _minRowScale;
+            final grid =
+                scaler.scale(1) > _gridTextScale || rowScale < _minRowScale;
             final scale = grid ? fit(2) : rowScale;
             final style = base.copyWith(fontSize: base.fontSize! * scale);
             final valueHeight = measure('0', style).height;
 
             Widget cell(String label, Widget value) => Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.caption
-                          .copyWith(color: p.labelSecondary),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // The value carries the label ("In, Rs 222,500"), so
+                // the caption above it is not a second stop.
+                ExcludeSemantics(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.caption.copyWith(
+                      color: p.labelSecondary,
                     ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    SizedBox(
-                      height: valueHeight,
-                      child: Center(
-                        child: FittedBox(fit: BoxFit.scaleDown, child: value),
-                      ),
-                    ),
-                  ],
-                );
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                SizedBox(
+                  height: valueHeight,
+                  child: Center(
+                    child: FittedBox(fit: BoxFit.scaleDown, child: value),
+                  ),
+                ),
+              ],
+            );
 
             final cells = [
               cell(
@@ -1090,19 +1095,26 @@ class _SummaryStrip extends ConsumerWidget {
               ),
               cell(
                 'Count',
-                Text('${totals.count}', style: style.copyWith(color: p.label)),
+                Semantics(
+                  label: 'Count, ${totals.count}',
+                  excludeSemantics: true,
+                  child: Text(
+                    '${totals.count}',
+                    style: style.copyWith(color: p.label),
+                  ),
+                ),
               ),
             ];
 
             Widget row(List<Widget> items) => Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < items.length; i++) ...[
-                      if (i > 0) const SizedBox(width: gutter),
-                      Expanded(child: items[i]),
-                    ],
-                  ],
-                );
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < items.length; i++) ...[
+                  if (i > 0) const SizedBox(width: gutter),
+                  Expanded(child: items[i]),
+                ],
+              ],
+            );
 
             if (!grid) return row(cells);
             return Column(
@@ -1118,7 +1130,6 @@ class _SummaryStrip extends ConsumerWidget {
       ),
     );
   }
-
 }
 
 // ── Sticky day header ─────────────────────────────────────────────────────────
@@ -1163,13 +1174,17 @@ class _DayHeader extends SliverPersistentHeaderDelegate {
         ),
         child: Align(
           alignment: Alignment.bottomCenter,
-          child: SectionHeader(
-            label,
-            trailing: AppMoneyText(
-              minor: total,
-              tone: tone,
-              showSign: total != 0,
-              style: AppTextStyles.sectionHeader,
+          // One node per day ("Today, minus Rs 20,736"), not a title and a
+          // stray amount that a screen reader reads as two stops.
+          child: MergeSemantics(
+            child: SectionHeader(
+              label,
+              trailing: AppMoneyText(
+                minor: total,
+                tone: tone,
+                showSign: total != 0,
+                style: AppTextStyles.sectionHeader,
+              ),
             ),
           ),
         ),
