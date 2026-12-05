@@ -22,8 +22,8 @@ import '../../backup/ui/backup_page.dart';
 import '../../groups/data/group_providers.dart';
 import '../../shared/app_dialogs.dart';
 import '../../shared/app_list_row.dart';
-import '../../shared/app_sheet.dart';
 import '../../shared/category_glyph.dart';
+import '../../shared/family_drawer.dart';
 import '../../shared/grouped_section.dart';
 import '../../shared/island/island.dart';
 import '../../shared/large_title_scaffold.dart';
@@ -50,35 +50,31 @@ class SettingsPage extends ConsumerWidget {
       backLabel: 'Home',
       bottomPadding: AppSpacing.xxxl,
       slivers: [
-        SliverList.list(children: [
-          const _ProfileCard(),
-          _gap,
-          const _AppearanceSection(),
-          _gap,
-          const _MoneySection(),
-          if (groupsOn) ...[
+        SliverList.list(
+          children: [
+            const _ProfileCard(),
             _gap,
-            // The account feature owns the rows (remembered accounts, switch,
-            // "+ Add account"); Settings only frames them.
-            const GroupedSection(
-              header: 'Accounts',
-              dividerIndent: 0,
-              children: [AccountTile()],
-            ),
-          ],
-          _gap,
-          const _BackupSection(),
-          _gap,
-          const _AboutSection(),
-          if (signedIn) ...[
+            const _AppearanceSection(),
             _gap,
-            const _SessionSection(),
-          ],
-          if (kDebugMode) ...[
+            const _MoneySection(),
+            if (groupsOn) ...[
+              _gap,
+              // The account feature owns the rows (remembered accounts, switch,
+              // "+ Add account"); Settings only frames them.
+              const GroupedSection(
+                header: 'Accounts',
+                dividerIndent: 0,
+                children: [AccountTile()],
+              ),
+            ],
             _gap,
-            const _DeveloperSection(),
+            const _BackupSection(),
+            _gap,
+            const _AboutSection(),
+            if (signedIn) ...[_gap, const _SessionSection()],
+            if (kDebugMode) ...[_gap, const _DeveloperSection()],
           ],
-        ]),
+        ),
       ],
     );
   }
@@ -167,14 +163,18 @@ class _ProfileCard extends ConsumerWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.title.copyWith(
-                                    color: name.isEmpty
-                                        ? p.labelSecondary
-                                        : p.label),
+                                  color: name.isEmpty
+                                      ? p.labelSecondary
+                                      : p.label,
+                                ),
                               ),
                             ),
                             const SizedBox(width: AppSpacing.tight),
-                            Icon(AppIcons.edit,
-                                size: AppIconSize.xs, color: p.labelSecondary),
+                            Icon(
+                              AppIcons.edit,
+                              size: AppIconSize.xs,
+                              color: p.labelSecondary,
+                            ),
                           ],
                         ),
                         if (emailLine.isNotEmpty) ...[
@@ -183,8 +183,9 @@ class _ProfileCard extends ConsumerWidget {
                             emailLine,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.rowDetail
-                                .copyWith(color: p.labelSecondary),
+                            style: AppTextStyles.rowDetail.copyWith(
+                              color: p.labelSecondary,
+                            ),
                           ),
                         ],
                         const SizedBox(height: AppSpacing.xxs),
@@ -192,8 +193,9 @@ class _ProfileCard extends ConsumerWidget {
                           status,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.caption
-                              .copyWith(color: p.labelSecondary),
+                          style: AppTextStyles.caption.copyWith(
+                            color: p.labelSecondary,
+                          ),
                         ),
                       ],
                     ),
@@ -243,9 +245,13 @@ class _AppearanceSection extends ConsumerWidget {
         AppListRow(
           leading: const CategoryGlyph(icon: AppIcons.money),
           title: 'Currency',
-          trailing: Text(currency.code,
-              style: AppTextStyles.rowTitle.copyWith(
-                  color: p.labelSecondary, fontWeight: FontWeight.w500)),
+          trailing: Text(
+            currency.code,
+            style: AppTextStyles.rowTitle.copyWith(
+              color: p.labelSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
           showChevron: true,
           onTap: () => _openCurrencySheet(context, ref, currency),
         ),
@@ -288,19 +294,25 @@ class _ThemeRow extends ConsumerWidget {
       constraints: const BoxConstraints(minHeight: AppListRow.minHeight),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
         child: Row(
           children: [
             const CategoryGlyph(icon: AppIcons.brightness6),
             const SizedBox(width: AppSpacing.snug),
-            Text('Theme', style: AppTextStyles.rowTitle.copyWith(color: p.label)),
+            Text(
+              'Theme',
+              style: AppTextStyles.rowTitle.copyWith(color: p.label),
+            ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: ConstrainedBox(
-                  constraints:
-                      const BoxConstraints(maxWidth: _kThemeSegmentWidth),
+                  constraints: const BoxConstraints(
+                    maxWidth: _kThemeSegmentWidth,
+                  ),
                   child: SlidingSegment<ThemeMode>(
                     options: _options,
                     selected: mode,
@@ -322,68 +334,66 @@ class _ThemeRow extends ConsumerWidget {
 const double _kThemeSegmentWidth = 210;
 
 Future<void> _openCurrencySheet(
-    BuildContext context, WidgetRef ref, CurrencyOption current) async {
-  await AppSheet.show(
+  BuildContext context,
+  WidgetRef ref,
+  CurrencyOption current,
+) async {
+  await showFamilyDrawer<void>(
     context,
-    scrollable: true,
-    builder: (ctx) {
-      final p = ctx.palette;
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
-          child: Column(
+    semanticsLabel: 'Currency',
+    steps: [
+      FamilyDrawerStep<void>(
+        title: 'Currency',
+        // The drawer scrolls its body and keeps it above the gesture bar, so
+        // the list needs no height cap of its own.
+        builder: (ctx, drawer) {
+          final p = ctx.palette;
+          return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-                child: Text('Currency',
-                    style: AppTextStyles.title.copyWith(color: p.label)),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-                child: Text('Display only. Your records stay the same.',
-                    style: AppTextStyles.rowDetail
-                        .copyWith(color: p.labelSecondary)),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(ctx).height * 0.55,
-                ),
-                child: SingleChildScrollView(
-                  child: GroupedSection(
-                    children: [
-                      for (final c in kCurrencies)
-                        AppListRow(
-                          leading: _SymbolTile(c.symbol),
-                          title: c.code,
-                          detail: c.name,
-                          trailing: c.code == current.code
-                              ? Icon(AppIcons.check,
-                                  size: AppIconSize.md, color: p.label)
-                              : null,
-                          semanticLabel: [
-                            '${c.code}, ${c.name}',
-                            if (c.code == current.code) 'selected',
-                          ].join(', '),
-                          onTap: () async {
-                            AppHaptics.selection();
-                            await ref
-                                .read(currencyProvider.notifier)
-                                .set(c.code);
-                            if (ctx.mounted) Navigator.pop(ctx);
-                          },
-                        ),
-                    ],
-                  ),
+              Text(
+                'Display only. Your records stay the same.',
+                style: AppTextStyles.rowDetail.copyWith(
+                  color: p.labelSecondary,
                 ),
               ),
+              const SizedBox(height: AppSpacing.sm),
+              for (var n = 0; n < kCurrencies.length; n++) ...[
+                if (n > 0) const GroupedDivider(),
+                _currencyRow(ctx, ref, drawer, kCurrencies[n], current),
+              ],
             ],
-          ),
-        ),
-      );
+          );
+        },
+      ),
+    ],
+  );
+}
+
+Widget _currencyRow(
+  BuildContext ctx,
+  WidgetRef ref,
+  FamilyDrawerController<void> drawer,
+  CurrencyOption c,
+  CurrencyOption current,
+) {
+  final selected = c.code == current.code;
+  return AppListRow(
+    leading: _SymbolTile(c.symbol),
+    title: c.code,
+    detail: c.name,
+    trailing: selected
+        ? Icon(AppIcons.check, size: AppIconSize.md, color: ctx.palette.label)
+        : null,
+    semanticLabel: [
+      '${c.code}, ${c.name}',
+      if (selected) 'selected',
+    ].join(', '),
+    onTap: () async {
+      AppHaptics.selection();
+      await ref.read(currencyProvider.notifier).set(c.code);
+      drawer.close();
     },
   );
 }
@@ -410,8 +420,10 @@ class _SymbolTile extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.clip,
         textScaler: TextScaler.noScaling,
-        style: AppTextStyles.caption
-            .copyWith(color: p.label, fontWeight: FontWeight.w700),
+        style: AppTextStyles.caption.copyWith(
+          color: p.label,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -425,7 +437,8 @@ class _MoneySection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(
-        categoriesProvider.select((c) => c.valueOrNull?.length ?? 0));
+      categoriesProvider.select((c) => c.valueOrNull?.length ?? 0),
+    );
     return GroupedSection(
       header: 'Money',
       children: [
@@ -463,10 +476,10 @@ class _BackupSection extends ConsumerWidget {
     final detail = !connected
         ? 'Google Drive · not connected'
         : !prefs.enabled
-            ? 'Auto-backup off'
-            : last == null
-                ? 'Not backed up yet'
-                : 'Last backup ${_relative(last)}';
+        ? 'Auto-backup off'
+        : last == null
+        ? 'Not backed up yet'
+        : 'Last backup ${_relative(last)}';
 
     return GroupedSection(
       header: 'Backup',
@@ -498,10 +511,9 @@ class _AboutSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final version = ref.watch(appVersionProvider).maybeWhen(
-          data: (v) => 'v$v',
-          orElse: () => '…',
-        );
+    final version = ref
+        .watch(appVersionProvider)
+        .maybeWhen(data: (v) => 'v$v', orElse: () => '…');
     return GroupedSection(
       header: 'About',
       children: [
@@ -515,9 +527,13 @@ class _AboutSection extends ConsumerWidget {
         AppListRow(
           leading: const CategoryGlyph(icon: AppIcons.code),
           title: 'Version',
-          trailing: Text(version,
-              style: AppTextStyles.rowTitle.copyWith(
-                  color: p.labelSecondary, fontWeight: FontWeight.w500)),
+          trailing: Text(
+            version,
+            style: AppTextStyles.rowTitle.copyWith(
+              color: p.labelSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ),
       ],
     );
@@ -572,14 +588,14 @@ class _SessionSectionState extends ConsumerState<_SessionSection> {
   /// Supabase only; Drive backup stays connected. Signing out also forgets
   /// this account on the device; other remembered accounts stay.
   Future<void> _signOut() => _run(() async {
-        final repo = ref.read(accountRepoProvider)!;
-        final accounts = ref.read(accountsRepoProvider);
-        if (accounts == null) {
-          await repo.signOut();
-        } else {
-          await accounts.signOutCurrent(repo.signOut);
-        }
-      }, 'Signed out of Groups');
+    final repo = ref.read(accountRepoProvider)!;
+    final accounts = ref.read(accountsRepoProvider);
+    if (accounts == null) {
+      await repo.signOut();
+    } else {
+      await accounts.signOutCurrent(repo.signOut);
+    }
+  }, 'Signed out of Groups');
 
   Future<void> _delete() async {
     final ok = await confirmDestructive(
@@ -609,7 +625,8 @@ class _SessionSectionState extends ConsumerState<_SessionSection> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return GroupedSection(
-      footer: 'Signing out keeps your records and Drive backup on this '
+      footer:
+          'Signing out keeps your records and Drive backup on this '
           'device.',
       dividerIndent: AppSpacing.lg,
       children: [
@@ -655,7 +672,8 @@ class _TextActionRow extends StatelessWidget {
               child: Text(
                 label,
                 style: AppTextStyles.rowTitle.copyWith(
-                    color: onTap == null ? p.labelTertiary : color),
+                  color: onTap == null ? p.labelTertiary : color,
+                ),
               ),
             ),
           ),
@@ -711,7 +729,8 @@ Future<void> _loadDemoData(BuildContext context, WidgetRef ref) async {
   final ok = await confirmDestructive(
     context,
     title: 'Load demo data?',
-    message: 'This replaces all existing records, loans, projects and '
+    message:
+        'This replaces all existing records, loans, projects and '
         'categories with ~6 months of sample data.',
     confirmLabel: 'Load',
   );
@@ -731,7 +750,8 @@ Future<void> _clearAllData(BuildContext context, WidgetRef ref) async {
   final ok = await confirmDestructive(
     context,
     title: 'Clear all data?',
-    message: 'Every record, loan, project and category will be deleted. '
+    message:
+        'Every record, loan, project and category will be deleted. '
         'This cannot be undone.',
     confirmLabel: 'Clear',
   );

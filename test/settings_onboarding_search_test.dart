@@ -28,25 +28,28 @@ void main() {
   // zone and never returns once the test body has ended. An in-memory database
   // goes away with the test isolate.
 
-  Widget host(Widget child,
-          {ThemeMode mode = ThemeMode.light, double textScale = 1}) =>
-      ProviderScope(
-        overrides: [
-          databaseProvider.overrideWithValue(db),
-          appVersionProvider.overrideWith((_) async => '1.1.0'),
-        ],
-        child: MaterialApp(
-          theme: buildAppTheme(),
-          darkTheme: buildDarkAppTheme(),
-          themeMode: mode,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
-            child: child!,
-          ),
-          home: child,
-        ),
-      );
+  Widget host(
+    Widget child, {
+    ThemeMode mode = ThemeMode.light,
+    double textScale = 1,
+  }) => ProviderScope(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      appVersionProvider.overrideWith((_) async => '1.1.0'),
+    ],
+    child: MaterialApp(
+      theme: buildAppTheme(),
+      darkTheme: buildDarkAppTheme(),
+      themeMode: mode,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
+      home: child,
+    ),
+  );
 
   /// A 360dp-wide phone, the narrowest the app is checked against.
   void phone(WidgetTester tester) {
@@ -67,11 +70,13 @@ void main() {
 
   group('Settings', () {
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('renders grouped sections in $mode at 1.3x text',
-          (tester) async {
+      testWidgets('renders grouped sections in $mode at 1.3x text', (
+        tester,
+      ) async {
         phone(tester);
         await tester.pumpWidget(
-            host(const SettingsPage(), mode: mode, textScale: 1.3));
+          host(const SettingsPage(), mode: mode, textScale: 1.3),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Settings'), findsWidgets);
         expect(find.text('Appearance'), findsOneWidget);
@@ -88,8 +93,9 @@ void main() {
       });
     }
 
-    testWidgets('theme is picked inline and hide amounts toggles',
-        (tester) async {
+    testWidgets('theme is picked inline and hide amounts toggles', (
+      tester,
+    ) async {
       await tester.pumpWidget(host(const SettingsPage()));
       await tester.pumpAndSettle();
       final c = containerOf(tester, SettingsPage);
@@ -102,6 +108,45 @@ void main() {
       await tester.tap(find.text('Hide amounts'));
       await tester.pumpAndSettle();
       expect(c.read(balanceHiddenProvider), isTrue);
+      await unmount(tester);
+    });
+
+    testWidgets('currency opens in the inset drawer and closes on pick', (
+      tester,
+    ) async {
+      phone(tester);
+      await tester.pumpWidget(host(const SettingsPage(), textScale: 1.3));
+      await tester.pumpAndSettle();
+      final c = containerOf(tester, SettingsPage);
+
+      await tester.tap(find.text('Currency'));
+      await tester.pumpAndSettle();
+      // The FamilyDrawer header: title plus the Close disc, no drag handle.
+      expect(find.byTooltip('Close'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(
+        find.text('Display only. Your records stay the same.'),
+        findsOneWidget,
+      );
+
+      await tester.scrollUntilVisible(
+        find.text('US Dollar'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.ancestor(
+                of: find.text('Display only. Your records stay the same.'),
+                matching: find.byType(SingleChildScrollView),
+              ),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(find.text('US Dollar'));
+      await tester.pumpAndSettle();
+      expect(c.read(currencyProvider).code, 'USD');
+      expect(find.byTooltip('Close'), findsNothing);
+      expect(tester.takeException(), isNull);
       await unmount(tester);
     });
   });
@@ -165,16 +210,20 @@ void main() {
       expect(c.read(recentSearchesProvider), isEmpty);
     });
 
-    testWidgets('a quick filter alone searches, with count in the header',
-        (tester) async {
+    testWidgets('a quick filter alone searches, with count in the header', (
+      tester,
+    ) async {
       final now = DateTime.now();
-      Future<void> add(int minor, DateTime at, String desc) =>
-          db.into(db.records).insert(RecordsCompanion.insert(
-                amountMinor: minor,
-                type: RecordType.expense,
-                occurredAt: at,
-                description: Value(desc),
-              ));
+      Future<void> add(int minor, DateTime at, String desc) => db
+          .into(db.records)
+          .insert(
+            RecordsCompanion.insert(
+              amountMinor: minor,
+              type: RecordType.expense,
+              occurredAt: at,
+              description: Value(desc),
+            ),
+          );
       await add(120000, now, 'Dinner at Monal');
       await add(340000, now.subtract(const Duration(days: 2)), 'Team dinner');
       await add(50000, now.subtract(const Duration(days: 40)), 'Old lunch');
