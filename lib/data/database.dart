@@ -975,6 +975,19 @@ class AppDatabase extends _$AppDatabase {
         .map((r) => r.read(c) ?? 0);
   }
 
+  /// [watchPendingOpsCount] for [userId] only: the ops that will actually go
+  /// out under this account. Other accounts' ops and ops with no user stay
+  /// parked (see [sendableOpsFor]), so they are not "waiting to sync".
+  Stream<int> watchPendingOpsCountFor(String userId) {
+    final c = pendingOps.id.count();
+    return (selectOnly(pendingOps)
+          ..addColumns([c])
+          ..where(pendingOps.lastError.isNull() &
+              pendingOps.userId.equals(userId)))
+        .watchSingle()
+        .map((r) => r.read(c) ?? 0);
+  }
+
   Stream<List<PendingOpRow>> watchFailedOps() => (select(pendingOps)
         ..where((o) => o.lastError.isNotNull())
         ..orderBy([(o) => OrderingTerm.asc(o.id)]))
