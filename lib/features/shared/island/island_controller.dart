@@ -44,7 +44,10 @@ class IslandController extends Notifier<IslandState> {
       case IslandIdle():
         dismiss();
         return true;
-      case IslandSyncing() || IslandSynced() || IslandOffline():
+      case IslandSyncing() ||
+            IslandSynced() ||
+            IslandSyncProblem() ||
+            IslandOffline():
         _setAmbient(next);
         return true;
       case IslandUndo() || IslandSaved() || IslandLive() || IslandInfo():
@@ -112,6 +115,10 @@ class IslandController extends Notifier<IslandState> {
       _setAmbient(const IslandSynced());
     }
   }
+
+  /// Ends a sync that the server refused [failed] ops in. Unlike
+  /// [setSynced] it shows whatever was showing before: a refusal is news.
+  void setProblem(int failed) => _setAmbient(IslandSyncProblem(failed));
 
   void setOffline(int queued) => _setAmbient(IslandOffline(queued));
 

@@ -298,6 +298,21 @@ void main() {
       expect(tapped, isA<IslandOffline>());
     });
 
+    testWidgets('a sync problem shows "Problem" and is tappable',
+        (tester) async {
+      IslandState? tapped;
+      final c = await pumpIsland(tester, onStatusTap: (s) => tapped = s);
+      ctrl(c).setProblem(2);
+      await tester.pumpAndSettle();
+      expect(find.text('Problem'), findsOneWidget);
+      await tester.tap(find.text('Problem'));
+      expect(tapped, isA<IslandSyncProblem>());
+      // It goes on its own; the Groups chip keeps the lasting record.
+      await tester.pump(IslandState.problemHold);
+      await tester.pumpAndSettle();
+      expect(c.read(islandProvider), isA<IslandIdle>());
+    });
+
     testWidgets('no overflow at text scale 1.3, light and dark',
         (tester) async {
       for (final theme in [buildAppTheme(), buildDarkAppTheme()]) {

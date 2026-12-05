@@ -30,7 +30,7 @@ final AppPalette _p = AppPalette.of(Brightness.dark);
 /// ```
 ///
 /// [onStatusTap] runs when the user taps the island while it shows a sync
-/// status (syncing / offline); the shell uses it to open the queued-ops sheet
+/// status (syncing / problem / offline); the app uses it to open the sheet
 /// when parked ops exist. It is called with the shown state.
 class IslandHost extends StatelessWidget {
   const IslandHost({super.key, required this.child, this.onStatusTap});
@@ -171,7 +171,7 @@ class _DynamicIslandState extends ConsumerState<DynamicIsland> {
 
   VoidCallback? _onTapFor(IslandState s) {
     switch (s) {
-      case IslandSyncing() || IslandOffline():
+      case IslandSyncing() || IslandSyncProblem() || IslandOffline():
         final cb = widget.onStatusTap;
         return cb == null ? null : () => cb(s);
       case IslandSaved() || IslandLive() || IslandInfo():
@@ -279,6 +279,11 @@ class _IslandContent extends StatelessWidget {
         ),
       IslandSynced() =>
         const _Compact(glyph: Icon(AppIcons.check, size: AppIconSize.sm), text: 'Synced'),
+      IslandSyncProblem() => _Compact(
+          glyph: Icon(AppIcons.syncProblem,
+              size: AppIconSize.sm, color: _p.negative),
+          text: 'Problem',
+        ),
       IslandOffline(:final queued) => _Compact(
           glyph: const Icon(AppIcons.cloudOff, size: AppIconSize.sm),
           text: queued > 0 ? 'Offline · $queued queued' : 'Offline',
