@@ -50,6 +50,10 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       bottomPadding: AppSpacing.xxxl,
       slivers: [
         SliverList.list(children: [
+          // The first section here opens with a header label, which would
+          // otherwise sit tight under the large title; Settings opens with a
+          // card and reads further down.
+          const SizedBox(height: AppSpacing.md),
           _AccountSection(
             account: account,
             busy: _busy,

@@ -110,7 +110,7 @@ class _ProfileCard extends ConsumerWidget {
     final prefs = ref.watch(backupPrefsProvider);
     final pending = user == null
         ? 0
-        : ref.watch(pendingOpsCountProvider).valueOrNull ?? 0;
+        : ref.watch(myPendingOpsCountProvider).valueOrNull ?? 0;
 
     final email = user?.email ?? google?.email;
     final provider = user?.appMetadata['provider'] as String?;
@@ -123,7 +123,7 @@ class _ProfileCard extends ConsumerWidget {
       if (user != null)
         pending > 0
             ? '$pending ${pending == 1 ? 'change' : 'changes'} waiting to sync'
-            : 'Groups synced',
+            : '✓ Groups synced',
       _backupStatus(prefs, connected: google != null),
     ].join(' · ');
 

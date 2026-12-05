@@ -138,6 +138,16 @@ final pendingOpsCountProvider = StreamProvider<int>(
   (ref) => ref.watch(databaseProvider).watchPendingOpsCount(),
 );
 
+/// Ops the signed-in account will send ([AppDatabase.sendableOpsFor]), 0 when
+/// signed out. Use this, not [pendingOpsCountProvider], for anything that
+/// tells the user their changes are waiting: another account's parked ops
+/// never sync under this one.
+final myPendingOpsCountProvider = StreamProvider<int>((ref) {
+  final user = ref.watch(currentUserIdProvider);
+  if (user == null) return Stream.value(0);
+  return ref.watch(databaseProvider).watchPendingOpsCountFor(user);
+});
+
 /// Ops the server rejected permanently ("couldn't sync" badge).
 final failedOpsProvider = StreamProvider<List<PendingOpRow>>(
   (ref) => ref.watch(databaseProvider).watchFailedOps(),

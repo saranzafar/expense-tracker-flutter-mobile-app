@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xpense_traker/data/database.dart';
@@ -104,6 +105,21 @@ void main() {
       user = 'u1';
       await sync.drain(force: true);
       expect(remote.calls, ['create_group', 'upsert_expense']);
+    });
+
+    test('the per-user pending count ignores other and unknown users',
+        () async {
+      // setUp queued createGroup under u1.
+      await db.into(db.pendingOps).insert(PendingOpsCompanion.insert(
+          kind: 'leaveGroup',
+          payloadJson: '{}',
+          userId: const Value('u2')));
+      await db.into(db.pendingOps).insert(
+          PendingOpsCompanion.insert(kind: 'leaveGroup', payloadJson: '{}'));
+      expect(await db.watchPendingOpsCount().first, 3);
+      expect(await db.watchPendingOpsCountFor('u1').first, 1);
+      expect(await db.watchPendingOpsCountFor('u2').first, 1);
+      expect(await db.watchPendingOpsCountFor('u3').first, 0);
     });
 
     test('an op with no known user is never sent', () async {
