@@ -15,9 +15,9 @@
 /// `pendingSearchProvider`, and for the same reason:
 ///
 /// ```dart
-/// // In build(). ref.watch, NOT ref.listen: the shell's PageView builds pages
-/// // lazily, so a page that has never been built would miss a listen-only
-/// // change.
+/// // In build(). ref.watch, NOT ref.listen: the shell builds each tab on its
+/// // first visit, so a page that has never been built would miss a
+/// // listen-only change.
 /// final req = ref.watch(activityFilterProvider);
 /// if (req != null) {
 ///   WidgetsBinding.instance.addPostFrameCallback((_) {
