@@ -16,7 +16,8 @@ class SegmentOption<T> {
 /// A segmented control whose selection bubble slides on [AppSprings.bubble].
 ///
 /// Equal-width segments on a `palette.fill` track; the selected label sits on
-/// a `palette.card` bubble in ink. One selection haptic per change, none when
+/// a `palette.segmentBubble` in ink (a white card in light, a clearly
+/// lighter grey in dark). One selection haptic per change, none when
 /// tapping the segment that is already selected. Every segment is a 48dp-tall
 /// target even though the track itself is drawn 40dp tall.
 ///
@@ -123,7 +124,7 @@ class _SlidingSegmentState<T> extends State<SlidingSegment<T>>
                   animation: _pos,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: p.isDark ? p.raised : p.card,
+                      color: p.segmentBubble,
                       borderRadius: bubbleRadius,
                       border: Border.all(color: p.hairline, width: 0.5),
                     ),
