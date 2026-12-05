@@ -145,7 +145,9 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold>
       leading: leading,
       leadingWidth: leading == null
           ? null
-          : (widget.backLabel == null ? kToolbarHeight : _labelledBackWidth),
+          : (widget.backLabel == null || widget.leading != null
+              ? kToolbarHeight
+              : _labelledBackWidth(widget.backLabel!, media)),
       centerTitle: true,
       // The large title is the one in the semantics tree; the compact copy
       // would make TalkBack read the page name twice.
@@ -216,8 +218,26 @@ class _LargeTitleScaffoldState extends State<LargeTitleScaffold>
     );
   }
 
-  /// Room for the arrow plus a short label ("Home", "Groups").
-  static const double _labelledBackWidth = 112;
+  /// The back label's natural width (arrow + gap + text, scaled), capped at
+  /// 40% of the bar so a long label still leaves the centred title room. A
+  /// fixed width cut "Settings" to "Settin…" at 1.3x with the bar half empty.
+  static double _labelledBackWidth(String label, MediaQueryData media) {
+    final painter = TextPainter(
+      text: TextSpan(
+          text: label,
+          style: AppTextStyles.rowTitle.copyWith(fontWeight: FontWeight.w500)),
+      textDirection: TextDirection.ltr,
+      textScaler: media.textScaler,
+      maxLines: 1,
+    )..layout();
+    final natural = AppSpacing.md +
+        AppIconSize.md +
+        AppSpacing.xs +
+        painter.width.ceilToDouble() +
+        AppSpacing.xs;
+    painter.dispose();
+    return natural.clamp(kToolbarHeight, media.size.width * 0.4);
+  }
 }
 
 /// Empty space the height of the glass bar, pinned so it stacks above any
@@ -371,6 +391,9 @@ class CircleIconButton extends StatelessWidget {
       child: Semantics(
         button: true,
         label: tooltip,
+        // excludeSemantics drops PressScale's own tap action from the tree,
+        // so the node has to carry it or TalkBack cannot press it.
+        onTap: onPressed,
         excludeSemantics: true,
         child: PressScale(
           scale: AppMotion.pressTile,

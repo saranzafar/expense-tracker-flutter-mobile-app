@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xpense_traker/core/icons.dart';
 import 'package:xpense_traker/core/theme.dart';
@@ -303,5 +304,65 @@ void main() {
     expect(monogramInitials('  '), '?');
     expect(monogramInitials('demo.saran@example.com'), 'D');
     expect(monogramInitials('Muhammad Ali Raza'), 'MR');
+  });
+
+  testWidgets('a circle button is pressable through semantics', (tester) async {
+    final handle = tester.ensureSemantics();
+    var taps = 0;
+    await tester.pumpWidget(_app(LargeTitleScaffold(
+      title: 'Home',
+      actions: [
+        CircleIconButton(
+          tooltip: 'Settings and account',
+          onPressed: () => taps++,
+          child: const MonogramAvatar(
+              name: 'Saran Zafar', size: 36, semanticLabel: ''),
+        ),
+      ],
+      slivers: const [],
+    )));
+    tester.semantics.tap(find.semantics.byLabel('Settings and account'));
+    await tester.pump();
+    expect(taps, 1);
+    handle.dispose();
+  });
+
+  testWidgets('the back label is not cut short at 1.3x', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(
+      LargeTitleScaffold(
+        title: 'Backup',
+        showBack: true,
+        // The test font draws every glyph 1em wide, so "Home" at 1.3x is
+        // already wider than the old fixed 112dp slot.
+        backLabel: 'Home',
+        onBack: () {},
+        slivers: const [],
+      ),
+      textScale: 1.3,
+    ));
+    final paragraph =
+        tester.renderObject<RenderParagraph>(find.text('Home'));
+    expect(paragraph.didExceedMaxLines, isFalse);
+  });
+
+  testWidgets('a sliver grouped section clips its end rows to the card',
+      (tester) async {
+    await tester.pumpWidget(_app(Scaffold(
+      body: CustomScrollView(slivers: [
+        SliverGroupedSection(
+          itemCount: 3,
+          itemBuilder: (_, i) => ColoredBox(
+              color: const Color(0xFF000000), child: Text('row $i')),
+        ),
+      ]),
+    )));
+    Finder clip(String t) =>
+        find.ancestor(of: find.text(t), matching: find.byType(ClipRRect));
+    expect(clip('row 0'), findsOneWidget);
+    expect(clip('row 1'), findsNothing);
+    expect(clip('row 2'), findsOneWidget);
   });
 }

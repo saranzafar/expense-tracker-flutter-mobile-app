@@ -109,6 +109,25 @@ void main() {
     });
   });
 
+  group('fills stay visible inside a raised surface (drawers)', () {
+    final r = dark.onRaised;
+    test('the raised-surface fill separates from raised (≥ 1.25:1)', () {
+      // #26262A on #222226 was ~1.1:1: keypad keys vanished into the drawer.
+      expect(contrast(r.fill, r.raised), greaterThanOrEqualTo(1.25));
+      expect(contrast(r.avatarFill, r.raised),
+          greaterThan(contrast(r.fill, r.raised)));
+    });
+    test('text on the raised-surface fill keeps its targets', () {
+      expect(contrast(r.label, r.fill), greaterThanOrEqualTo(7.0));
+      expect(contrast(r.labelSecondary, r.fill), greaterThanOrEqualTo(4.5));
+      expect(contrast(r.positive, r.fill), greaterThanOrEqualTo(4.5));
+      expect(contrast(r.negative, r.fill), greaterThanOrEqualTo(4.5));
+    });
+    test('light mode is unchanged', () {
+      expect(light.onRaised, same(light));
+    });
+  });
+
   group('light theme separates card from page by tone', () {
     test('cards are white on a grey canvas', () {
       expect(light.card, equals(const Color(0xFFFFFFFF)));

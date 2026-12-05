@@ -143,14 +143,38 @@ class SliverGroupedSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (itemCount == 0) return const SliverToBoxAdapter();
+    final p = context.palette;
     return SliverPadding(
       padding: margin,
       sliver: DecoratedSliver(
-        decoration: groupedCardDecoration(context.palette),
-        sliver: SliverList.separated(
-          itemCount: itemCount,
-          itemBuilder: itemBuilder,
-          separatorBuilder: (_, _) => GroupedDivider(indent: dividerIndent),
+        decoration: groupedCardDecoration(p),
+        // DecoratedSliver does not clip, and rows that paint their own
+        // opaque background (swipe actions) would square off the card and
+        // cover its ring. So the end rows are clipped to the radius and the
+        // ring is painted again on top.
+        sliver: DecoratedSliver(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(kGroupedRadius),
+            border: Border.all(color: p.hairline, width: kHairlineWidth),
+          ),
+          sliver: SliverList.separated(
+            itemCount: itemCount,
+            itemBuilder: (context, i) {
+              final row = itemBuilder(context, i);
+              final first = i == 0, last = i == itemCount - 1;
+              if (!first && !last) return row;
+              const r = Radius.circular(kGroupedRadius);
+              return ClipRRect(
+                borderRadius: BorderRadius.vertical(
+                  top: first ? r : Radius.zero,
+                  bottom: last ? r : Radius.zero,
+                ),
+                child: row,
+              );
+            },
+            separatorBuilder: (_, _) => GroupedDivider(indent: dividerIndent),
+          ),
         ),
       ),
     );

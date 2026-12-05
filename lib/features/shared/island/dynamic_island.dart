@@ -85,6 +85,10 @@ class _DynamicIslandState extends ConsumerState<DynamicIsland> {
   Widget build(BuildContext context) {
     final state = ref.watch(islandProvider);
     _reduce = MediaQuery.disableAnimationsOf(context);
+    final holdUndo = MediaQuery.accessibleNavigationOf(context);
+    // A plain field on the controller (no state change), so setting it from
+    // build is safe; it cancels or restarts a showing undo's timer.
+    ref.read(islandProvider.notifier).holdUndo = holdUndo;
     final visible = state is! IslandIdle;
     if (visible) _shown = state;
     // Before the first message the pill exists at zero size, so the first
@@ -120,6 +124,7 @@ class _DynamicIslandState extends ConsumerState<DynamicIsland> {
                 state: shown,
                 maxWidth: maxWidth,
                 reduceMotion: _reduce,
+                holdUndo: holdUndo,
               ),
             ),
           ),
@@ -239,11 +244,16 @@ class _IslandContent extends StatelessWidget {
     required this.state,
     required this.maxWidth,
     required this.reduceMotion,
+    required this.holdUndo,
   });
 
   final IslandState state;
   final double maxWidth;
   final bool reduceMotion;
+
+  /// The undo does not time out (screen reader on): the ring stays full
+  /// rather than draining toward a deadline that is not coming.
+  final bool holdUndo;
 
   @override
   Widget build(BuildContext context) {
@@ -253,7 +263,8 @@ class _IslandContent extends StatelessWidget {
     return switch (state) {
       IslandUndo(:final label) => _Expanded(
           maxWidth: maxWidth,
-          leading: _DrainRing(duration: IslandState.undoWindow),
+          leading: _DrainRing(
+              duration: holdUndo ? null : IslandState.undoWindow),
           title: label,
           trailing: const _UndoButton(),
         ),
@@ -466,7 +477,9 @@ class _UndoButton extends ConsumerWidget {
 /// motion too.
 class _DrainRing extends StatefulWidget {
   const _DrainRing({required this.duration});
-  final Duration duration;
+
+  /// `null`: the undo is held, so the ring stays full and does not drain.
+  final Duration? duration;
 
   @override
   State<_DrainRing> createState() => _DrainRingState();
@@ -474,8 +487,28 @@ class _DrainRing extends StatefulWidget {
 
 class _DrainRingState extends State<_DrainRing>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: widget.duration)..forward();
+  late final AnimationController _c = () {
+    final c = AnimationController(vsync: this, duration: widget.duration);
+    if (widget.duration != null) c.forward();
+    return c;
+  }();
+
+  @override
+  void didUpdateWidget(_DrainRing old) {
+    super.didUpdateWidget(old);
+    if (old.duration == widget.duration) return;
+    // Held → timed restarts the window (the controller's timer restarts too);
+    // timed → held refills the ring.
+    if (widget.duration == null) {
+      _c
+        ..stop()
+        ..value = 0;
+    } else {
+      _c
+        ..duration = widget.duration
+        ..forward(from: 0);
+    }
+  }
 
   @override
   void dispose() {
