@@ -20,8 +20,10 @@ Never reach for tier 3 to do tier 2's job.
 
 ## Tokens
 
-`AppMotion.fast` 160ms · `med` 220ms · `slow` 320ms · `enter` = `easeOutCubic` ·
-`exit` = `easeIn`. Add a token to `motion.dart` rather than inlining a new
+`AppMotion.fast` 160ms · `med` 220ms · `slow` 320ms · `expand` 420ms · `page`
+400ms · `enter` = `easeOutCubic` · `exit` = `easeIn` · `emphasized` =
+`easeInOutCubic`. Also `instant` (80ms), `pulse`, the `press*` scales and
+`staggerDelay(i)` (30ms, capped at 8 rows). Add a token to `motion.dart` rather than inlining a new
 duration; one-off values make the app feel assembled from parts.
 
 Rough guidance: micro-feedback ≤160ms, content swap ~220ms, surface/route
@@ -93,9 +95,11 @@ rather than using `barrierColor`, so it animates in lockstep. Set
 `transitionDuration` and `reverseTransitionDuration` separately — exits should be
 faster than entrances.
 
-The app theme overrides page transitions for Android only
-(`FadeForwardsPageTransitionsBuilder`, `theme.dart:216`); a custom route bypasses
-it.
+The theme maps every platform to `CupertinoPageTransitionsBuilder` and pushes go
+through `AppRoute` (`lib/core/routes.dart`). A custom `PageRouteBuilder` bypasses
+both. `SearchExpandRoute` (`features/search/ui/search_expand.dart`) is the
+example. The Cupertino edge-swipe does not fire on Android; back comes from
+predictive back.
 
 ## Keyboard + transitions
 
@@ -111,7 +115,7 @@ close, unfocus and wait ~80ms before popping.
 ## Staggering
 
 Stagger groups, not rows — five delays read as considered, twenty read as a slot
-machine. ~30-40ms between items.
+machine. Use `AppMotion.staggerDelay(i)` (30ms steps, capped at 8).
 
 `FadeIn` is a `TweenAnimationBuilder`: it animates on the **first build of a given
 element**. To make it replay when content changes, give it a `ValueKey` that

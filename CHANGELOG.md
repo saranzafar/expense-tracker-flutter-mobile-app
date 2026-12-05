@@ -3,6 +3,12 @@
 All notable changes to Xpense Tracker. Each version links to its GitHub release,
 where the signed APKs are attached.
 
+## Unreleased
+
+### Changed
+- Status text in Groups (such as "you are owed") uses a darker green in light
+  mode so it passes contrast on white. Dark mode is unchanged
+
 ## [v1.1.0](https://github.com/saranzafar/expense-tracker-flutter-mobile-app/releases/tag/v1.1.0)
 
 > Installs straight over v1.0.5 — no uninstall, nothing to back up first. Your

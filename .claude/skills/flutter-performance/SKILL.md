@@ -51,8 +51,10 @@ Ranked worst first:
    only opt in when you need it.
 3. **`Opacity`** — draw a semi-transparent colour directly instead where you can;
    use `FadeTransition`/`AnimatedOpacity` for animated fades.
-4. **Large blurs** — `BackdropFilter` is per-frame GPU work. The frosted nav bar
-   already costs one; don't add more.
+4. **Large blurs** — `BackdropFilter` is per-frame GPU work. Glass chrome (nav
+   bar, app bars, sheets, via `GlassSurface` in `lib/core/glass.dart`) already
+   pays for it, with blur and refraction composed into one `ImageFilter`. Don't
+   nest a second `BackdropFilter`, and keep glass to the navigation layer.
 
 ## Intrinsic layout passes
 

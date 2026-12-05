@@ -1,0 +1,47 @@
+# Decisions and deferred work
+
+The v1.1.0 groups work was planned in ten phases. All ten shipped, and the
+phase plans were removed (git history keeps them). This file keeps what the
+code does not explain by itself. Design detail for groups is in
+[the group splitting spec](superpowers/specs/2026-11-08-group-splitting-design.md).
+
+## Decision log
+
+| Date | Decision | Why |
+| --- | --- | --- |
+| 2026-11-08 | Your ledger records **your share only** of a group expense | Charts show what you actually consumed. What others owe you is a group balance, not spending. |
+| 2026-11-08 | **Placeholder members** are allowed and can be claimed later | Friends who haven't installed the app can still be split with. This is how Splid and Tricount work. |
+| 2026-11-08 | Sign-in **only unlocks Groups** | The app stays offline-first. Existing users are never forced to make an account. |
+| 2026-11-08 | Email sign-in uses a **6-digit code**, not a magic link or a password | No deep-link plumbing, and no password-reset flow. |
+| 2026-11-08 | **Hand-built outbox sync**, not PowerSync or Brick | Group data is small and mostly appended. There is one drift schema already. PowerSync's Drift adapter was beta and Brick looked stale. |
+| 2026-11-08 | One `google_sign_in` v7 integration serves both Supabase and Drive backup | v7 is required for Supabase's native flow and changes the backup sign-in API anyway. |
+| 2026-11-08 | Shares are **stored as amounts**, not as a rule | Changing a rule must never rewrite history. |
+| 2026-11-08 | Group settlements are **not** ledger records | Same reasoning as loan instalments: it is your own money moving, not income or spending. |
+| 2026-11-08 | Cash balance subtracts the net group position | Without it, paying a 1000 bill would only drop the balance by your share. |
+| 2026-11-08 | Rounding: floor, then the remainder goes to members in sorted id order | Deterministic across devices. Letting the payer absorb it, or random, is not. |
+| 2026-11-08 | Simplify debts is opt-in, per group | It can create payments between people who never dealt with each other. |
+| 2026-11-08 | Nav bar is Home, Records, Groups, Loans, Projects. Settings moved to the avatar | Keeps the frosted nav bar at five items. |
+| 2026-11-09 | `set_simplify_debts` added as its own migration | Simplify is stored on the group and synced like other group writes. |
+| 2026-12 | The planned v1.0.6 cleanup release was never cut. Phases 1-3 (audit fixes, design-system pass, mascot removal) shipped inside v1.1.0 | They merged to the same branch before the groups work was ready. |
+
+## Deferred / not done
+
+Each item was checked against the code on 2026-12-05.
+
+- **Android App Links for invites.** Not built. `AndroidManifest.xml` has no
+  `autoVerify` intent filter and there is no `assetlinks.json`. Invites work by
+  code, QR and share text only.
+- **Multi-currency conversion.** Not built. A group whose currency differs from
+  the app currency gets no ledger mirror and is left out of the balance.
+- **Receipts or photos, recurring group expenses, comments, push notifications.**
+  None exist in `lib/` or `pubspec.yaml`.
+- **iOS and other platforms.** Still unmaintained scaffolding.
+- **Release rollout steps.** A week of Play internal testing and a Supabase log
+  review were planned. Nothing in the repo shows they happened. There is no
+  `v1.1.0` git tag yet (the latest is `v1.0.5`).
+- **Custom SMTP, OAuth consent screen, Play Data safety form.** Documented in
+  `SETUP.md` and `docs/play-data-safety.md`, but they are settings outside the
+  repo. Confirm them before a public release.
+- **Manual device checks** listed in the old plans (airplane-mode outbox replay,
+  two-device QR join, upgrade from v1.0.5 with real data) cannot be verified from
+  the repo. Treat them as unconfirmed.

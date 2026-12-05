@@ -22,7 +22,7 @@ SizedBox(
 )
 ```
 
-If a design deliberately ships a smaller target (this app's 40dp header chips),
+`AppSpacing.tapTarget` is the 48 token. If a design deliberately ships a smaller target (this app's 40dp header chips),
 say so explicitly rather than letting it pass silently.
 
 ## Icon-only controls need a label
@@ -44,7 +44,7 @@ carry the same information. Any new status must be legible in greyscale and to a
 colour-blind user: pair colour with a label, sign, icon or shape.
 
 Contrast: **4.5:1** minimum for text and controls against their background.
-`context.inkSubtle` (38% ink) is at the edge — use it for decoration, never for
+`context.inkSubtle` (the palette placeholder alpha: 38% in light, 48% in dark) is at the edge — use it for decoration, never for
 information a user must read.
 
 ## Text scaling
@@ -79,7 +79,8 @@ testWidgets('meets a11y guidelines', (tester) async {
 });
 ```
 
-Add these when touching a screen's controls.
+Add these when touching a screen's controls. `palette_contrast_test` and
+`glass_contrast_test` already assert the palette and glass foreground pairs.
 
 ## Manual check
 

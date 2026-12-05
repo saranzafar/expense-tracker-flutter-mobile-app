@@ -29,8 +29,8 @@ covers emulators.
 Enable **Install from unknown sources**, then open the file.
 
 > [!NOTE]
-> **Coming from v1.0.3?** It installs straight over the top — nothing to uninstall, nothing to back
-> up first.
+> **Coming from v1.0.3 or later?** v1.1.0 installs straight over the top — nothing to uninstall,
+> nothing to back up first.
 >
 > **Coming from v1.0.2 or earlier?** v1.0.3 changed the signing key, so Android will refuse to
 > install over it. Back up first (**Settings → Backup → Back up now**), then uninstall, install, and
@@ -126,6 +126,11 @@ flutter run
 
 Requires the Flutter SDK (Dart `^3.11.5`) and an Android device or emulator. Android is the only
 maintained platform.
+
+That build runs fully offline. Groups and sign-in stay hidden until you pass a Supabase URL, anon key
+and Google server client id with `--dart-define-from-file=env/dev.json` (copy `env/example.json`).
+Release builds go through `tool/build_release.sh`, which refuses to build without them. See
+[SETUP.md](SETUP.md).
 
 ## Documentation
 

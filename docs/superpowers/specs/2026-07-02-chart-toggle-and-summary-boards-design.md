@@ -1,7 +1,7 @@
 # Design — Chart legend toggle + summary boards & filters for Loans and Projects
 
 Date: 2026-07-02
-Status: Approved (pending spec review)
+Status: shipped in v1.0.2 — see code for current behaviour
 
 ## Goal
 

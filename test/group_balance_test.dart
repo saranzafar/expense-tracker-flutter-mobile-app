@@ -2,7 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xpense_traker/data/database.dart';
 
-/// Every row of the cash table in docs/plans/xpense-v2/06-local-cache-and-sync.md.
+/// Every row of the cash table from the local-cache-and-sync plan (see docs/decisions.md).
 /// Amounts are minor units: 1000 means "₹1000".
 void main() {
   late AppDatabase db;
