@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Locks the design-system pass (docs/plans/xpense-v2/02-design-system-pass.md,
-/// sections 2C and 2E). The tokens live in `lib/core/`; everything outside it
+/// Locks the design-system pass (shipped in v1.1.0; see docs/decisions.md).
+/// The tokens live in `lib/core/`; everything outside it
 /// must go through them.
 ///
 /// If this fails, don't add an exception first. Look for the token

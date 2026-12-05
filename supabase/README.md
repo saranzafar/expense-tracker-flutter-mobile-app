@@ -1,7 +1,7 @@
 # Supabase backend
 
-Postgres schema, RLS policies, RPCs and pgTAP tests for the groups feature.
-Spec: `docs/plans/xpense-v2/05-backend-schema.md`.
+Postgres schema, RLS policies, RPCs and pgTAP tests for the groups feature, plus the
+`delete-account` Edge Function. Design: `docs/superpowers/specs/2026-11-08-group-splitting-design.md`.
 
 ## Run the local stack
 
@@ -48,7 +48,10 @@ Project Settings > API. Never ship the `service_role` / secret key in the app.
 | `migrations/..._rls.sql` | `private.is_member`, RLS on every table, select-only policies |
 | `migrations/..._rpc.sql` | all write RPCs and their grants |
 | `migrations/..._realtime.sql` | `supabase_realtime` publication |
-| `tests/*.test.sql` | pgTAP: RLS, expense invariants, membership/rate limit/balances |
+| `migrations/..._set_simplify.sql` | `set_simplify_debts` RPC (the group's simplify-debts switch) |
+| `functions/delete-account/` | Edge Function: verifies the JWT, runs `delete_my_account()`, deletes the `auth.users` row |
+| `templates/otp_code.html` | sign-in email showing the 6-digit code |
+| `tests/*.test.sql` | pgTAP: RLS and profiles, expense invariants, membership/rate limit, simplify |
 
 ## Contract notes for the client
 
@@ -72,5 +75,7 @@ Project Settings > API. Never ship the `service_role` / secret key in the app.
 ## Out of scope
 
 `delete_my_account()` anonymises the caller's memberships and deletes their
-profile. Deleting the `auth.users` row needs the service role (admin API or an
-edge function) and must run after it.
+profile. Deleting the `auth.users` row needs the service role, so that step is
+the `delete-account` Edge Function, which calls the RPC first. Deploy it by hand
+with `supabase functions deploy delete-account`; `config.toml` keeps the local
+edge runtime off. See SETUP.md § 5f.

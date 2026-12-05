@@ -50,7 +50,7 @@ Look for the block under `Variant: debug`. Copy the **SHA-1** line.
    - Package name: the `applicationId` from `android/app/build.gradle.kts` (default: `com.example.xpense_traker`)
    - SHA-1: paste from step (a)
 
-No `google-services.json` is needed — that's for Firebase. `google_sign_in` 6.x matches via package name + SHA-1 at runtime.
+No `google-services.json` is needed — that's for Firebase. `google_sign_in` 7.x matches via package name + SHA-1 at runtime (and needs `GOOGLE_SERVER_CLIENT_ID` on Android, see § 5b).
 
 ### c) Try it out
 

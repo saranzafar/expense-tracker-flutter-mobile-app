@@ -51,6 +51,8 @@ When you use Groups, this is stored on our server (a Supabase project hosted in
 | Group expenses (amount, description, category name, date, who paid, how it was split) | Computing balances for the group |
 | Settlements between members | Computing balances for the group |
 
+The camera, if you allow it, is used only to scan a group invite QR code. Nothing is recorded or sent.
+
 Only members of a group can read that group's data. Your personal records are
 **not** uploaded; a group expense creates a record on your device for your own
 share only.

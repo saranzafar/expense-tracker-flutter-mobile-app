@@ -1,7 +1,8 @@
 # Group expense splitting: design
 
-**Status:** approved 2026-11-08. The implementation plan is in
-[docs/plans/xpense-v2/](../../plans/xpense-v2/README.md), Phases 4–9.
+**Status:** shipped in v1.1.0 (see the code for current behaviour). The phase
+plans were removed after release. The decision log and deferred items are in
+[docs/decisions.md](../../decisions.md).
 
 ## Problem
 

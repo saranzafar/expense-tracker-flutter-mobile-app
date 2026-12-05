@@ -30,6 +30,8 @@ git diff -U0 -- '*.dart' | grep -nE '^\+' | \
 
 Each hit is either a token (`AppColors`/`AppSpacing`/`AppRadii`/`AppTextStyles`/
 `AppMotion`) or a theme-reactive `context.*` colour, or it needs a justification.
+`design_guard_test` (part of `flutter test`) enforces the spacing, radii and
+duration part mechanically.
 
 ## 3. Light + dark
 
@@ -76,5 +78,5 @@ from "nothing matches the filter". `XSwitcher` children carry distinct
 ```bash
 flutter run -d emulator-5554
 ```
-Settings → Developer → Load demo data, then exercise the actual flow — including
+Settings → Developer → Load demo data (debug builds only), then exercise the actual flow — including
 the interaction that was hardest to get right. Screenshot the result.

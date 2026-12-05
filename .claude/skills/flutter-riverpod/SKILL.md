@@ -16,7 +16,8 @@ splits the codebase into two idioms.
 ## Family keys: `==` and `hashCode` are load-bearing
 
 Family arguments are value classes (`RecordsQuery`, `LoansQuery`,
-`RecordsTotalsQuery`, `ChartDateRange`) with hand-written equality.
+`RecordsTotalsQuery`, `ChartDateRange`, all in `lib/data/providers.dart`) with
+hand-written equality.
 
 **Adding a field without updating both operators is a silent bug**: the new key
 compares equal to the old one, Riverpod serves the cached provider, and the UI
@@ -33,7 +34,10 @@ class SomeQuery {
 }
 ```
 
-Sets need `containsAll` + `Object.hashAllUnordered`, not `==` on the Set.
+Sets need `containsAll` + `Object.hashAllUnordered`, not `==` on the Set. A
+`List` field (`categoryIds`) needs `listEquals` + `Object.hashAll` and a canonical
+order: build it with `categoryKey()`, which sorts. Locked by
+`test/category_filter_test.dart`.
 
 ## autoDispose
 
@@ -87,4 +91,5 @@ disk — that's why there's no launch flash.
 
 A new persisted setting must be wired in three places: the repo (SharedPreferences),
 the notifier, and the `overrides:` list in `main.dart`. Miss the third and it
-silently resets on every launch.
+silently resets on every launch. (`supabaseEnabledProvider` is also overridden
+there, with a plain value.)

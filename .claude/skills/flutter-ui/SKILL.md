@@ -10,17 +10,19 @@ when_to_use: Any task that adds or edits a Flutter widget, screen, layout, colou
 
 | Need | Use | Never |
 | --- | --- | --- |
-| Spacing | `AppSpacing.xs/sm/md/lg/xl/xxl/xxxl` (4/8/12/16/20/24/32) | raw `EdgeInsets.all(13)` |
-| Radius | `AppRadii.hero/card/inner/chip/pill` (28/20/14/12/100) | raw `BorderRadius.circular(17)` |
-| Type | `AppTextStyles.display/headline/title/body/caption/overline` | raw `TextStyle(fontSize: …)` |
+| Spacing | `AppSpacing.xs/sm/md/lg/xl/xxl/xxxl` (4/8/12/16/20/24/32), plus `xxs`, `tight`, `snug`, `cozy`, `roomy`, `jumbo` for the deliberate off-grid steps | raw `EdgeInsets.all(13)` |
+| Radius | `AppRadii.hero/card/inner/chip/pill` (28/20/14/12/100), plus `tile`, `panel` | raw `BorderRadius.circular(17)` |
+| Type | `AppTextStyles.display/headline/title/body/caption/overline`, plus `small`, `micro`, `metric` | raw `TextStyle(fontSize: …)` |
 | Motion | `AppMotion.fast/med/slow`, `AppMotion.enter/exit` | raw `Duration(milliseconds: 300)` |
-| Accent | `AppColors.green`, `AppColors.danger`, `AppColors.greenSoft` | raw hex |
+| Accent | `context.palette.accent` and friends; `AppColors.green/danger` are legacy constants that cannot adapt to theme | raw hex |
+| Green status text | `context.palette.accentContent` | `AppColors.green` as a text colour |
 
-All from `lib/core/theme.dart` + `lib/core/motion.dart`.
+All from `lib/core/theme.dart` + `lib/core/motion.dart`. `design_guard_test` fails on raw spacing, radii and durations outside `lib/core/`.
 
 ## Theme-reactive colour comes from `BuildContext`
 
 ```dart
+context.palette       // the full AppPalette; prefer it in new code
 context.ink          // primary text
 context.inkMuted     // secondary text
 context.inkSubtle    // tertiary / hints
@@ -36,6 +38,42 @@ wrongly in the other theme.
 
 **Every visual change must be checked in light AND dark.** This is the single
 most common defect class in this repo's history.
+
+## Visual restraint — don't build slop
+
+The app is ink on neutral surfaces. Colour shows up only when it tells the user
+something. Most generated UI looks generated because it decorates. Don't.
+Sources: Apple HIG *Color*, *Materials*, *Accessibility*; the target palette is
+in the local PRD (`docs/prd/`, section 6).
+
+- **Colour is information, never decoration.** Green = money coming to you.
+  Red = money you owe, or something late or destructive. The brand lime appears
+  on one primary action at most. Each colour keeps one meaning: don't make sync
+  status, toggles or links green, because green already means money.
+- **Ordinary expenses are ink, not red.** Spending is the normal case. Red is
+  for debt and lateness, so it keeps its alarm value.
+- **Flat surfaces.** No `LinearGradient`, `RadialGradient`, glows, blurred colour
+  blobs, tinted cards or per-tab "ambient" colour in the content layer. Depth
+  comes from a card on the canvas plus a hairline. (Glass stays navigation-only;
+  see CLAUDE.md.)
+- **One accent fill per screen.** Apple: *"Refrain from adding color to the
+  background of multiple controls."* Other buttons are ink or neutral.
+- **Monochrome line icons.** `Icons.*_rounded` (see `core/icons.dart`) in
+  `context.ink` on a neutral tile. No emoji as icons, no colour per category, no
+  colour per avatar.
+- **Never colour alone.** A coloured amount also carries a sign or a word
+  ("you owe", "overdue"). Charts use shades of ink with gaps between segments,
+  not a rainbow.
+- **Hierarchy from type and space, not colour.** One hero number per screen,
+  and it is the largest type on the screen.
+- **Contrast:** body text ≥ 7:1, secondary ≥ 4.5:1, icons ≥ 3:1, in both themes
+  (`palette_contrast_test`).
+- **Slop tells to reject on sight:** purple/blue gradients, glassmorphism on
+  cards, glowing or animated borders, emoji icons, a different colour per card,
+  sparkle accents, a shadow on every row, centred marketing-style headings,
+  decorative badges.
+- **Personality lives in motion** (springs, the island, rolling digits,
+  resizing sheets; see `flutter-motion`), not in colour.
 
 ## Money
 
@@ -54,6 +92,10 @@ Check these first — they exist and are already styled:
 | Need | Widget |
 | --- | --- |
 | Record row | `RecordTile` (`features/records/widgets/record_tile.dart`) — handles all 4 record types |
+| Empty state | `EmptyState` (`features/shared/empty_state.dart`) |
+| Sheet chrome | `AppSheet` (`features/shared/app_sheet.dart`) |
+| Confirm / text prompt | `confirmDestructive`, `promptForText` (`features/shared/app_dialogs.dart`) |
+| Loading | `DelayedVisible` + `SkeletonRows` (`features/shared/loading.dart`), not a bare spinner |
 | Section label | `SectionHeader` — takes an optional `trailing` |
 | Totals strip | `SummaryBoard` + `BoardStat` (`features/shared/totals_strip.dart`) |
 | Entrance | `FadeIn({delay, offset})` |
@@ -69,10 +111,12 @@ mid-task.
 - One `Scaffold` per tab page, each with its own `RefreshIndicator`.
 - Tab pages that hold filter state use `AutomaticKeepAliveClientMixin` and must
   call `super.build(context)`.
-- Bottom padding on scrollables is `120` — the floating nav bar overlays content
-  (`extendBody: true`).
+- Bottom padding on scrollables is `AppSpacing.navClearance` (120) — the floating
+  nav bar overlays content (`extendBody: true`).
 - `AppBar`: flat, `centerTitle: false`, no scroll elevation. Actions are icons.
-- Theme sets `splashFactory: NoSplash.splashFactory` — InkWell gives highlight,
+  Translucent chrome goes through `lib/core/glass.dart` (`GlassAppBar`,
+  `GlassSurface`), and only for the navigation layer. See CLAUDE.md § Glass.
+- Theme sets `splashFactory: NoSplash.splashFactory` (`theme.dart`) — InkWell gives highlight,
   not ripple. Don't reintroduce ripples locally.
 
 ## Text safety
@@ -94,5 +138,7 @@ Never hold a `TextEditingController` in a dialog or bottom sheet. Use a plain
 `TextField` with `onChanged` writing to a local `String` and `onSubmitted`
 popping the value. A controller disposed when the dialog future completes still
 gets rendered for ~200ms during the close animation and throws
-`_dependents.isEmpty is not true`. See the comment at `record_form_page.dart:260`.
-Controllers belong only in long-lived page `State` (`initState`/`dispose`).
+`_dependents.isEmpty is not true`. Use `promptForText`
+(`features/shared/app_dialogs.dart`), which owns its controller in a `State` and
+disposes it in `State.dispose`. Controllers otherwise belong in long-lived page
+`State` (`initState`/`dispose`).

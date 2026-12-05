@@ -51,20 +51,33 @@ lib/
   app.dart           # MaterialApp + _RootGate (onboarding vs HomeShell)
   shell/home_shell.dart   # 5-tab PageView + frosted floating nav bar + auto-backup triggers
   core/              # cross-feature primitives, no feature imports
-    theme.dart       # AppColors / AppRadii / AppSpacing / AppTextStyles + context extension
+    theme.dart       # AppColors / AppRadii / AppSpacing / AppTextStyles / AppPalette + context extension
     motion.dart      # AppMotion tokens, FadeIn, XSwitcher, AnimatedMoney, PressScale
-    currency.dart    # CurrencyOption, kCurrencies (10), formatMoney
+    glass.dart       # GlassTuning, GlassSurface, GlassAppBar, LiquidGlassProgram
+    routes.dart · hero.dart · icons.dart · haptics.dart   # AppRoute, HeroScope, AppIconSize, haptics
+    currency.dart    # CurrencyOption, kCurrencies (10), formatMoney, parseMoneyMinor
+    money_input.dart # keyboard, formatters and validator for every amount field
+    split.dart       # split-expense math
+    balances.dart    # group balance / settle-up math
     date_range.dart  # sealed DateRangeFilter (rolling / calendar year / custom)
     formatters.dart  # shared DateFormat instances
     chart_data.dart  # ChartPeriod, ChartPoint
+    search_text.dart · category_icons.dart · debounce.dart · env.dart · widgets/
   data/
     database.dart    # drift tables, migrations, all queries  ← the single source of truth
     database.g.dart  # GENERATED — never edit by hand
     providers.dart   # every Riverpod provider that reads the DB
     settings_repo.dart      # SharedPreferences-backed theme/currency/name/balance-hidden
     onboarding_repo.dart
-  features/<feature>/ui/…   # one folder per feature; `data/` subfolder only where it exists (backup)
+    dev_seed.dart    # demo data behind Settings → Developer → Load demo data
+  features/          # about · account · backup · groups · home · loans · onboarding
+                     # · projects · records · search · settings · shared
+  features/<feature>/ui/…   # one folder per feature; `data/` subfolder where it exists
+                            # (account, backup, groups, search)
   features/shared/          # widgets reused across features (DateRangeBar, SummaryBoard, SectionHeader)
+supabase/            # migrations and the delete-account Edge Function
+tool/                # build_release.sh
+shaders/             # liquid_glass.frag
 ```
 
 Import direction: `features → data → core`. `core/` must not import from
@@ -313,18 +326,21 @@ header) and the scoped in-AppBar search on Records, Loans and Projects.
 ## Design system
 
 Everything visual is token-driven. Adding a raw colour, duration or icon
-outside these files is a regression — three tests and a grep guard exist to
+outside these files is a regression — `design_guard_test` (a source scan of
+`lib/` outside `core/`) and the palette, glass, icon and hero tests exist to
 catch it.
 
 **Colour — `lib/core/theme.dart`.** `DarkTuning` / `LightTuning` are the dial:
 one base colour, a lerp ramp, label alphas, and accent shift factors. A single
 `AppPalette.of(brightness)` derives every colour from them; `AppColorsX`
-(`context.ink`, `context.hairline`, …) is a facade over it so the ~326 legacy
+(`context.ink`, `context.hairline`, …) is a facade over it so the many legacy
 call sites keep working. New code should prefer `context.palette`.
 
-- The dark base is Apple's elevated ramp (`#1C1C1E` → `#2C2C2E` → `#3A3A3C`)
-  and text is `#EBEBF5`, **not** pure white — white on near-black is 19.7:1 and
-  physically uncomfortable for sustained use.
+- The dark base is a cool near-black (`#090C12`) lifted by a lerp ramp
+  (`#13161C` / `#1D2025` / `#292C31`), and text is `#DDE1E8`, **not** pure
+  white — white on near-black is ~19.7:1 and physically uncomfortable for
+  sustained use. Content sits on the lifted surfaces, never on the canvas, which
+  holds the main pair at ~14:1 (see the comments on `DarkTuning`).
 - The accent **derives** from `AppBrand.green`: desaturated and dimmed in dark.
   Change the brand colour and everything re-derives.
 - `accentSoft` is **opaque**, blended once. Translucent fills inherit whatever
@@ -443,8 +459,10 @@ list behind it scrolls.
 - Known crash class in this codebase: reading `context`-dependent values inside
   `fl_chart` builders or inside dialogs created after the widget is disposed
   (see the `_dependents crash` fixes in git history). Extract colors *before*
-  building the chart; don't hold a `TextEditingController` in the add-category
-  dialogs.
+  building the chart. Don't dispose a `TextEditingController` when the dialog
+  *future* completes: the field stays on screen for ~200ms more. `promptForText`
+  (`features/shared/app_dialogs.dart`) owns its controller in a `State` and
+  disposes it in `State.dispose`; use it instead of a hand-rolled dialog.
 
 ## Testing
 
@@ -454,9 +472,18 @@ list behind it scrolls.
   if you change boot, onboarding, or provider overrides.
 - Data logic, against `AppDatabase.forTesting(NativeDatabase.memory())`:
   `loan_payments_test`, `project_completion_test`, `record_search_test`,
-  `category_filter_test` (also locks family-key equality), `date_range_test`.
-- Design-system guards: `palette_contrast_test`, `glass_contrast_test`,
+  `category_filter_test` (also locks family-key equality), `group_mirror_test`,
+  `group_balance_test`, `group_currency_and_user_test`, `group_sync_test`,
+  `migration_v8_test` (v7 → v8 upgrade), `split_form_test`.
+- Pure logic, no database: `date_range_test`, `money_parse_test`, `split_test`,
+  `balances_test`.
+- Account and Groups UI: `account_repo_test` (fake Supabase client),
+  `code_boxes_test` (6-digit code field), `groups_ui_test`.
+- Design-system guards: `design_guard_test` (source scan for raw spacing, radii,
+  durations outside `core/`), `palette_contrast_test`, `glass_contrast_test`,
   `icon_convention_test`, `hero_tag_test`.
+- `integration/group_sync_integration_test.dart` — two real users against the
+  local Supabase stack; skipped unless the `--dart-define`s are passed.
 
 New data logic gets a test against the in-memory database, not a widget test.
 
@@ -486,3 +513,6 @@ nothing until relevant:
   machine-migration recovery playbook (§ 4).
 - `docs/superpowers/specs/` — design docs written before larger features. Keep
   the pattern for anything non-trivial.
+- `docs/decisions.md` — why the non-obvious choices were made.
+- `docs/privacy-policy.md` and `docs/play-data-safety.md` — update both when
+  what the app collects or sends changes (accounts, Groups, backup).
