@@ -6,6 +6,13 @@ where the signed APKs are attached.
 ## Unreleased
 
 ### Changed
+- **New look, step one.** A calmer palette: ink on neutral surfaces, with
+  green only for money coming to you and red only for what you owe, overdue
+  items and deletions. Ordinary expenses are no longer red. Light mode has a
+  soft grey page under white cards, dark mode is a neutral near-black, and the
+  decorative lines and gradients on the balance card and chart are gone
+- The app now uses the Inter typeface, built in. It no longer downloads a font
+  on first launch, so the first offline start no longer flickers between fonts
 - Status text in Groups (such as "you are owed") uses a darker green in light
   mode so it passes contrast on white. Dark mode is unchanged
 

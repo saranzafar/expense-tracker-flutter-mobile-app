@@ -14,8 +14,8 @@ when_to_use: Any task that adds or edits a Flutter widget, screen, layout, colou
 | Radius | `AppRadii.hero/card/inner/chip/pill` (28/20/14/12/100), plus `tile`, `panel` | raw `BorderRadius.circular(17)` |
 | Type | `AppTextStyles.display/headline/title/body/caption/overline`, plus `small`, `micro`, `metric` | raw `TextStyle(fontSize: …)` |
 | Motion | `AppMotion.fast/med/slow`, `AppMotion.enter/exit` | raw `Duration(milliseconds: 300)` |
-| Accent | `context.palette.accent` and friends; `AppColors.green/danger` are legacy constants that cannot adapt to theme | raw hex |
-| Green status text | `context.palette.accentContent` | `AppColors.green` as a text colour |
+| Meaning colour | `context.palette.positive` (money coming to you) / `negative` (you owe, overdue, destructive); selection and emphasis are `label` | raw hex, the lime (`brand` is the dock "+" only) |
+| Green status text | `context.palette.positive` | `AppBrand.green` / `AppColors.green` anywhere in features (design_guard_test) |
 
 All from `lib/core/theme.dart` + `lib/core/motion.dart`. `design_guard_test` fails on raw spacing, radii and durations outside `lib/core/`.
 

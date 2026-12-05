@@ -328,32 +328,77 @@ header) and the scoped in-AppBar search on Records, Loans and Projects.
 Everything visual is token-driven. Adding a raw colour, duration or icon
 outside these files is a regression — `design_guard_test` (a source scan of
 `lib/` outside `core/`) and the palette, glass, icon and hero tests exist to
-catch it.
+catch it. The scan also fails on `Color(0x…)` literals, on any
+`Linear/Radial/SweepGradient`, and on `AppBrand.` / `AppColors.green` in
+feature code.
 
-**Colour — `lib/core/theme.dart`.** `DarkTuning` / `LightTuning` are the dial:
-one base colour, a lerp ramp, label alphas, and accent shift factors. A single
-`AppPalette.of(brightness)` derives every colour from them; `AppColorsX`
-(`context.ink`, `context.hairline`, …) is a facade over it so the many legacy
-call sites keep working. New code should prefer `context.palette`.
+**Colour — `lib/core/theme.dart` (r3: monochrome plus two meanings).** The
+app is ink on neutral surfaces. Colour appears only when it means something,
+because a colour that decorates can no longer warn. `DarkTuning` /
+`LightTuning` hold the r3 table as plain constants, `AppPalette.of(brightness)`
+reads them, and `AppColorsX` (`context.ink`, `context.hairline`, …) is a
+facade over it so older call sites keep working. New code should prefer
+`context.palette`.
 
-- The dark base is a cool near-black (`#090C12`) lifted by a lerp ramp
-  (`#13161C` / `#1D2025` / `#292C31`), and text is `#DDE1E8`, **not** pure
-  white — white on near-black is ~19.7:1 and physically uncomfortable for
-  sustained use. Content sits on the lifted surfaces, never on the canvas, which
-  holds the main pair at ~14:1 (see the comments on `DarkTuning`).
-- The accent **derives** from `AppBrand.green`: desaturated and dimmed in dark.
-  Change the brand colour and everything re-derives.
-- `accentSoft` is **opaque**, blended once. Translucent fills inherit whatever
-  is behind them — that caused unreadable 2.11:1 text. Any large fill painted
-  from many adjacent shapes needs the same treatment, or the seams
-  double-blend into a visible grid.
-- Depth in dark comes from the surface ramp, not shadows, which barely read.
-- `test/palette_contrast_test.dart` asserts every foreground/background pair
-  the palette claims, and mechanically guards "light mode must not move".
+- Surfaces: `canvas` (page) → `card` (grouped sections, hero, tiles) →
+  `raised` (sheets, drawers); `fill` for chips, icon tiles, segmented tracks
+  and secondary buttons; `avatarFill` for monograms (no colour per person or
+  per category).
+- Text: `label` / `labelSecondary` / `labelTertiary`. `label` is also the
+  primary button fill (`onLabel` = card colour on it), the selected state, the
+  toggle and the chart emphasis. `labelTertiary` is for hints, chevrons and
+  disabled; it is below AA by design, so text that carries information uses
+  `labelSecondary` (`context.inkMuted`), not `context.inkSubtle`.
+- Meanings: `positive` is money coming **to** the user (income, you're owed,
+  you lent, returned). `negative` is you owe, overdue, destructive. Ordinary
+  expenses are **ink with a "−"**, never red: spending is the normal case, and
+  red has to keep its alarm value. Sync status, links and selection are ink,
+  never green, because green already means money.
+- `brand` (the lime `#A4F133`, glyph `onBrand` `#1B2600`) is the dock "+"
+  and the onboarding mark only. As text on white it is ~1.4:1, and as a UI
+  colour it competes with `positive`.
+- Dark text is `#ECECEF`, **not** pure white — white on near-black is ~19.7:1
+  and physically uncomfortable for sustained use. Depth in dark comes from the
+  surface step (canvas `#0B0B0D` → card `#1A1A1D`), not shadows, which barely
+  read. Light mode is a grey canvas (`#F2F2F4`) under white cards, so card
+  and page separate by tone rather than by a border; cards get a 0.5px
+  `hairline` ring and, in light only, one 1px soft shadow (`softShadow`).
+- No gradients in content. Depth is a card on the canvas plus a hairline; the
+  glass rim in `core/glass.dart` is the only gradient in the app.
+- `test/palette_contrast_test.dart` asserts the r3 targets in both themes:
+  label ≥ 7:1 on canvas, card and fill; labelSecondary ≥ 4.5:1 on canvas and
+  card; positive and negative ≥ 4.5:1 on card and fill; onBrand ≥ 7:1 on brand.
+
+**Type — Inter, bundled.** Inter 4.1 static 400/500/600/700 TTFs live in
+`assets/fonts/inter` with their OFL licence, declared in `pubspec.yaml` and set
+as the `ThemeData` font family. It is bundled rather than fetched because
+this is an offline-first app: the old `google_fonts` setup rendered the first
+offline launch in the fallback face and then reflowed. The ramp is in
+`AppTextStyles`: `largeTitle` 32/700 · `heroMoney` 40/700 · `title` 20 ·
+`sectionHeader` 13/600 · `rowTitle` 15/600 · `rowDetail` 12.5/500 · `amount`
+15 · `caption` 11.5/500 · `button` 15/600 · `navLabel` 10.5/600. The brief's
+650 weight maps to w600, since the engine resolves 650 to the 700 file and
+that makes every list amount shout. Hierarchy comes from size, weight and grey
+level, not colour. Older names (`body`, `headline`, `overline`, `micro`,
+`small`, `metric`, `display`/`heroAmount` → `heroMoney`) still exist.
 
 **Motion — `lib/core/motion.dart`.** `AppMotion.fast/med/slow/expand/page`,
-`enter/exit/emphasized`, press scales, and `staggerDelay(i)` (30ms, capped at 8
-— uncapped, row 40 waits 1.2s and reads as broken).
+press scales, and `staggerDelay(i)` (30ms, capped at 8 — uncapped, row 40
+waits 1.2s and reads as broken). `enter` is `Cubic(.23,1,.32,1)` over 220ms
+and `exit` is `Cubic(.4,0,1,1)` over 160ms: exits are a third shorter because
+nobody needs to watch something leave. `height` + `heightCurve` (270ms,
+`Cubic(.25,1,.5,1)`) are for surfaces that resize; `contentLag` (120ms) is
+"shell leads, content follows".
+
+`AppSprings` (`island`, `sheet`, `bubble`, `toggle`, `surface`, `number`,
+`pop`) are `SpringDescription`s for anything a finger can interrupt. A spring
+carries the current velocity into a new target, so a re-targeted sheet bends
+instead of snapping onto a new timeline. Each is named by what it moves so the
+same kind of thing always has the same weight; `pop` is the one bouncy spring
+and is for success ticks only. Under reduced motion
+(`MediaQuery.disableAnimations`) springs collapse to a fade of at most 100ms:
+`AppMotion.reduced(context)` tells you, `AppMotion.resolve(context, d)`
+bounds the duration.
 
 **Routes — `lib/core/routes.dart`.** All pushes go through `AppRoute`. Every
 platform uses `CupertinoPageTransitionsBuilder`. Note the Cupertino edge-swipe
