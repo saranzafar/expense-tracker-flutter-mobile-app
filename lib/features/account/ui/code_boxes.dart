@@ -75,9 +75,13 @@ class _CodeBoxesState extends State<CodeBoxes> {
   @override
   Widget build(BuildContext context) {
     final text = _controller.text;
-    final active = _focus.hasFocus && text.length < kCodeLength
-        ? text.length
-        : (_focus.hasFocus ? kCodeLength - 1 : -1);
+    // The next cell is marked whenever the field can take input, not only
+    // while it holds focus: the keyboard can be down (or focus not yet
+    // granted when the step opens) and the user still needs to see where a
+    // digit will go.
+    final active = widget.enabled
+        ? (text.length < kCodeLength ? text.length : kCodeLength - 1)
+        : -1;
 
     return Semantics(
       label: 'Verification code, $kCodeLength digits',
@@ -213,7 +217,9 @@ class _BoxState extends State<_Box> with SingleTickerProviderStateMixin {
         ? p.negative
         : widget.active
         ? p.label
-        : p.fill;
+        // Not p.fill: on a raised sheet in dark the cell fill is ~1.05:1
+        // against the sheet, so a fill-coloured ring left no edge at all.
+        : p.labelTertiary;
     return ScaleTransition(
       scale: _scale,
       child: AnimatedContainer(

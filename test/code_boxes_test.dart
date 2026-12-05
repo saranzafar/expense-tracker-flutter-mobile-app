@@ -99,6 +99,18 @@ void main() {
     expect(afterThree, greaterThan(t.getTopLeft(find.text('2')).dx));
   });
 
+  testWidgets('the first cell is marked active even without focus', (t) async {
+    await t.pumpWidget(const _Harness());
+    await t.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pump();
+    expect(find.byKey(const ValueKey('code-box-active')), findsOneWidget);
+    expect(
+      activeX(t),
+      t.getTopLeft(find.byKey(const ValueKey('code-box-slot-0'))).dx,
+    );
+  });
+
   testWidgets('focus comes back when the boxes are re-enabled after a resend', (
     t,
   ) async {

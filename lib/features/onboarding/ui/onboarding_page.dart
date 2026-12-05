@@ -250,17 +250,17 @@ class _WelcomeStep extends StatelessWidget {
       ),
       groupsOn
           ? const _Feature(
-              icon: AppIcons.groups,
+              icon: AppIcons.groupsOff,
               title: 'Split bills with friends',
               detail: 'One expense, many people, live balances.',
             )
           : const _Feature(
-              icon: AppIcons.records,
+              icon: AppIcons.recordsOff,
               title: 'Income and spending',
               detail: 'Log a record in seconds. Your balance follows.',
             ),
       const _Feature(
-        icon: AppIcons.loans,
+        icon: AppIcons.loansOff,
         title: 'Loans & projects',
         detail: 'Know who owes what, and when.',
       ),
@@ -368,7 +368,10 @@ class _ProfileStep extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
         Wrap(
           spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
+          // Each compact chip already sits in a 48dp tap box (~7dp above and
+          // below its pill), so extra run spacing made the rows read as a
+          // loose list instead of one grid.
+          runSpacing: 0,
           children: [
             for (final c in kCurrencies)
               PillChip(
@@ -407,13 +410,13 @@ class _GroupsStep extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xxl),
         const _Feature(
-          icon: AppIcons.groups,
+          icon: AppIcons.groupsOff,
           title: 'Groups are optional',
           detail: 'Everything else works without an account.',
         ),
         const SizedBox(height: AppSpacing.xl),
         const _Feature(
-          icon: AppIcons.cloud,
+          icon: AppIcons.cloudOutline,
           title: 'Backup is separate',
           detail: 'Signing in never turns on Drive backup.',
         ),
