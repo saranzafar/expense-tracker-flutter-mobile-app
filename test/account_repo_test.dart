@@ -15,6 +15,11 @@ class FakeAuth implements GoTrueClient {
   String? lastEmail;
   String? lastToken;
   bool signedOut = false;
+  Object? signOutError;
+  Session? session = Session(accessToken: 'a', tokenType: 'bearer', user: user('u1'));
+
+  @override
+  Session? get currentSession => session;
 
   static User user(String id) => User(
         id: id,
@@ -63,7 +68,10 @@ class FakeAuth implements GoTrueClient {
   @override
   Future<void> signOut({SignOutScope scope = SignOutScope.local}) async {
     calls.add('signOut');
+    // gotrue removes the local session before the logout request.
+    session = null;
     signedOut = true;
+    if (signOutError != null) throw signOutError!;
   }
 
   @override
@@ -199,6 +207,25 @@ void main() {
   test('signOut ends the Supabase session only', () async {
     await repo.signOut();
     expect(auth.signedOut, isTrue);
+  });
+
+  test('an offline sign-out succeeds: the local session is already gone',
+      () async {
+    auth.signOutError = AuthRetryableFetchException();
+    await repo.signOut();
+    expect(auth.currentSession, isNull);
+
+    auth
+      ..session = Session(accessToken: 'a', tokenType: 'bearer', user: FakeAuth.user('u1'))
+      ..signOutError = const SocketException('offline');
+    await repo.signOut();
+    expect(auth.currentSession, isNull);
+  });
+
+  test('a sign-out that fails with the session still held is an error',
+      () async {
+    auth.signOutError = const AuthApiException('boom', statusCode: '500');
+    await expectLater(repo.signOut(), throwsA(isA<AccountException>()));
   });
 
   group('deleteAccount', () {

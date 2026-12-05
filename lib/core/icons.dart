@@ -76,6 +76,8 @@ abstract final class AppIcons {
   // ── Added by the token pass ─────────────────────────────────────────────
   static const brightness6 = Icons.brightness_6_rounded;
   static const cloud = Icons.cloud_rounded;
+  /// Line glyph for onboarding feature rows, next to [lockOutline].
+  static const cloudOutline = Icons.cloud_outlined;
   static const infoOutline = Icons.info_outline_rounded;
   static const science = Icons.science_rounded;
   static const deleteSweep = Icons.delete_sweep_rounded;

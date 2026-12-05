@@ -47,6 +47,10 @@ class FakeAuth implements GoTrueClient {
   bool offline = false;
   final calls = <String>[];
 
+  /// Runs after a token is rejected (and the session dropped), so a test can
+  /// take the network down before the restore that follows.
+  void Function()? onReject;
+
   void addUser(User u) => _users[u.id] = u;
 
   /// Signs [userId] in as a fresh sign-in would and returns the session.
@@ -78,6 +82,7 @@ class FakeAuth implements GoTrueClient {
     final uid = _valid.remove(refreshToken);
     if (uid == null) {
       _current = null;
+      onReject?.call();
       throw const AuthApiException('Invalid Refresh Token',
           statusCode: '400', code: 'refresh_token_not_found');
     }
@@ -234,6 +239,27 @@ void main() {
   });
 
   group('refresh failure', () {
+    test('a network failure while restoring keeps the previous account '
+        'switchable', () async {
+      await signIn('ada');
+      await signIn('bob');
+      auth.revokeAllFor('ada');
+      auth.onReject = () => auth.offline = true;
+
+      await expectLater(
+          repo.switchTo('ada'), throwsA(isA<AccountException>()));
+      expect(auth.currentSession, isNull);
+      expect(repo.state.activeUserId, isNull);
+      expect(repo.state.byId('bob')!.needsReauth, isFalse);
+
+      // Back online, a tap on Bob gets him back without a sign-in.
+      auth
+        ..offline = false
+        ..onReject = null;
+      await repo.switchTo('bob');
+      expect(repo.state.activeUserId, 'bob');
+    });
+
     test('a rejected token marks the target "sign in again" and restores '
         'the previous account', () async {
       await signIn('ada');

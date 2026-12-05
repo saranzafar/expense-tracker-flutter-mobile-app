@@ -146,7 +146,30 @@ class AccountRepo {
   }
 
   /// Ends the Supabase session only.
-  Future<void> signOut() => _guard(() => _auth.signOut());
+  ///
+  /// gotrue drops the local session (and emits signedOut) *before* it calls
+  /// the logout endpoint, then rethrows a network failure. By then the user is
+  /// signed out on this device, so reporting an error would contradict the
+  /// screen. Treat it as success; the refresh token is simply not revoked
+  /// server-side and expires on its own.
+  Future<void> signOut() => _guard(() async {
+    try {
+      await _auth.signOut();
+    } on Object catch (e) {
+      final network =
+          e is AuthRetryableFetchException ||
+          e is SocketException ||
+          e is TimeoutException;
+      if (network && _auth.currentSession == null) {
+        debugPrint(
+          '[account] signed out locally; server revoke failed: '
+          '${e.runtimeType}',
+        );
+        return;
+      }
+      rethrow;
+    }
+  });
 
   /// Deletes the server account, then ends the session locally. Local data
   /// (records, backup, cached groups) is left untouched; the cached groups stay

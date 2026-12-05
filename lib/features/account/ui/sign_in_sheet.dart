@@ -245,6 +245,7 @@ List<FamilyDrawerStep<SignInOutcome>> signInSteps(SignInFlow flow) {
       ),
       actions: (context, c) => watch(
         (context) => FilledButton(
+          style: _onRaised(context),
           onPressed: flow.busy || !flow.emailValid
               ? null
               : () => flow.sendCode(c),
@@ -297,6 +298,7 @@ List<FamilyDrawerStep<SignInOutcome>> signInSteps(SignInFlow flow) {
       }),
       actions: (context, c) => watch(
         (context) => FilledButton(
+          style: _onRaised(context),
           onPressed: flow.busy || !flow.codeComplete
               ? null
               : () => flow.verify(c),
@@ -438,3 +440,9 @@ class _EmailFieldState extends State<_EmailField> {
     onSubmitted: (_) => widget.onSubmitted(),
   );
 }
+
+/// The theme's disabled fill is p.fill, which on the raised drawer in dark is
+/// ~1.05:1 and makes a disabled primary button all but vanish. One step
+/// stronger keeps its shape visible while it waits for valid input.
+ButtonStyle _onRaised(BuildContext context) =>
+    FilledButton.styleFrom(disabledBackgroundColor: context.palette.avatarFill);

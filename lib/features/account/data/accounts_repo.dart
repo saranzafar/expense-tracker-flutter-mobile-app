@@ -228,7 +228,9 @@ class AccountsRepo {
     } catch (e) {
       // Unreadable (keystore reset after a restore, corrupt JSON): start
       // empty rather than block sign-in. The live session re-adds itself.
-      debugPrint('[accounts] could not read the store: $e');
+      // Type only: a FormatException quotes the source around the bad
+      // offset, and the source holds refresh tokens.
+      debugPrint('[accounts] could not read the store: ${e.runtimeType}');
     }
   }();
 
@@ -255,7 +257,7 @@ class AccountsRepo {
         }),
       );
     } catch (e) {
-      debugPrint('[accounts] could not write the store: $e');
+      debugPrint('[accounts] could not write the store: ${e.runtimeType}');
     }
   }
 
@@ -437,8 +439,24 @@ class AccountsRepo {
         );
         return;
       }
+    } on AuthRetryableFetchException {
+      await _leaveSwitchable();
+      return;
+    } on SocketException {
+      await _leaveSwitchable();
+      return;
+    } on TimeoutException {
+      await _leaveSwitchable();
+      return;
+    } on AuthException catch (e) {
+      debugPrint('[accounts] previous account rejected: ${e.code}');
     } catch (e) {
-      debugPrint('[accounts] could not restore the previous account: $e');
+      // Not a verdict on the token: keep it switchable so a tap retries.
+      debugPrint(
+        '[accounts] could not restore the previous account: ${e.runtimeType}',
+      );
+      await _leaveSwitchable();
+      return;
     }
     await _set(
       AccountsState(
@@ -448,6 +466,13 @@ class AccountsRepo {
         ],
       ),
     );
+  }
+
+  /// A transient failure says nothing about the token: nobody is signed in,
+  /// but every account stays switchable, so a later tap retries.
+  Future<void> _leaveSwitchable() async {
+    if (_auth.currentSession != null) return;
+    await _set(AccountsState(accounts: _state.accounts));
   }
 
   /// Runs [signOut] (the caller's Supabase sign-out or account deletion) and,
