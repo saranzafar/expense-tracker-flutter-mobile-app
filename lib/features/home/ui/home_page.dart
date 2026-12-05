@@ -273,9 +273,11 @@ class _BalanceCard extends StatelessWidget {
     // foreground derives from `label`.
     final cardBg = p.card;
     final foreground = p.label;
-    final muted = foreground.withValues(alpha: 0.60);
-    final subtle = foreground.withValues(alpha: 0.40);
-    final hairline = foreground.withValues(alpha: 0.12);
+    // Palette tokens, not ad-hoc alphas of `label`: a translucent label
+    // flattens to ~4.49:1 on white, under the AA floor the palette asserts.
+    final muted = p.labelSecondary;
+    final subtle = p.labelTertiary; // icons only
+    final hairline = p.hairline;
     // Neutral: only the balance figure itself carries the accent.
     final valueColor = foreground;
 
