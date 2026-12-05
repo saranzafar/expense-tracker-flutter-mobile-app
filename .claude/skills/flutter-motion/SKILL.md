@@ -21,9 +21,14 @@ Never reach for tier 3 to do tier 2's job.
 ## Tokens
 
 `AppMotion.fast` 160ms · `med` 220ms · `slow` 320ms · `expand` 420ms · `page`
-400ms · `enter` = `easeOutCubic` · `exit` = `easeIn` · `emphasized` =
+400ms · `enter` = `Cubic(.23,1,.32,1)` (with `enterDuration` 220ms) · `exit` =
+`Cubic(.4,0,1,1)` (with `exitDuration` 160ms) · `height`/`heightCurve` (270ms,
+`Cubic(.25,1,.5,1)`) for resizing surfaces · `contentLag` 120ms · `emphasized` =
 `easeInOutCubic`. Also `instant` (80ms), `pulse`, the `press*` scales and
-`staggerDelay(i)` (30ms, capped at 8 rows). Add a token to `motion.dart` rather than inlining a new
+`staggerDelay(i)` (30ms, capped at 8 rows). Interruptible motion uses
+`AppSprings` (`island`, `sheet`, `bubble`, `toggle`, `surface`, `number`, `pop`);
+under reduced motion use `AppMotion.reduced(context)` / `resolve(context, d)`
+to collapse to a ≤100ms fade. Add a token to `motion.dart` rather than inlining a new
 duration; one-off values make the app feel assembled from parts.
 
 Rough guidance: micro-feedback ≤160ms, content swap ~220ms, surface/route
