@@ -4,6 +4,7 @@ The v1.1.0 groups work was planned in ten phases. All ten shipped, and the
 phase plans were removed (git history keeps them). This file keeps what the
 code does not explain by itself. Design detail for groups is in
 [the group splitting spec](superpowers/specs/2026-11-08-group-splitting-design.md).
+The 2026-12 rows record the 2.0 redesign.
 
 ## Decision log
 
@@ -20,9 +21,14 @@ code does not explain by itself. Design detail for groups is in
 | 2026-11-08 | Cash balance subtracts the net group position | Without it, paying a 1000 bill would only drop the balance by your share. |
 | 2026-11-08 | Rounding: floor, then the remainder goes to members in sorted id order | Deterministic across devices. Letting the payer absorb it, or random, is not. |
 | 2026-11-08 | Simplify debts is opt-in, per group | It can create payments between people who never dealt with each other. |
-| 2026-11-08 | Nav bar is Home, Records, Groups, Loans, Projects. Settings moved to the avatar | Keeps the frosted nav bar at five items. |
+| 2026-11-08 | Nav bar is Home, Records, Groups, Loans, Projects. Settings moved to the avatar | Keeps the frosted nav bar at five items. Superseded in 2.0 by the four-tab dock below. |
 | 2026-11-09 | `set_simplify_debts` added as its own migration | Simplify is stored on the group and synced like other group writes. |
 | 2026-12 | The planned v1.0.6 cleanup release was never cut. Phases 1-3 (audit fixes, design-system pass, mascot removal) shipped inside v1.1.0 | They merged to the same branch before the groups work was ready. |
+| 2026-12 | **2.0 colour (r3): monochrome plus two meanings.** Ink on neutral surfaces. Green (`positive`) only for money coming to you, red (`negative`) only for what you owe, overdue and destructive. Ordinary expenses are ink with a "−". Sync, toggles, links and selection are ink. The brand lime is only the dock "+" and the onboarding mark | A colour that decorates can no longer warn. Red on every expense made spending read as an alarm, and the old lime accent was ~1.4:1 as text on white and competed with "money in". `palette_contrast_test` locks the targets; `design_guard_test` keeps the lime, gradients and raw colours out of feature code. |
+| 2026-12 | **The Dynamic Island is the only transient feedback.** Undo, saved, info and sync status all go to one pill at the top (`islandProvider`). No SnackBars. Errors the user must act on stay dialogs | Feedback was split between bottom SnackBars, which compete with the floating dock and the "+" tray, and an 8px sync dot that only Groups showed (offline showed nothing). One surface with priorities means a "Saved" never hides the offline state, and a lower-priority message is dropped rather than shown late as if it were new. |
+| 2026-12 | **Four-tab dock: Home · Activity · (+) · Groups · Money.** Loans and Projects share Money behind a segment. Settings is pushed from Home's avatar. Tabs cross-fade; there is no tab swipe | The "+" needs the centre slot, which leaves room for four tabs. Loans and projects are both money still owed between you and someone, so they share a tab. Settings sits behind a visible avatar, which made the "Settings moved" banner unnecessary. Horizontal tab swipes fought row swipe actions and chart scrubs, and rebuilt the glass bar every scroll frame. `ShellTab.loans` / `projects` remain as deep-link destinations. |
+| 2026-12 | **A person is a name.** The Person page joins loan counterparties and group members whose names match after trimming, collapsing inner spaces and lower-casing (`personKey`). Exact after that, no fuzzy matching, no person table | No schema change was allowed (v8 frozen) and there is no shared id between a typed counterparty and a group member. Fuzzy matching would silently merge different people's money. The cost: two different "Ali"s merge, and "Ali K" never matches "Ali Khan". |
+| 2026-12 | **Settlements record no payment method.** The settle drawer has no Cash / Bank / Easypaisa / JazzCash chips | The brief put the method in the settlement note, but settlements have no note column locally or on the server, and the schema is frozen at v8. Showing chips that are thrown away would imply something was recorded. See Deferred below. |
 
 ## Deferred / not done
 
@@ -35,7 +41,7 @@ Each item was checked against the code on 2026-12-05.
   the app currency gets no ledger mirror and is left out of the balance.
 - **Receipts or photos, recurring group expenses, comments, push notifications.**
   None exist in `lib/` or `pubspec.yaml`.
-- **Settlement payment method.** Brief §6 puts Cash / Bank / Easypaisa /
+- **Settlement payment method.** The 2.0 brief puts Cash / Bank / Easypaisa /
   JazzCash in the settlement note, but settlements have no note column (local
   or server) and the schema is frozen at v8. The settle drawer offers no method
   chips until there is somewhere to store the choice, so the UI never implies a

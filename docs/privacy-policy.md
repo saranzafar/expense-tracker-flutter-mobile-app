@@ -1,6 +1,6 @@
 # Privacy Policy — Xpense Tracker
 
-_Last updated: 2026-12-05 · App version 1.1.0_
+_Last updated: 2026-12-05 · App version 2.0.0_
 
 Xpense Tracker is an offline-first personal finance app. This page says what
 leaves your device, when, and how to get it deleted.
@@ -15,8 +15,7 @@ leaves your device, when, and how to get it deleted.
 - If you use **Groups**, the group data you create is stored on a server so the
   other members can see it.
 - There is no analytics, advertising or tracking in the app.
-- You can delete your account inside the app: **Settings → Account → Delete
-  account**.
+- You can delete your account inside the app: **Settings → Delete account**.
 
 ## What stays on your device
 
@@ -32,7 +31,7 @@ token. These are stored only on the phone, in Android's encrypted secure
 storage (keys held by the Android Keystore). They are not included in the Drive
 backup and are never sent anywhere except to our sign-in server when you switch
 to that account. Signing out of an account removes it from the phone; you can
-also remove a signed-out account by long-pressing it in Settings → Account.
+also remove a signed-out account by long-pressing it in Settings → Accounts.
 
 ## Google Drive backup (optional)
 
@@ -73,7 +72,8 @@ sent through our email provider.
 
 ## Deleting your data
 
-Open **Settings → Account → Delete account**. This:
+Open **Settings → Delete account** (the last section while you are signed in).
+This:
 
 - removes your profile and your sign-in from the server;
 - turns your membership in each group into "Former member" so the other

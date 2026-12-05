@@ -15,7 +15,7 @@ its own opt-in. Neither ever turns the other on.
   baked into the Android `applicationId` `com.example.xpense_traker`, which is
   the install identity of every shipped release and the package name registered
   on the OAuth clients. **Do not rename it.**)
-- Version lives in `pubspec.yaml` (`version: 1.1.0+7`). The UI never hardcodes
+- Version lives in `pubspec.yaml` (`version: 2.0.0+8`). The UI never hardcodes
   it — `appVersionProvider` reads it via `package_info_plus` at runtime.
 - **Signing identity changed at v1.0.3.** The original release keystore was lost
   in a laptop migration, so v1.0.3 onward is signed with a new key and cannot
@@ -35,6 +35,8 @@ dart run build_runner build --delete-conflicting-outputs   # after ANY drift sch
 flutter run                                                # debug on a connected device
 flutter analyze
 flutter test
+tool/ui_tour.sh <out-dir> [--seed] [--sign-in]   # screenshot tour on a running emulator (light, dark, 1.3x text);
+                                                 # finds taps by visible label, logs and skips missing ones
 tool/build_release.sh [env/prod.json]   # guarded release build: refuses if SUPABASE_URL, SUPABASE_ANON_KEY
                                          # or GOOGLE_SERVER_CLIENT_ID is empty, then runs flutter build apk
                                          # --release --split-per-abi --obfuscate --dart-define-from-file=...
@@ -48,11 +50,13 @@ Release signing, Google Cloud OAuth setup, and the release checklist live in
 ```text
 lib/
   main.dart          # reads persisted settings, then overrides providers with prefilled values
-  app.dart           # MaterialApp + _RootGate (onboarding vs HomeShell)
-  shell/home_shell.dart   # dock (Home · Activity · + · Groups · Money), cross-fading tabs, "+" tray, island sync status, auto-backup triggers
+  app.dart           # MaterialApp + _RootGate (onboarding vs HomeShell); mounts IslandHost above the navigator
+  shell/home_shell.dart   # dock (Home · Activity · + · Groups · Money), cross-fading lazily built tabs,
+                          # "+" tray, island sync status, drain and auto-backup triggers
   core/              # cross-feature primitives, no feature imports
     theme.dart       # AppColors / AppRadii / AppSpacing / AppTextStyles / AppPalette + context extension
-    motion.dart      # AppMotion tokens, FadeIn, XSwitcher, AnimatedMoney, PressScale
+    motion.dart      # AppMotion tokens, AppSprings, SpringCurve, FadeIn, XSwitcher, PressScale
+                     # (AnimatedMoney is still defined but unused: use RollingMoney)
     glass.dart       # GlassTuning, GlassSurface, GlassAppBar, LiquidGlassProgram
     routes.dart · hero.dart · icons.dart · haptics.dart   # AppRoute, HeroScope, AppIconSize, haptics
     currency.dart    # CurrencyOption, kCurrencies (10), formatMoney, parseMoneyMinor
@@ -62,21 +66,30 @@ lib/
     date_range.dart  # sealed DateRangeFilter (rolling / calendar year / custom)
     formatters.dart  # shared DateFormat instances
     chart_data.dart  # ChartPeriod, ChartPoint
-    search_text.dart · category_icons.dart · debounce.dart · env.dart · widgets/
+    search_text.dart · category_icons.dart · debounce.dart · env.dart
+    widgets/         # RollingMoney, MoneyText, SlidingSegment + DirectionalSwitcher, HoldToConfirm,
+                     # SwipeActionRow, ProgressRail, IconBadge, TapTarget
   data/
     database.dart    # drift tables, migrations, all queries  ← the single source of truth
     database.g.dart  # GENERATED — never edit by hand
-    providers.dart   # every Riverpod provider that reads the DB
+    providers.dart   # the core Riverpod providers that read the DB (records, loans, projects, stats, charts)
+    insights.dart · up_next.dart · people.dart   # derived screen data: Insights, Home "Up next", Person page
+    activity_filter.dart    # one-shot "open Activity pre-filtered" request
+    screen_common.dart      # clockProvider, MoneyDirection, dayOf, personKey, combineAsync
     settings_repo.dart      # SharedPreferences-backed theme/currency/name/balance-hidden
     onboarding_repo.dart
-    dev_seed.dart    # demo data behind Settings → Developer → Load demo data
-  features/          # about · account · backup · groups · home · loans · onboarding
-                     # · projects · records · search · settings · shared
+    dev_seed.dart    # demo data behind Settings → Developer → Load demo data (debug builds only)
+  features/          # about · account · backup · groups · home · insights · loans · money
+                     # · onboarding · people · projects · records · search · settings · shared
   features/<feature>/ui/…   # one folder per feature; `data/` subfolder where it exists
-                            # (account, backup, groups, search)
-  features/shared/          # widgets reused across features (DateRangeBar, SummaryBoard, SectionHeader)
+                            # (account, backup, groups, home, money, projects, records, search)
+  features/money/           # the Money tab: Loans and Projects boards (from features/loans, features/projects)
+  features/shared/          # widgets reused across features: LargeTitleScaffold, GroupedSection,
+                            # AppListRow, CategoryGlyph, MonogramAvatar, StatTile, EmptyState, AppSheet,
+                            # AppRollingMoney / AppMoneyText (money.dart), family_drawer.dart
+  features/shared/island/   # DynamicIsland, IslandHost, IslandController (islandProvider), IslandState
 supabase/            # migrations and the delete-account Edge Function
-tool/                # build_release.sh
+tool/                # build_release.sh · ui_tour.sh (+ ui_tour.py, its uiautomator driver)
 shaders/             # liquid_glass.frag
 ```
 
@@ -93,7 +106,10 @@ annotation is used anywhere — the only generated file is `database.g.dart`
 - DB-backed reads are `StreamProvider` / `StreamProvider.family` over drift
   `.watch()` queries, so the UI updates the moment a row changes.
 - Family arguments are value classes with hand-written `==`/`hashCode`
-  (`RecordsQuery`, `RecordsTotalsQuery`, `LoansQuery`, `ChartDateRange`).
+  (`RecordsQuery`, `RecordsTotalsQuery`, `LoansQuery`, `ChartDateRange`,
+  `InsightsQuery`, `RecordSearchQuery`, `GroupExpensesQuery`).
+  `InsightsQuery` snaps its anchor date to the period start in the
+  constructor, so any day of the same week / month / year is one key.
   **If you add a field, update both operators** or the family will leak a new
   provider per rebuild.
 - **Collection fields in a key need element-wise equality and a canonical
@@ -110,6 +126,16 @@ annotation is used anywhere — the only generated file is `database.g.dart`
   already read from disk — that's why there's no loading flash on launch. A new
   persisted setting must be wired in **three** places: the repo, the notifier,
   and the `overrides:` list in `main.dart`.
+- **One-shot cross-screen requests** are small notifiers that a screen
+  `ref.watch`es and consumes once: `pendingSearchProvider` (global search →
+  Activity / Money), `activityFilterProvider` (Home tiles and Insights rows →
+  Activity pre-filtered), `moneySectionProvider` (which half of Money shows,
+  so `goToTab(ShellTab.loans / projects)` lands right), and
+  `shellReselectProvider` (re-tap a dock tab → scroll to top). Switch tabs
+  with `shellNavProvider.notifier.goToTab`.
+- Screen providers that need "today" read `clockProvider`
+  (`data/screen_common.dart`), never `DateTime.now()`, so tests can pin the
+  date.
 
 ## Data model (drift, `schemaVersion = 8`)
 
@@ -184,13 +210,28 @@ amount field uses `core/money_input.dart` (`moneyKeyboard`,
 `moneyInputFormatters`, `moneyValidator`, `minorToInputText`). Fraction digits
 are limited by `CurrencyOption.decimals` (PKR and JPY: none).
 
-**Splitting an expense.** The record form (`features/records/ui/`) has a "Split
-with group" block for new expenses (signed in, at least one group in the app
-currency). It saves through `saveGroupExpense` and then drains. A mirrored
-record opens the same form in group mode (whole-bill amount, payer, split,
+**Splitting an expense.** Add and edit go through `openRecordForm`
+(`features/records/ui/record_form_page.dart`), a two-step `FamilyDrawer`:
+step 1 is type, keypad amount (`amount_keypad.dart`, `applyKeypadKey` →
+`parseMoneyMinor`), category and loan fields; "Split…" grows it to step 2
+(`split_section.dart`), offered for new expenses when signed in with at
+least one group in the app currency. Step 2 embeds `SplitEditor` from
+`features/groups/ui/split_editor_sheet.dart`. It saves through
+`saveGroupExpense` and then drains. A mirrored record opens the same drawer
+in group mode (whole-bill amount in the group's currency, payer, split,
 "Delete for everyone"); a personal record cannot be converted into a split.
-The split math is `core/split.dart`; the editor is
-`features/groups/ui/split_editor_sheet.dart`.
+The "+" tray's Split starts on step 2 (`startWithSplit`). The split math is
+`core/split.dart`. Group expenses I am not part of have no mirror, so they
+are edited from the group's expense drawer (`openGroupExpenseEditor` in
+`features/groups/ui/expense_drawer.dart`), which builds the same form from
+the expense id.
+
+**Settling up** is `showSettleUpDrawer` (`features/groups/ui/settle_up_sheet.dart`):
+who pays whom from the suggested transfers, then the amount and a
+`HoldToConfirm`, then `recordSettlement`. **No payment method is stored.**
+Settlements have no note or method column, locally or on the server, and
+schemaVersion is frozen at 8, so the drawer shows no method chips rather than
+imply something was recorded (see `docs/decisions.md`).
 
 **Group money is not in the ledger twice.** Settlements are *not* `Records`
 (same reason as loan instalments). `watchStats` has a third stream, the group
@@ -232,15 +273,32 @@ on `GroupSyncService`. Rules:
   against the local stack when `SUPABASE_URL`/`SUPABASE_ANON_KEY` are passed
   as `--dart-define`s; otherwise it is skipped.
 
-**Account deletion (`features/account/`).** Settings → Account → Delete account
-calls `AccountRepo.deleteAccount`, which invokes the `delete-account` Edge
-Function (`supabase/functions/delete-account`): it verifies the JWT, runs
-`delete_my_account()` as the caller, then deletes the `auth.users` row with the
-service role. The app then signs out locally and **leaves all local data alone**
-(records, backup, cached groups stay readable, nothing syncs). The function must
-be deployed by hand (`supabase functions deploy delete-account`); local
+**Account deletion (`features/account/`).** Settings → Delete account (its
+own last section, shown while signed in; also in the drawer that opens from
+the active account row) calls `AccountRepo.deleteAccount`, which invokes the
+`delete-account` Edge Function (`supabase/functions/delete-account`): it
+verifies the JWT, runs `delete_my_account()` as the caller, then deletes the
+`auth.users` row with the service role. The app then signs out locally,
+forgets that remembered account, and **leaves all local data alone** (records,
+backup, cached groups stay readable, nothing syncs). The function must be
+deployed by hand (`supabase functions deploy delete-account`); local
 `config.toml` keeps the edge runtime off. Policy docs: `docs/privacy-policy.md`,
 `docs/play-data-safety.md`. Release builds go through `tool/build_release.sh`.
+
+**Multiple accounts (`features/account/data/accounts_repo.dart`).** "Attach
+multiple accounts" means switching between the user's own remembered
+sign-ins on one Supabase client. `AccountsRepo` keeps each account's id,
+email, name, sign-in method and **refresh token** in `flutter_secure_storage`
+(Android Keystore) under `accounts.v1`, never in SharedPreferences or the
+Drive backup. Switching is `auth.setSession(refreshToken)`. Supabase rotates
+refresh tokens, so `onAuthEvent` must see every auth event (it is fed from
+`authSessionProvider`): a stale token replayed later is rejected and can
+revoke the session family. A rejected token marks the account
+`needsReauth` ("Sign in again"). Sign out and delete remove the current
+account (`signOutCurrent`); long-press forgets a signed-out one. The shell
+re-syncs when the user id changes, and the per-user outbox keeps other
+accounts' ops parked. Locked by `test/accounts_store_test.dart` and
+`test/integration/account_switch_integration_test.dart` (local stack only).
 
 **The project-payment ↔ income invariant.** Every `ProjectPayments` row has a
 mirrored `Records` row of type `income` whose `projectPaymentId` points back at
@@ -248,7 +306,7 @@ it. That's what makes project money show up in the balance, the chart and Recent
 Activity. All the paths that maintain it are in `database.dart`:
 `addProjectPayment`, `deleteProjectPayment`, `deleteRecord` (deletes the payment
 when its income record goes), `deleteProject`, and
-`syncProjectPaymentFromRecord` (edit from the Records screen). Activity's undo
+`syncProjectPaymentFromRecord` (edit from Activity). Activity's undo
 (`restoreDeletedRecord` in `features/records/data/activity_data.dart`)
 re-inserts both sides with their original ids. Touch one side, check the other.
 
@@ -262,6 +320,29 @@ installed app.
 
 `watchStats()` loads all records and folds them in Dart rather than doing SQL
 aggregates. Fine at personal-ledger scale; revisit if that ever changes.
+
+**Derived screen data (`lib/data/`, no schema change).** The 2.0 screens read
+providers built on the existing queries, each with a pure function behind it
+for tests:
+
+- `insights.dart` — `insightsProvider` (`InsightsQuery` = week / month /
+  year + anchor) and `monthSoFarProvider`. **Expense records only**: income,
+  loans, instalments and settlements never count. Group mirrors do count,
+  because a mirror is my share, which is money I spent.
+- `up_next.dart` — `upNextProvider`: overdue loans, loans due within 14
+  days, group members who owe me (app-currency groups only), then unpaid
+  projects, most urgent first. Home shows 3.
+- `people.dart` — `peopleLedgerProvider`, `personSummaryProvider`,
+  `peopleIndexProvider`, `groupsBadgeCountProvider`. **A person is a name.**
+  A loan counterparty and a group member are the same person when
+  `personKey` matches: trimmed, inner whitespace collapsed, lower-cased,
+  then exact. No fuzzy matching and no person table: two different "Ali"s
+  merge, and "Ali K" never matches "Ali Khan". Money totals use loans plus
+  app-currency groups only; other-currency groups show per group but stay
+  out of the sum.
+- `features/records/data/activity_data.dart` — `restoreDeletedRecord`
+  (undo) and `recordMirrorsProvider`; `features/home/data/home_providers.dart`
+  — the Home tiles.
 
 ## Backup
 
@@ -297,7 +378,10 @@ aggregates. Fine at personal-ledger scale; revisit if that ever changes.
 ## Search
 
 `lib/features/search/` — global search (a full-screen route from the Home
-header) and the scoped in-AppBar search on Records, Loans and Projects.
+header) with quick filters (overdue loans, unpaid projects, large amounts, last
+week), per-section count and total, and recent searches (SharedPreferences,
+`recentSearchesProvider`); plus the scoped search on Activity (in the app bar)
+and on Money (a field under the segment, filtering the visible half).
 
 - **Text matching uses SQLite `instr()`, never `LIKE`.** `LIKE '%q%'` would
   treat `%` and `_` *in user input* as wildcards — the demo data contains
@@ -312,17 +396,18 @@ header) and the scoped in-AppBar search on Records, Loans and Projects.
   mirrored into the income record, so searching it would show every payment
   twice.
 - Search-keyed families are `autoDispose` (free text = unbounded key space).
-  The cost is that a new key starts in `AsyncLoading`, so pages keep the last
-  good value and dim to 55% instead of flashing a spinner.
+  The cost is that a new key starts in `AsyncLoading`, so Activity keeps the
+  last good value and dims to 55% instead of flashing a spinner.
 - Queries are normalised with `normalizeQuery` and debounced 220ms in the
   widget, so `' gro '` and `'gro'` share one provider entry.
 - Deep-links from global search use `pendingSearchProvider` with **`ref.watch`,
-  not `ref.listen`** — the shell's `PageView` builds pages lazily, so a page
+  not `ref.listen`** — the shell builds a tab on its first visit, so a page
   that has never been built would miss a `listen`-only change.
+  `activityFilterProvider` follows the same rule.
 - `ExpandReveal` (`search_expand.dart`) clips a child laid out at its final
   size rather than scaling it — that's why text doesn't squash mid-transition.
-  Both the full-screen route and the in-AppBar field use it, which is what makes
-  them read as one gesture.
+  Both the full-screen route (`SearchExpandRoute`, pushed from Home) and the
+  Activity app-bar field use it, which is what makes them read as one gesture.
 
 ## Design system
 
@@ -407,20 +492,69 @@ does *not* fire on Android — gesture navigation owns the edges — so interact
 back comes from predictive back, enabled in the manifest.
 
 **Hero — `lib/core/hero.dart`.** Tags are namespaced by `HeroScope` because
-`RecordTile` renders in Home, Records *and* search, and Home/Records are
-adjacent `PageView` children of one route. A missing scope yields a null tag
+`RecordTile` renders in Home, Activity *and* search, and every dock tab lives
+in one route: the shell keeps visited tabs mounted (offstage when hidden), so
+the same record can be in the tree twice. A missing scope yields a null tag
 and no animation, never a crash.
 
 **Icons — `lib/core/icons.dart`.** Everything is `Icons.*_rounded`; `_outlined`
-only for the unselected half of a pair (the nav bar). `AppIconSize` is the only
+only for the unselected half of a pair (the dock). `AppIconSize` is the only
 size scale. `iconForCategory(name)` derives a category glyph from its name — no
-schema change, works on restored backups. `test/icon_convention_test.dart`
+schema change, works on restored backups. `CategoryGlyph` draws it in ink on a
+neutral `fill` tile; there is no colour per category. `test/icon_convention_test.dart`
 enforces the family.
 
-**Shared UI — `lib/features/shared/`.** `EmptyState` (one component, was seven),
-`AppSheet` (one chrome, was two), `promptForText`/`confirmDestructive` (was six
-near-identical dialogs), and `DelayedVisible`/`SkeletonRows` — local SQLite
-reads return in single-digit ms, so a spinner is a flash, not information.
+**Shell — `lib/shell/home_shell.dart`.** The dock is Home · Activity · (+) ·
+Groups · Money (`shellTabsProvider`; Groups is left out when Supabase is not
+configured). `ShellTab` also keeps `loans` / `projects` as destinations that
+land on the matching half of Money. Tabs are **not** a `PageView` any more:
+each is built on first visit, then kept in a stack and cross-faded
+(`_TabLayer`: offstage, no tickers, no semantics when hidden). Horizontal tab
+swipes fought row swipe actions and chart scrubs. The "+" opens a tray
+(Expense, Income, Split, Settle; `addTrayOptionsProvider` decides which
+show). The Groups badge is `shellGroupsBadgeCountProvider` (groups where my
+net ≠ 0, any currency). Settings is not a tab: it is pushed from the avatar on
+Home's header.
+
+**Dynamic Island — `features/shared/island/`.** The only place transient
+feedback goes. `IslandHost` is mounted once in `MaterialApp.builder`, above
+the navigator, and `islandProvider` (`IslandController`) drives it:
+`showUndo` (5s, draining ring), `showSaved`, `showInfo`, and the ambient
+sync status (`setSyncing` / `setSynced` / `setOffline`) that the shell
+feeds from drain and connectivity. Transient and ambient are separate slots
+and the higher priority shows, so a "Saved" never erases the offline state
+under it. A lower-priority message is dropped, not queued, and a replaced
+undo is gone. Tapping the status when ops are parked goes to Groups, where
+`showSyncProblemsDrawer` lists them with Retry and Discard. **No
+`SnackBar`s** in feature code. An error the user must read and act on is a
+dialog.
+
+**FamilyDrawer — `features/shared/family_drawer.dart`.** Multi-step flows
+(add/edit record, sign-in, create/join group, invite, settle up, expense
+detail, loan and project payments) use `showFamilyDrawer` instead of stacked
+bottom sheets: an inset card (8dp margin, radius 34, `raised`) whose height
+animates to the measured step on `AppMotion.height`, with drag and fling to
+dismiss. Each `FamilyDrawerStep` has a body and an optional pinned
+`actions` row that stays above the keyboard and the gesture bar, which is
+what keeps Save reachable. Move with `FamilyDrawerController`
+(`next`, `back`, `close(result)`).
+
+**Shared UI — `lib/features/shared/` and `lib/core/widgets/`.** Screens are
+built from one kit: `LargeTitleScaffold` (large title that hands off to a
+compact glass bar; `CircleIconButton` for trailing actions),
+`GroupedSection` / `SliverGroupedSection`, `AppListRow`, `CategoryGlyph`,
+`MonogramAvatar` (`avatarFill`, initials only), `StatTile`, `EmptyState`,
+`AppSheet`, `promptForText` / `confirmDestructive`, and
+`DelayedVisible` / `SkeletonRows` (local SQLite reads return in
+single-digit ms, so a spinner is a flash, not information). Controls in
+`core/widgets/`: `RollingMoney` (per-digit roll for hero numbers),
+`MoneyText` (static amount with a semantic sign and tone),
+`SlidingSegment` + `DirectionalSwitcher`, `HoldToConfirm` (1.2s hold; a
+screen reader gets a confirm dialog instead), `SwipeActionRow` (90px
+threshold; the caller shows island undo), `ProgressRail`. Feature code uses
+the provider-aware `AppRollingMoney` / `AppMoneyText`
+(`features/shared/money.dart`), which read `balanceHiddenProvider`, so
+"Hide amounts" reaches every figure.
 
 **Haptics — `lib/core/haptics.dart`.** `selection/light/success/warning`, named
 by meaning. At most one per user intent; never on scroll, swipe frames or in
@@ -429,7 +563,7 @@ by meaning. At most one per user intent; never on scroll, swipe frames or in
 **Glass — `lib/core/glass.dart`.** Translucent chrome, retuned from
 `GlassTuning` alone. Three rules, none of them stylistic:
 
-- **Navigation layer only.** App bars, the nav bar, sheets. Apple: *"Don't use
+- **Navigation layer only.** App bars, the dock, sheets. Apple: *"Don't use
   Liquid Glass in the content layer… can result in a confusing visual
   hierarchy."* A record row, a balance, a totals strip or any card holding a
   number is content. The hero card looks like a candidate and isn't — it's a
@@ -487,7 +621,10 @@ list behind it scrolls.
 ## Conventions
 
 - **Money is always `int` minor units.** Format only at the render edge via
-  `formatMoney` / `AnimatedMoney`. Never store or arithmetic on doubles.
+  `formatMoney`, `AppMoneyText` (rows) or `AppRollingMoney` (hero and summary
+  numbers). Never store or arithmetic on doubles. Sign and colour follow cash
+  direction: money coming to you is `positive`, what you owe is `negative`,
+  an ordinary expense is ink with a "−", and borrowed money is "+" in ink.
 - Use the tokens: `AppSpacing`, `AppRadii`, `AppColors`, `AppTextStyles`,
   `AppMotion`. Colors that must flip with the theme come from the
   `BuildContext` extension (`context.ink`, `context.inkMuted`,
@@ -496,9 +633,13 @@ list behind it scrolls.
 - Every text style carries `FontFeature.tabularFigures()` so animated numbers
   don't jitter. Keep that if you add a style.
 - Both themes, always. Check any new surface in light *and* dark.
-- Each main tab is its own `Scaffold` with a `RefreshIndicator`; tab pages that
-  hold filter state use `AutomaticKeepAliveClientMixin`.
-- Records list paginates by raising the `limit` on the family query
+- Pages use `LargeTitleScaffold` (pass `onRefresh` for pull-to-refresh;
+  every dock tab does). Tab pages that hold filter state (Activity, Groups,
+  Money) use `AutomaticKeepAliveClientMixin`.
+- Transient feedback goes to the island, never a `SnackBar`. Anything
+  undoable (delete, duplicate, mark returned, delivered, payment removed)
+  shows `showUndo` and restores the original rows and timestamps.
+- Activity (`records_list_page.dart`) paginates by raising the `limit` on the family query
   (`_pageSize = 50`); totals come from a separate **unlimited** provider
   (`filteredTotalsProvider`) so they stay correct regardless of how much has
   been scrolled.
@@ -512,25 +653,47 @@ list behind it scrolls.
 
 ## Testing
 
-`flutter test` runs everything under `test/`:
+`flutter test` runs everything under `test/` (`--concurrency=2` when other
+heavy work is running):
 
 - `widget_test.dart` — smoke test (fresh install → onboarding appears). Run it
-  if you change boot, onboarding, or provider overrides.
+  if you change boot, onboarding, or provider overrides. `shell_boot_test`
+  boots the shell on Home and reaches Activity and Money.
 - Data logic, against `AppDatabase.forTesting(NativeDatabase.memory())`:
   `loan_payments_test`, `project_completion_test`, `record_search_test`,
-  `category_filter_test` (also locks family-key equality), `activity_test`,
-  `person_test`, `group_mirror_test`,
+  `category_filter_test` (also locks family-key equality), `group_mirror_test`,
   `group_balance_test`, `group_currency_and_user_test`, `group_sync_test`,
-  `migration_v8_test` (v7 → v8 upgrade), `split_form_test`.
+  `migration_v8_test` (v7 → v8 upgrade), `screen_data_test` (Insights, month
+  so far, Up next, Activity filter), `person_test` (name matching and the
+  Person net), `undo_restore_test` (loan / project undo puts back the original
+  rows and timestamps).
 - Pure logic, no database: `date_range_test`, `money_parse_test`, `split_test`,
   `balances_test`.
-- Account and Groups UI: `account_repo_test` (fake Supabase client),
-  `code_boxes_test` (6-digit code field), `groups_ui_test`.
-- Design-system guards: `design_guard_test` (source scan for raw spacing, radii,
-  durations outside `core/`), `palette_contrast_test`, `glass_contrast_test`,
+- Accounts: `account_repo_test` (fake Supabase client), `accounts_store_test`
+  (remembered accounts, token rotation, switching, against a fake GoTrue),
+  `sign_in_drawer_test`, `code_boxes_test` (6-digit code field).
+- Screens: `shell_test` (dock, "+" tray, re-tap to top, badge),
+  `home_insights_test`, `activity_test`, `add_drawer_test` and
+  `split_form_test` (the record drawer and its split step),
+  `money_page_test`, `groups_ui_test`, `group_screens_test`,
+  `settings_onboarding_search_test`.
+- Shared components: `island_test`, `family_drawer_test`, `money_controls_test`
+  (RollingMoney, MoneyText, SlidingSegment, HoldToConfirm, SwipeActionRow,
+  ProgressRail), `layout_kit_test` (large title, grouped lists, 1.3x text,
+  48dp targets).
+- Design-system guards: `design_guard_test` (source scan outside `core/` for
+  raw spacing, radii, durations, `MaterialPageRoute`, `Color(0x…)` literals,
+  gradients and the brand lime), `palette_contrast_test`, `glass_contrast_test`,
   `icon_convention_test`, `hero_tag_test`.
-- `integration/group_sync_integration_test.dart` — two real users against the
-  local Supabase stack; skipped unless the `--dart-define`s are passed.
+- `integration/group_sync_integration_test.dart` (two real users) and
+  `integration/account_switch_integration_test.dart` (switching between two
+  real accounts) run against the local Supabase stack; both are skipped unless
+  the `--dart-define`s are passed.
+
+On-device checks: `tool/ui_tour.sh <out-dir>` screenshots every tab, the
+"+" tray, pushed pages and Settings in light, dark and 1.3x text on a running
+emulator (`--seed` loads demo data first, `--sign-in` signs in with a code
+read from local Mailpit). It complements the tests; it asserts nothing.
 
 New data logic gets a test against the in-memory database, not a widget test.
 
