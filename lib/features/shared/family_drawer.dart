@@ -439,13 +439,18 @@ class _StepTitle extends StatelessWidget {
   final String? title;
   final ValueListenable<String>? listenable;
 
-  Widget _text(BuildContext context, String s) => Semantics(
-        header: true,
-        child: Text(
-          s,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.title.copyWith(color: context.palette.label),
+  // Aligned start explicitly: the title sits in an AnimatedSwitcher whose
+  // Stack centres a child that does not fill it.
+  Widget _text(BuildContext context, String s) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Semantics(
+          header: true,
+          child: Text(
+            s,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.title.copyWith(color: context.palette.label),
+          ),
         ),
       );
 

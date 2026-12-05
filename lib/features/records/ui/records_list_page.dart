@@ -11,6 +11,7 @@ import '../../../core/motion.dart';
 import '../../../core/routes.dart';
 import '../../../core/search_text.dart';
 import '../../../core/theme.dart';
+import '../../../core/widgets/rolling_money.dart';
 import '../../../core/widgets/swipe_action_row.dart';
 import '../../../data/activity_filter.dart';
 import '../../../data/database.dart';
@@ -890,6 +891,7 @@ class _ToolbarChip extends StatelessWidget {
       expanded: open,
       label: '$name: $label',
       excludeSemantics: true,
+      onTap: onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -947,35 +949,58 @@ class _ToolbarChip extends StatelessWidget {
 
 /// In / Out / Net / Count for the whole filter (unlimited totals provider),
 /// so it stays exact however far the list has paginated.
-class _SummaryStrip extends StatelessWidget {
+///
+/// All four values share one size: the widest one decides a single
+/// scale-down for every cell, so Net never renders smaller than In and the
+/// cells keep a real gutter. When even that would shrink them too far (large
+/// text, big numbers), the strip becomes a 2×2 grid.
+class _SummaryStrip extends ConsumerWidget {
   const _SummaryStrip({required this.totals});
 
   final RecordsTotals totals;
 
+  /// Text scale at which four cells in a row stop fitting a phone.
+  static const double _gridTextScale = 1.15;
+
+  /// The smallest shared scale-down a one-row strip may use before it
+  /// switches to the grid.
+  static const double _minRowScale = 0.8;
+
+  /// Headroom so sub-pixel differences between the measure and the rolling
+  /// digits never push a value into its neighbour.
+  static const double _measureSlack = 0.97;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    final currency = ref.watch(currencyProvider);
+    final hidden = ref.watch(balanceHiddenProvider);
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
     final net = totals.netMinor;
-    // Each cell keeps a gutter on both sides, so neighbouring amounts never
-    // touch however far FittedBox has to shrink them.
-    Widget cell(String label, Widget value) => Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
-            ),
-            const SizedBox(height: AppSpacing.xxs),
-            FittedBox(fit: BoxFit.scaleDown, child: value),
-          ],
-        ),
-      ),
-    );
+
+    String shown(int minor, {bool plus = false}) => hidden
+        ? kHiddenAmountMask
+        : formatRollingAmount(minor, currency, showPlus: plus);
+    final texts = [
+      shown(totals.incomeMinor),
+      shown(totals.expenseMinor),
+      shown(net, plus: true),
+      '${totals.count}',
+    ];
+
+    Size measure(String text, TextStyle style) {
+      final tp = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textScaler: scaler,
+        textDirection: direction,
+        maxLines: 1,
+      )..layout();
+      final size = tp.size;
+      tp.dispose();
+      return size;
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -989,64 +1014,109 @@ class _SummaryStrip extends StatelessWidget {
           vertical: AppSpacing.md,
           horizontal: AppSpacing.sm,
         ),
-        child: _layout(context, [
-            cell(
-              'In',
-              AppRollingMoney(
-                minor: totals.incomeMinor,
-                color: totals.incomeMinor > 0 ? p.positive : p.label,
-                style: AppTextStyles.amount,
-                semanticsPrefix: 'In',
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            const gutter = AppSpacing.sm;
+            const base = AppTextStyles.amount;
+            final widest = texts
+                .map((t) => measure(t, base).width)
+                .fold<double>(0, (a, b) => a > b ? a : b);
+            double fit(int perRow) {
+              final cell =
+                  (constraints.maxWidth - gutter * (perRow - 1)) / perRow;
+              if (widest <= 0) return 1;
+              final f = cell * _measureSlack / widest;
+              return f < 1 ? f : 1;
+            }
+
+            final rowScale = fit(4);
+            final grid = scaler.scale(1) > _gridTextScale ||
+                rowScale < _minRowScale;
+            final scale = grid ? fit(2) : rowScale;
+            final style = base.copyWith(fontSize: base.fontSize! * scale);
+            final valueHeight = measure('0', style).height;
+
+            Widget cell(String label, Widget value) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.caption
+                          .copyWith(color: p.labelSecondary),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    SizedBox(
+                      height: valueHeight,
+                      child: Center(
+                        child: FittedBox(fit: BoxFit.scaleDown, child: value),
+                      ),
+                    ),
+                  ],
+                );
+
+            final cells = [
+              cell(
+                'In',
+                AppRollingMoney(
+                  minor: totals.incomeMinor,
+                  color: totals.incomeMinor > 0 ? p.positive : p.label,
+                  style: style,
+                  semanticsPrefix: 'In',
+                ),
               ),
-            ),
-            cell(
-              'Out',
-              AppRollingMoney(
-                minor: totals.expenseMinor,
-                style: AppTextStyles.amount,
-                semanticsPrefix: 'Out',
+              cell(
+                'Out',
+                AppRollingMoney(
+                  minor: totals.expenseMinor,
+                  style: style,
+                  semanticsPrefix: 'Out',
+                ),
               ),
-            ),
-            cell(
-              'Net',
-              AppRollingMoney(
-                minor: net,
-                showPlus: true,
-                // Green only when money came in on balance; a net spend is
-                // the ordinary case and stays ink, with its "−".
-                color: net > 0 ? p.positive : p.label,
-                style: AppTextStyles.amount,
-                semanticsPrefix: 'Net',
+              cell(
+                'Net',
+                AppRollingMoney(
+                  minor: net,
+                  showPlus: true,
+                  // Green only when money came in on balance; a net spend is
+                  // the ordinary case and stays ink, with its "−".
+                  color: net > 0 ? p.positive : p.label,
+                  style: style,
+                  semanticsPrefix: 'Net',
+                ),
               ),
-            ),
-            cell(
-              'Count',
-              Text(
-                '${totals.count}',
-                style: AppTextStyles.amount.copyWith(color: p.label),
+              cell(
+                'Count',
+                Text('${totals.count}', style: style.copyWith(color: p.label)),
               ),
-            ),
-        ]),
+            ];
+
+            Widget row(List<Widget> items) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < items.length; i++) ...[
+                      if (i > 0) const SizedBox(width: gutter),
+                      Expanded(child: items[i]),
+                    ],
+                  ],
+                );
+
+            if (!grid) return row(cells);
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                row(cells.sublist(0, 2)),
+                const SizedBox(height: AppSpacing.md),
+                row(cells.sublist(2)),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 
-  /// One row of four at normal text sizes. Four amounts side by side stop
-  /// being readable at large text (they shrink until they run together), so
-  /// past 1.15x it is two rows of two.
-  static Widget _layout(BuildContext context, List<Widget> cells) {
-    if (MediaQuery.textScalerOf(context).scale(1) <= 1.15) {
-      return Row(children: cells);
-    }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(children: cells.sublist(0, 2)),
-        const SizedBox(height: AppSpacing.sm),
-        Row(children: cells.sublist(2)),
-      ],
-    );
-  }
 }
 
 // ── Sticky day header ─────────────────────────────────────────────────────────

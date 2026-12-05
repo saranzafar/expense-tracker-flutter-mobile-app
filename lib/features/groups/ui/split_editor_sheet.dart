@@ -511,6 +511,9 @@ class _StripItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    // The cell grows with the text, so at 1.3x a share line still has a
+    // gutter instead of running into the next person's.
+    final width = MediaQuery.textScalerOf(context).scale(_kStripItemWidth);
     final name = member.isMe ? 'You' : member.name;
     final hint = switch (mode) {
       SplitMode.equal => included ? 'Tap to leave out' : 'Tap to include',
@@ -523,13 +526,15 @@ class _StripItem extends StatelessWidget {
       label: '$name, $line',
       hint: hint,
       excludeSemantics: true,
+      onTap: onTap,
       child: InkResponse(
         onTap: onTap,
-        radius: _kStripItemWidth / 2,
+        radius: width / 2,
         child: SizedBox(
-          width: _kStripItemWidth,
+          width: width,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            padding: const EdgeInsets.symmetric(
+                vertical: AppSpacing.xs, horizontal: AppSpacing.xxs),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -564,12 +569,15 @@ class _StripItem extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(
-                  line,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.caption
-                      .copyWith(color: p.labelSecondary),
+                // Shrinks rather than truncates: a clipped amount is wrong.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    line,
+                    maxLines: 1,
+                    style: AppTextStyles.caption
+                        .copyWith(color: p.labelSecondary),
+                  ),
                 ),
               ],
             ),

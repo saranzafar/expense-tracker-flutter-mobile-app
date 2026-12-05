@@ -572,7 +572,42 @@ class AppDatabase extends _$AppDatabase {
         return;
       }
     }
-    await into(records).insertOnConflictUpdate(data);
+    await transaction(() async {
+      final before = data.id.present
+          ? await (select(records)..where((r) => r.id.equals(data.id.value)))
+              .getSingleOrNull()
+          : null;
+      await into(records).insertOnConflictUpdate(data);
+      if (before != null) await _resettleAfterPrincipalEdit(before);
+    });
+  }
+
+  /// Re-checks the settled mark after a loan's principal was edited.
+  ///
+  /// Like [addLoanPayment], it only acts on a transition: a loan that was
+  /// covered by its instalments and no longer is re-opens, and one that was
+  /// not covered and now is settles. A loan settled early by hand (repaid
+  /// below the old principal) stays settled, and one re-opened by hand while
+  /// covered stays open: an edit never overrides an explicit mark.
+  Future<void> _resettleAfterPrincipalEdit(RecordRow before) async {
+    final after = await (select(records)..where((r) => r.id.equals(before.id)))
+        .getSingleOrNull();
+    if (after == null || after.amountMinor == before.amountMinor) return;
+    final isLoan = after.type == RecordType.loanGiven ||
+        after.type == RecordType.loanTaken;
+    if (!isLoan) return;
+    final repaid = await repaidTotal(after.id);
+    final wasCovered = repaid >= before.amountMinor;
+    final isCovered = repaid >= after.amountMinor;
+    if (wasCovered == isCovered) return;
+    // Only move a mark that agreed with the old coverage.
+    if (after.returned != wasCovered) return;
+    await (update(records)..where((r) => r.id.equals(after.id))).write(
+      RecordsCompanion(
+        returned: Value(isCovered),
+        returnedAt: Value(isCovered ? DateTime.now() : null),
+      ),
+    );
   }
 
   Future<int> deleteRecord(String id) async {

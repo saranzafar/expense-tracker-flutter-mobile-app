@@ -142,6 +142,77 @@ void main() {
     });
   });
 
+  group('editing the principal', () {
+    /// What the record form writes: the whole row, with the settled mark it
+    /// had when the form opened.
+    Future<void> editPrincipal(RecordRow loan, int amountMinor) =>
+        db.upsertRecord(RecordsCompanion(
+          id: Value(loan.id),
+          amountMinor: Value(amountMinor),
+          type: Value(loan.type),
+          occurredAt: Value(loan.occurredAt),
+          counterparty: Value(loan.counterparty),
+          returned: Value(loan.returned),
+          returnedAt: Value(loan.returnedAt),
+        ));
+
+    Future<RecordRow> reload(String id) async =>
+        (await db.watchLoan(id).first)!;
+
+    test('raising an auto-settled principal re-opens it for the rest',
+        () async {
+      final loan = await insertLoan(type: RecordType.loanGiven, amountMinor: 100000);
+      await db.addLoanPayment(
+          loanId: loan.id, amountMinor: 100000, paidAt: DateTime(2026, 4, 1));
+      expect((await reload(loan.id)).returned, isTrue);
+
+      await editPrincipal(await reload(loan.id), 150000);
+
+      final after = await reload(loan.id);
+      expect(after.returned, isFalse);
+      expect(after.returnedAt, isNull);
+      expect((await stats()).outstandingLoanMinor, 50000);
+    });
+
+    test('lowering an open principal to what was repaid settles it', () async {
+      final loan = await insertLoan(type: RecordType.loanGiven, amountMinor: 100000);
+      await db.addLoanPayment(
+          loanId: loan.id, amountMinor: 60000, paidAt: DateTime(2026, 4, 1));
+      expect((await reload(loan.id)).returned, isFalse);
+
+      await editPrincipal(await reload(loan.id), 60000);
+
+      final after = await reload(loan.id);
+      expect(after.returned, isTrue);
+      expect(after.returnedAt, isNotNull);
+      expect((await stats()).outstandingLoanCount, 0);
+    });
+
+    test('a loan settled early by hand stays settled through an edit',
+        () async {
+      final loan = await insertLoan(type: RecordType.loanGiven, amountMinor: 100000);
+      await db.addLoanPayment(
+          loanId: loan.id, amountMinor: 20000, paidAt: DateTime(2026, 4, 1));
+      await db.markLoanReturned(loan.id, returned: true);
+
+      await editPrincipal(await reload(loan.id), 120000);
+
+      expect((await reload(loan.id)).returned, isTrue);
+    });
+
+    test('a covered loan re-opened by hand is not re-settled by an edit',
+        () async {
+      final loan = await insertLoan(type: RecordType.loanGiven, amountMinor: 100000);
+      await db.addLoanPayment(
+          loanId: loan.id, amountMinor: 100000, paidAt: DateTime(2026, 4, 1));
+      await db.markLoanReturned(loan.id, returned: false);
+
+      await editPrincipal(await reload(loan.id), 90000);
+
+      expect((await reload(loan.id)).returned, isFalse);
+    });
+  });
+
   group('balance direction', () {
     test('lending lowers the balance, and repayment brings it back', () async {
       final loan = await insertLoan(type: RecordType.loanGiven);

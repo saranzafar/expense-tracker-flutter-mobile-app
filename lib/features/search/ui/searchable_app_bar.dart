@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/glass.dart';
 import '../../../core/motion.dart';
 import '../../../core/theme.dart';
+import '../../shared/large_title_scaffold.dart';
 import 'search_expand.dart';
 import '../../../core/icons.dart';
 
@@ -97,6 +98,14 @@ class SearchableAppBar extends StatelessWidget implements PreferredSizeWidget {
           final box = context.findRenderObject() as RenderBox?;
           if (global != null && box != null && box.hasSize) {
             origin = box.globalToLocal(global.topLeft) & global.size;
+            // Grow from the drawn 36dp circle, not its 48dp hit area.
+            if (query == null) {
+              origin = Rect.fromCenter(
+                center: origin.center,
+                width: CircleIconButton.visualSize,
+                height: CircleIconButton.visualSize,
+              );
+            }
           } else {
             origin = Rect.fromLTWH(bar.right - 48, 0, 40, 40);
           }
@@ -130,10 +139,12 @@ class SearchableAppBar extends StatelessWidget implements PreferredSizeWidget {
                           onClear: onClear,
                         )
                       else
-                        IconButton(
+                        // The same 36dp filled circle as every other large-
+                        // title page's trailing actions (brief §4).
+                        CircleIconButton(
                           key: iconKey,
+                          icon: AppIcons.search,
                           tooltip: 'Search',
-                          icon: const Icon(AppIcons.search),
                           onPressed: onOpen,
                         ),
                       ...actions,
