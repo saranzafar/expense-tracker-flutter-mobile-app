@@ -29,7 +29,7 @@ covers emulators.
 Enable **Install from unknown sources**, then open the file.
 
 > [!NOTE]
-> **Coming from v1.0.3 or later?** v1.1.0 installs straight over the top — nothing to uninstall,
+> **Coming from v1.0.3 or later?** v2.0.0 installs straight over the top — nothing to uninstall,
 > nothing to back up first.
 >
 > **Coming from v1.0.2 or earlier?** v1.0.3 changed the signing key, so Android will refuse to
@@ -38,31 +38,44 @@ Enable **Install from unknown sources**, then open the file.
 
 ## Features
 
-**Records** — four types (expense, income, loan given, loan taken) over one shared category pool,
-with swipe-to-delete, paginated history and live income / expense / net totals for whatever filter
-is active.
+**Home** — a greeting, your available balance (cash after loans and groups; tap it to see how it is
+worked out), four tiles for this month's income and spending, loans and groups, an **Up next** list of
+overdue loans, people who owe you and unpaid projects, and your recent activity by day.
 
-**Loans** — track money lent and borrowed, and settle it **in instalments**. Lend someone 5,000 and
-get it back 2,000 at a time; each repayment goes on a timeline and the outstanding figure is always
-what's still owed, not the original amount. Works the same on money you've borrowed. Every
-outstanding loan is visible by default, so a debt from six months ago can't quietly scroll off the
-screen.
+**Activity** — every record of four types (expense, income, money lent, money borrowed) over one
+shared category pool. Filters for date range, type, category and sort open in place above the list,
+so the active range is always visible. Days stay pinned as you scroll, each with its own total, and
+the In / Out / Net strip is always for the whole filter rather than what has loaded. Swipe a record
+left to delete it or right to duplicate it; both can be undone.
 
-**Projects** — budget, timeline and payment tracking for client work. Payments post as income, so
-they raise your balance and appear in Recent Activity. Completion is an explicit decision rather
-than a calculation: a project can be delivered while money is owed, or fully paid while work
-continues.
+**Adding a record** — the "+" in the dock opens a drawer with a built-in number pad and category
+chips. An expense can grow a second step that splits it with a group, with everyone's share visible
+as you change it.
+
+**Insights** — spending for the week, month or year, compared with the period before, as a daily
+chart you can scrub and a ranked list by category. Only real spending counts: loans, repayments and
+settlements never inflate it, and a group expense counts as your share.
+
+**Money: loans and projects** — one tab, two halves. Loans track money lent and borrowed and settle
+**in instalments**: lend someone 5,000 and get it back 2,000 at a time, and the outstanding figure is
+always what is still owed. Swipe a loan to mark it returned or to record a repayment. Projects carry a
+budget, a payment timeline and a delivered mark that is your decision, not a calculation: a project
+can be delivered while money is owed, or fully paid while work continues. Payments post as income.
+
+**People** — one page per person that adds up everything between you, across loans and every group,
+into one net figure with a breakdown.
 
 **Groups** — split costs with friends, a trip or a household. Create a group, invite people with a
 code, QR code or link (or add someone by name before they install the app), and add expenses split
 equally, by exact amounts, by percentage or by shares. The app keeps a running balance per member,
-suggests the fewest payments to settle up, and can simplify debts across the group. Only your own
-share of a group expense lands in your personal spending, so your ledger and balance stay honest.
-Groups are local-first: you can add expenses offline and they sync when you reconnect. They need an
-optional account, which is the only thing sign-in is used for.
+suggests the fewest payments to settle up, and records a settlement with a press-and-hold so a stray
+tap never does. Only your own share of a group expense lands in your personal spending, so your ledger
+and balance stay honest. Groups are local-first: you can add expenses offline and they sync when you
+reconnect. They need an optional account, which is the only thing sign-in is used for, and you can
+stay signed in to more than one account and switch between them.
 
-**Search** — one global field across records, loans, projects and categories, plus a scoped search
-on each list that stacks with the active filters and keeps the totals in agreement. Category names
+**Search** — one global field across records, loans, projects and categories, with quick filters for
+overdue loans, unpaid projects, large amounts and last week, and your recent searches. Category names
 match too, so "groceries" finds everything filed under it even when the word appears in no
 description.
 
@@ -70,13 +83,15 @@ description.
 the Drive UI. It carries your settings as well as your data, refuses to overwrite a newer copy made
 on another device, and restores in place without an app restart.
 
-**Design** — Material 3 in light and dark, with the dark theme built on a cool-tinted near-black
-rather than flat grey. App bars, the nav bar and sheets are **glass**: your content blurs through
-them as it scrolls past, and bends at their edges the way it would through a real pane, drawn by a
-fragment shader. Deliberately limited to navigation — nothing you need to read ever sits on a
-translucent surface, and the effect turns itself off if you've asked Android for high contrast or an
-accessible navigation mode. Plus iOS-style navigation, haptics, and category glyphs derived from
-category names.
+**Design** — calm and monochrome: ink on neutral surfaces in light and dark, with colour kept for
+meaning. Green is money coming to you, red is what you owe, overdue or about to be deleted, and an
+ordinary expense is simply ink with a minus sign. Feedback lives in one place, a small **Dynamic
+Island** at the top of the screen that confirms a save, offers Undo after a delete and shows sync
+status. Multi-step flows happen in one floating drawer that resizes to each step instead of stacking
+sheets. The dock, app bars and sheets are **glass**: content blurs through them and bends at their
+edges, drawn by a fragment shader, and nothing you need to read ever sits on a translucent surface.
+Motion uses springs, numbers on the balance cards roll digit by digit, and the app follows
+Android's reduced-motion and high-contrast settings. The Inter typeface is built in.
 
 ## Privacy
 
@@ -88,8 +103,9 @@ Two optional features move data off the device, and they are independent of each
 backup** uploads a single file to a folder scoped to this app in your own Google Drive, which no
 other application can read. **Groups** require signing in (Google or a 6-digit email code) and store
 the group's name, members, expenses and settlements on a Supabase server so other members can see
-them; your personal records are never uploaded. Signing in does not turn on backup, and connecting
-backup does not sign you in. You can delete your account in the app under Settings → Account. See
+them; your personal records are never uploaded. If you stay signed in to more than one account, their
+sign-in tokens are kept in Android's encrypted storage on the phone and left out of the Drive backup. Signing in does not turn on backup, and connecting
+backup does not sign you in. You can delete your account in the app under Settings → Delete account. See
 the [privacy policy](docs/privacy-policy.md).
 
 ## Architecture
@@ -106,11 +122,12 @@ are covered by pgTAP tests.
 lib/
   main.dart      # loads persisted settings before the first frame
   app.dart       # MaterialApp + onboarding gate
-  shell/         # 5-tab PageView, floating nav bar, auto-backup and sync triggers
-  core/          # theme, glass, motion, currency, date-range and formatting
+  shell/         # dock (Home · Activity · + · Groups · Money), "+" tray, backup and sync triggers
+  core/          # theme, glass, motion, currency, date-range, formatting, money controls
   data/          # drift database (schema v8), providers, settings repos
-  features/      # home · records · loans · projects · groups · account · search
-                 # settings · backup · about · onboarding · shared widgets
+  features/      # home · insights · records · money · loans · projects · people · groups
+                 # account · search · settings · backup · about · onboarding
+                 # shared (widgets, Dynamic Island, resizing drawer)
 supabase/        # migrations, RPCs, pgTAP tests, delete-account Edge Function
 ```
 

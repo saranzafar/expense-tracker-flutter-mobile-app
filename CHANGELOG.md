@@ -3,18 +3,122 @@
 All notable changes to Xpense Tracker. Each version links to its GitHub release,
 where the signed APKs are attached.
 
-## Unreleased
+## [v2.0.0](https://github.com/saranzafar/expense-tracker-flutter-mobile-app/releases/tag/v2.0.0)
+
+> Installs straight over v1.1.0 — no uninstall, nothing to back up first. The
+> database is unchanged, so your records, loans, projects, groups and balance
+> carry over as they are. Everything personal still works with no account.
+
+Xpense 2.0 is a redesign of every screen. The features are the ones you know;
+what changed is how they look, where they live and how the app tells you what
+just happened.
+
+### Added
+- **A new dock: Home, Activity, Groups and Money, with a "+" in the middle.**
+  Tap "+" for Expense, Income, Split (when you have a group in your currency)
+  or Settle up (when you have groups). Tapping the tab you are on scrolls back
+  to the top. Groups shows a small badge with the number of groups where
+  someone owes or is owed. Without Groups set up the dock is Home, Activity and
+  Money
+- **Money tab.** Loans and Projects now share one tab behind a switch at the
+  top. Swipe a loan right to mark it returned, or left to record a repayment.
+  Long-press a loan to open that person's page
+- **Insights.** Open it from Home to see what you spent this week, month or
+  year, how that compares with the period before, a daily bar chart you can
+  scrub through, and a ranked list by category. Tap a category to see its
+  records in Activity
+- **Person page.** One page per person showing everything between you across
+  loans and groups, with a single net figure and a breakdown. Open it from
+  Home's "Up next", a loan row or a group member. People are matched by name,
+  ignoring capitals and extra spaces
+- **Up next on Home.** Overdue and soon-due loans, people who owe you in groups
+  and unpaid projects, most urgent first
+- **Dynamic Island feedback.** A small black pill at the top of the screen
+  confirms what you just did ("Saved", "Split with Flat 4B"), offers Undo for a
+  few seconds after a delete, and shows when changes are syncing, synced or
+  waiting for a connection. It replaces the bars that used to pop up at the
+  bottom
+- **Undo almost everywhere.** Deleting or duplicating a record, marking a loan
+  returned, marking a project delivered and removing a payment can all be
+  undone from the island
+- **Settle up with a hold.** Settling a debt in a group is a short two-step
+  drawer: pick who pays whom, adjust the amount, then press and hold to
+  confirm, so a stray tap never records a payment
+- **Multiple accounts.** Stay signed in to more than one Groups account and
+  switch between them under Settings → Accounts. Changes made under one account
+  are only ever sent as that account. Sign-in tokens are kept in Android's
+  encrypted storage on the phone and are not part of the Drive backup
+- **Search quick filters.** Global search offers one-tap filters for overdue
+  loans, unpaid projects, large amounts and last week, shows a count and total
+  per section, and remembers your recent searches
+- **Remind** people in a group who owe you, through your phone's share sheet
+- Group expenses open a detail drawer with each person's share, who added it,
+  Edit and Delete for everyone
+- A list of changes the server refused, with Retry and Discard, instead of a
+  banner that never went away
 
 ### Changed
-- **New look, step one.** A calmer palette: ink on neutral surfaces, with
-  green only for money coming to you and red only for what you owe, overdue
-  items and deletions. Ordinary expenses are no longer red. Light mode has a
-  soft grey page under white cards, dark mode is a neutral near-black, and the
-  decorative lines and gradients on the balance card and chart are gone
-- The app now uses the Inter typeface, built in. It no longer downloads a font
-  on first launch, so the first offline start no longer flickers between fonts
-- Status text in Groups (such as "you are owed") uses a darker green in light
-  mode so it passes contrast on white. Dark mode is unchanged
+- **A calm, monochrome look.** Ink on neutral surfaces, with green only for
+  money coming to you and red only for what you owe, overdue items and
+  deletions. Ordinary expenses are no longer red. Light mode has a soft grey
+  page under white cards; dark mode is a neutral near-black. The lime green is
+  now only on the "+" button
+- **Sheets resize instead of stacking.** Adding a record, signing in, creating
+  or joining a group and settling up happen in one floating drawer that grows
+  or shrinks to fit each step, and can be dragged away
+- **Adding a record** uses a built-in number pad, category chips and, for
+  expenses, a Split step with everyone's share visible at once and a bar
+  showing the proportions
+- **Home** is rebuilt: a greeting, your available balance (tap it for how it is
+  worked out), four tiles for income, spending, loans and groups, Up next, a
+  "this month so far" chart and recent activity by day
+- **Records is now Activity.** Filters open in place above the list, days stay
+  pinned at the top as you scroll with that day's total, and you can swipe a
+  record left to delete it or right to duplicate it
+- **Groups** shows what you are owed and what you owe across all groups at the
+  top. A group's page leads with your balance and a strip of members, then
+  Activity, Balances and Members behind a switch. Invites are a ticket with a
+  QR code and a copyable code
+- **Settings** opens from your avatar on Home and is one grouped list, with the
+  theme switch inline. Developer tools are gone from release builds
+- **Onboarding** is a few short steps on one screen: what the app does, your
+  name and currency, and (where Groups is available) an optional sign-in you
+  can skip
+- Numbers on the balance cards roll digit by digit when they change
+- Tabs cross-fade instead of sliding, so swiping a row no longer flips to the
+  next tab by accident
+- The app uses the Inter typeface, built in. It no longer downloads a font on
+  first launch, so the first offline start no longer flickers between fonts
+
+### Removed
+- The "Settings moved here" banner on Home
+
+### Fixed
+- **Activity no longer says "No records yet" when you have records.** It used
+  to filter to the current month without saying so. The active range is now
+  always shown, and an empty month says "Nothing in December" with a "Show all
+  time" button
+- **Loans totals agree with Home.** The Loans board used to add up the
+  original amounts; it now shows what is still outstanding, the same figure as
+  Home
+- **Money you borrowed shows as money in.** A borrowed-money record used to
+  carry a minus sign
+- **Hide amounts hides every amount**, including loans, groups, member
+  balances and the settle-up drawer, not only the balance on Home
+- A day's total in Activity now matches the records under it, loans included
+- Group expenses show their category icon instead of a generic receipt
+- An expense in a group that you are not part of can now be opened and edited
+- The Save button no longer sits under the gesture bar at the bottom of the
+  screen
+- Green text that was hard to read on white in light mode is gone, and the
+  "Mark returned" label has proper contrast
+- A group no longer flashes "Group not found" while it loads, and errors give
+  a plain message with Retry instead of a raw error
+- Finishing onboarding no longer briefly starts the app twice, which could run
+  backup and sync twice
+- Groups stay readable while signed out when they are already on the phone
+- Undo on a project payment, a settled loan or a delivered project puts back
+  the original dates
 
 ## [v1.1.0](https://github.com/saranzafar/expense-tracker-flutter-mobile-app/releases/tag/v1.1.0)
 

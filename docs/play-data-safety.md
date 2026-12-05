@@ -10,7 +10,7 @@ you fill it in; Google changes it.
 | --- | --- |
 | Does the app collect or share any of the required user data types? | **Yes** |
 | Is all of the user data collected by your app encrypted in transit? | **Yes** (HTTPS to Supabase and Google) |
-| Do you provide a way for users to request that their data is deleted? | **Yes**: in-app, Settings → Account → Delete account. Also provide the web link: the hosted privacy policy URL (it documents the process and a contact email) |
+| Do you provide a way for users to request that their data is deleted? | **Yes**: in-app, Settings → Delete account. Also provide the web link: the hosted privacy policy URL (it documents the process and a contact email) |
 
 ## Data types collected
 
@@ -61,8 +61,8 @@ Notes for the form:
 
 ## Account deletion section (Play requirement)
 
-- In-app path: **Settings → Account → Delete account** (Settings is behind the
-  Home avatar).
+- In-app path: **Settings → Delete account** (Settings is behind the avatar
+  on Home; the action is in the last section while signed in).
 - Web link: the hosted privacy policy URL, section "Deleting your data".
 - Data deleted: email, display name, account id, profile. Group memberships are
   anonymised to "Former member" so other members' balances stay correct. Group
