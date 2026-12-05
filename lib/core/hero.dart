@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 /// Names the list a tile lives in, so the *same* record rendered in two places
 /// gets two distinct Hero tags.
 ///
-/// This is not theoretical. `RecordTile` renders in Home, Records and search
-/// results, and Home and Records are **adjacent children of one `PageView`
-/// inside a single route** — during a swipe both are laid out at once. A naked
+/// This is not theoretical. `RecordTile` renders in Home, Activity and search
+/// results, and every dock tab lives **inside a single route**: the shell keeps
+/// each visited tab mounted in a stack (offstage when hidden), so Home and
+/// Activity can both hold the same record at once. A naked
 /// `Hero(tag: record.id)` is then a hard assertion ("multiple heroes share the
-/// same tag within a subtree") reachable by swipe-then-tap.
+/// same tag within a subtree") reachable by visiting both tabs, then tapping.
 class HeroScope extends InheritedWidget {
   const HeroScope({super.key, required this.name, required super.child});
 

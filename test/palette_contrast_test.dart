@@ -55,6 +55,15 @@ void main() {
         expect(contrast(p.onLabel, p.label), greaterThanOrEqualTo(7.0));
       });
 
+      test('a disabled primary button stays visible on every surface', () {
+        // The disabled fill is within ~1.1:1 of raised, so the tertiary ring
+        // and text are what show the button's shape on a drawer (and on
+        // white cards in light). They must clear every surface it sits on.
+        for (final bg in [p.canvas, p.card, p.raised, p.fill]) {
+          expect(contrast(p.labelTertiary, bg), greaterThanOrEqualTo(1.8));
+        }
+      });
+
       test('a destructive fill carries readable text', () {
         expect(contrast(p.onNegative, p.negative), greaterThanOrEqualTo(4.5));
       });

@@ -492,6 +492,12 @@ ThemeData _buildTheme(Brightness b) {
       margin: EdgeInsets.zero,
     ),
     // Primary = ink fill with card-coloured text.
+    //
+    // Disabled = fill with tertiary text, ringed in tertiary. The fill alone
+    // is within ~1.1:1 of `raised` (and of white cards in light), so a
+    // disabled Save in a drawer read as a stray label. The ring is what makes
+    // the button's shape visible on every surface (≥1.8:1 on canvas, card,
+    // raised and fill in both themes; locked by palette_contrast_test).
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: p.label,
@@ -502,6 +508,12 @@ ThemeData _buildTheme(Brightness b) {
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadii.inner)),
         textStyle: buttonText,
+      ).copyWith(
+        side: WidgetStateBorderSide.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? BorderSide(color: p.labelTertiary)
+              : BorderSide.none,
+        ),
       ),
     ),
     // Secondary = neutral fill with ink text.
