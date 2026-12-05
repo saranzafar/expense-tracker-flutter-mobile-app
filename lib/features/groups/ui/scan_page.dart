@@ -64,7 +64,7 @@ class _ScanPageState extends State<ScanPage> {
             child: Container(
               padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
-                color: p.bgCard,
+                color: p.card,
                 borderRadius: BorderRadius.circular(AppRadii.inner),
               ),
               child: Text(
@@ -89,7 +89,7 @@ class _Fallback extends StatelessWidget {
     final p = context.palette;
     final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
     return Container(
-      color: p.bgBase,
+      color: p.canvas,
       padding: const EdgeInsets.all(AppSpacing.xxl),
       alignment: Alignment.center,
       child: Column(
@@ -99,7 +99,7 @@ class _Fallback extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           Text(
             denied ? 'Camera access is off' : 'The camera isn’t available',
-            style: AppTextStyles.title.copyWith(color: p.label),
+            style: AppTextStyles.rowTitle.copyWith(color: p.label),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
@@ -110,8 +110,8 @@ class _Fallback extends StatelessWidget {
           const SizedBox(height: AppSpacing.xl),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: p.accent,
-              foregroundColor: p.onAccent,
+              backgroundColor: p.label,
+              foregroundColor: p.onLabel,
               minimumSize: const Size(0, AppSpacing.tapTarget),
             ),
             onPressed: () => Navigator.of(context).pop(),

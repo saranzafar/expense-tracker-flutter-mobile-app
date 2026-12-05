@@ -47,7 +47,6 @@ dependencies:
   intl: ^0.19.0
   uuid: ^4.4.0
   shared_preferences: ^2.3.2
-  google_fonts: ^6.2.1
   flutter_svg: ^2.0.10
   url_launcher: ^6.3.0
   google_sign_in: ^7.2.0
@@ -115,6 +114,20 @@ flutter:
   # the program fails to load.
   shaders:
     - shaders/liquid_glass.frag
+
+  # Inter 4.1 (OFL, see assets/fonts/inter/OFL.txt), static weights from the
+  # official rsms/inter release. Bundled so no font is ever fetched at runtime.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/inter/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/inter/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/inter/Inter-Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

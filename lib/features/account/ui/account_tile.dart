@@ -176,7 +176,7 @@ class _SignedInSheetState extends ConsumerState<_SignedInSheet> {
               const SizedBox(height: AppSpacing.sm),
               Text(_error!,
                   style: AppTextStyles.caption
-                      .copyWith(color: context.palette.dangerContent)),
+                      .copyWith(color: context.palette.negative)),
             ],
             const SizedBox(height: AppSpacing.lg),
             OutlinedButton(
@@ -186,7 +186,7 @@ class _SignedInSheetState extends ConsumerState<_SignedInSheet> {
             TextButton(
               onPressed: _busy ? null : _delete,
               child: Text('Delete account',
-                  style: TextStyle(color: context.palette.dangerContent)),
+                  style: TextStyle(color: context.palette.negative)),
             ),
             const SizedBox(height: AppSpacing.sm),
             Text('Drive backup stays connected. Manage it under Backup.',

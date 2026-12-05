@@ -66,7 +66,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('Xpense Tracker',
-                      style: AppTextStyles.title.copyWith(
+                      style: AppTextStyles.rowTitle.copyWith(
                           fontWeight: FontWeight.w700, color: context.ink)),
                   TextButton(
                     onPressed: _finish,
@@ -101,7 +101,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                           width: i == _page ? 22 : 6,
                           decoration: BoxDecoration(
                             color: i == _page
-                                ? context.palette.accent
+                                ? context.palette.label
                                 : context.hairline,
                             borderRadius: BorderRadius.circular(AppRadii.pill),
                           ),
@@ -113,8 +113,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                     width: double.infinity,
                     child: FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: context.palette.accent,
-                        foregroundColor: context.palette.onAccent,
+                        backgroundColor: context.palette.label,
+                        foregroundColor: context.palette.onLabel,
                       ),
                       onPressed: () {
                         if (_isLast) {
@@ -141,7 +141,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                       'Optional: back up to Google Drive anytime in Settings.',
                       textAlign: TextAlign.center,
                       style: AppTextStyles.caption
-                          .copyWith(color: context.inkSubtle),
+                          .copyWith(color: context.inkMuted),
                     ),
                   ],
                 ],

@@ -85,9 +85,9 @@ class _Card extends ConsumerWidget {
         child: Container(
           padding: const EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
-            color: p.bgCard,
+            color: p.card,
             borderRadius: BorderRadius.circular(AppRadii.card),
-            border: Border.all(color: p.separator),
+            border: Border.all(color: p.hairline),
           ),
           child: Row(
             children: [
@@ -104,23 +104,23 @@ class _Card extends ConsumerWidget {
                       line(AppIcons.checkCircleOutline, p.labelSecondary,
                           'Settled up'),
                     if (owed > 0)
-                      line(AppIcons.owedToYou, p.accentContent,
+                      line(AppIcons.owedToYou, p.positive,
                           "You're owed ${formatMoney(owed, currency)}"),
                     if (owe > 0)
-                      line(AppIcons.youOwe, p.dangerContent,
+                      line(AppIcons.youOwe, p.negative,
                           'You owe ${formatMoney(owe, currency)}'),
                     for (final e in foreign.entries) ...[
                       if (e.value.owed > 0)
-                        line(AppIcons.owedToYou, p.accentContent,
+                        line(AppIcons.owedToYou, p.positive,
                             "You're owed ${formatMoney(e.value.owed, currencyByCode(e.key))}"),
                       if (e.value.owe > 0)
-                        line(AppIcons.youOwe, p.dangerContent,
+                        line(AppIcons.youOwe, p.negative,
                             'You owe ${formatMoney(e.value.owe, currencyByCode(e.key))}'),
                     ],
                   ],
                 ),
               ),
-              Icon(AppIcons.chevron, color: p.placeholder),
+              Icon(AppIcons.chevron, color: p.labelTertiary),
             ],
           ),
         ),

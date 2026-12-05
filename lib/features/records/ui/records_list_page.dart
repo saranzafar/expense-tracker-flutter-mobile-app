@@ -270,7 +270,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                       width: 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: context.palette.accent,
+                        color: context.palette.label,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -293,7 +293,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
         top: false,
         bottom: false,
         child: RefreshIndicator(
-          color: context.palette.accent,
+          color: context.palette.label,
           onRefresh: () async {
             ref.invalidate(filteredRecordsProvider);
             ref.invalidate(filteredTotalsProvider);
@@ -376,13 +376,13 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                                 height: AppSpacing.xl,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: context.palette.accent,
+                                  color: context.palette.label,
                                 ),
                               )
                             : Text(
                                 '${items.length} record${items.length == 1 ? '' : 's'} total',
                                 style: AppTextStyles.caption
-                                    .copyWith(color: context.inkSubtle),
+                                    .copyWith(color: context.inkMuted),
                               ),
                       ),
                     );
@@ -409,13 +409,13 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                           children: [
                             Text(formatDayHeader(g.day).toUpperCase(),
                                 style: AppTextStyles.overline
-                                    .copyWith(color: context.inkSubtle)),
+                                    .copyWith(color: context.inkMuted)),
                             if (dayNet != 0)
                               Text(
                                 '${dayNet > 0 ? '+' : '−'} ${formatMoney(dayNet.abs(), currency)}',
                                 style: AppTextStyles.caption.copyWith(
                                   color: dayNet > 0
-                                      ? context.palette.accent
+                                      ? context.palette.positive
                                       : context.inkMuted,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -431,12 +431,12 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
                             direction: DismissDirection.endToStart,
                             background: Container(
                               color:
-                                  context.palette.dangerContent.withValues(alpha: 0.1),
+                                  context.palette.negative.withValues(alpha: 0.1),
                               alignment: Alignment.centerRight,
                               padding: const EdgeInsets.symmetric(
                                   horizontal: AppSpacing.xxl),
                               child: Icon(AppIcons.delete,
-                                  color: context.palette.dangerContent),
+                                  color: context.palette.negative),
                             ),
                             confirmDismiss: (_) {
                               // A shared expense belongs to the group: refuse
@@ -802,7 +802,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
 
   Widget _sectionLabel(String text) => Text(
         text,
-        style: AppTextStyles.title.copyWith(color: context.ink),
+        style: AppTextStyles.rowTitle.copyWith(color: context.ink),
       );
 }
 
@@ -861,19 +861,19 @@ Widget _recordsBoard(
   return SummaryBoard(
     left: BoardStat(
       icon: AppIcons.income,
-      color: context.palette.accent,
+      color: context.palette.positive,
       label: 'Income',
       value: formatMoney(totals.incomeMinor, currency),
     ),
     middle: BoardStat(
       icon: AppIcons.expense,
-      color: context.palette.dangerContent,
+      color: context.ink,
       label: 'Expense',
       value: formatMoney(totals.expenseMinor, currency),
     ),
     rightLabel: 'Net',
     rightValue:
         '${net >= 0 ? '+' : '−'} ${formatMoney(net.abs(), currency)}',
-    rightColor: net >= 0 ? context.palette.accent : context.palette.dangerContent,
+    rightColor: net >= 0 ? context.palette.positive : context.ink,
   );
 }

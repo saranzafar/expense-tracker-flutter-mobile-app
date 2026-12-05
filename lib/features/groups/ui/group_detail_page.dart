@@ -322,7 +322,7 @@ class GroupExpenseTile extends ConsumerWidget {
             height: 44,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadii.chip),
-              border: Border.all(color: p.separator),
+              border: Border.all(color: p.hairline),
             ),
             child: Icon(AppIcons.receipt, size: AppIconSize.md, color: p.label),
           ),

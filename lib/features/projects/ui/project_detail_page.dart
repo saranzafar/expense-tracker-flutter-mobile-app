@@ -79,10 +79,10 @@ class ProjectDetailPage extends ConsumerWidget {
                 child: Row(
                   children: [
                     Icon(AppIcons.delete,
-                        size: AppIconSize.md, color: context.palette.dangerContent),
+                        size: AppIconSize.md, color: context.palette.negative),
                     const SizedBox(width: AppSpacing.md),
                     Text('Delete',
-                        style: TextStyle(color: context.palette.dangerContent)),
+                        style: TextStyle(color: context.palette.negative)),
                   ],
                 ),
               ),
@@ -115,7 +115,7 @@ class ProjectDetailPage extends ConsumerWidget {
                 padding: const EdgeInsets.all(AppSpacing.xl),
                 decoration: BoxDecoration(
                   color:
-                      isCompleted ? context.palette.accentSoft : Colors.transparent,
+                      isCompleted ? context.palette.fill : Colors.transparent,
                   border: Border.all(color: context.hairline),
                   borderRadius: BorderRadius.circular(AppRadii.card),
                 ),
@@ -134,7 +134,7 @@ class ProjectDetailPage extends ConsumerWidget {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                                   decoration: BoxDecoration(
-                                    color: context.palette.accentSoft,
+                                    color: context.palette.fill,
                                     borderRadius: BorderRadius.circular(AppRadii.pill),
                                   ),
                                   child: Text(catName,
@@ -162,15 +162,15 @@ class ProjectDetailPage extends ConsumerWidget {
                                 horizontal: AppSpacing.snug, vertical: AppSpacing.tight),
                             decoration: BoxDecoration(
                               color: isCompleted
-                                  ? context.palette.accent
-                                  : context.palette.accentSoft,
+                                  ? context.palette.label
+                                  : context.palette.fill,
                               borderRadius: BorderRadius.circular(AppRadii.pill),
                             ),
                             child: Text(
                               isCompleted ? 'Completed' : 'Fully paid',
                               style: AppTextStyles.caption.copyWith(
                                   color: isCompleted
-                                      ? context.palette.onAccentSoft
+                                      ? context.palette.onLabel
                                       : context.ink,
                                   fontWeight: FontWeight.w700),
                             ),
@@ -182,7 +182,7 @@ class ProjectDetailPage extends ConsumerWidget {
                       Text(
                         '${formatShortDate(project.startDate)} → ${formatShortDate(project.endDate!)}',
                         style: AppTextStyles.caption
-                            .copyWith(color: context.inkSubtle),
+                            .copyWith(color: context.inkMuted),
                       ),
                     ],
                     const SizedBox(height: AppSpacing.lg),
@@ -193,7 +193,7 @@ class ProjectDetailPage extends ConsumerWidget {
                         minHeight: 8,
                         backgroundColor: context.hairline,
                         valueColor: AlwaysStoppedAnimation<Color>(
-                            context.palette.accent),
+                            context.palette.label),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
@@ -209,13 +209,13 @@ class ProjectDetailPage extends ConsumerWidget {
                         _StatChip(
                           label: 'Paid',
                           value: formatMoney(paidMinor, currency),
-                          color: context.palette.accent,
+                          color: context.palette.positive,
                         ),
                         _StatChip(
                           label: isDone ? 'Extra' : 'Remaining',
                           value: formatMoney(remaining.abs(), currency),
                           color: isDone
-                              ? context.palette.accent
+                              ? context.palette.positive
                               : context.inkMuted,
                         ),
                       ],
@@ -229,7 +229,7 @@ class ProjectDetailPage extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('Payment history',
-                      style: AppTextStyles.title
+                      style: AppTextStyles.rowTitle
                           .copyWith(color: context.ink)),
                   TextButton.icon(
                     onPressed: () =>
@@ -237,7 +237,7 @@ class ProjectDetailPage extends ConsumerWidget {
                     icon: const Icon(AppIcons.add, size: AppIconSize.dense),
                     label: const Text('Add'),
                     style: TextButton.styleFrom(
-                      foregroundColor: context.palette.accent,
+                      foregroundColor: context.palette.label,
                     ),
                   ),
                 ],
@@ -477,8 +477,8 @@ class _AddPaymentSheetState extends ConsumerState<_AddPaymentSheet> {
                 const SizedBox(height: AppSpacing.jumbo),
                 FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: context.palette.accent,
-                    foregroundColor: context.palette.onAccent,
+                    backgroundColor: context.palette.label,
+                    foregroundColor: context.palette.onLabel,
                   ),
                   onPressed: _save,
                   child: const Text('Save payment'),
@@ -522,7 +522,7 @@ class _PaymentCard extends StatelessWidget {
                 children: [
                   Text(
                     formatMoney(payment.amountMinor, currency),
-                    style: AppTextStyles.title.copyWith(color: context.ink),
+                    style: AppTextStyles.rowTitle.copyWith(color: context.ink),
                   ),
                   const SizedBox(height: AppSpacing.xxs),
                   Text(
@@ -535,7 +535,7 @@ class _PaymentCard extends StatelessWidget {
                     Text(
                       payment.note!,
                       style: AppTextStyles.caption
-                          .copyWith(color: context.inkSubtle),
+                          .copyWith(color: context.inkMuted),
                     ),
                   ],
                 ],
@@ -544,7 +544,7 @@ class _PaymentCard extends StatelessWidget {
             IconButton(
               tooltip: 'Delete payment',
               icon: Icon(AppIcons.delete,
-                  size: AppIconSize.dense, color: context.inkSubtle),
+                  size: AppIconSize.dense, color: context.inkMuted),
               onPressed: onDelete,
             ),
           ],
@@ -580,7 +580,7 @@ class _RemainingStep extends StatelessWidget {
               Text(
                 'Tap "Add" to record next payment',
                 style:
-                    AppTextStyles.caption.copyWith(color: context.inkSubtle),
+                    AppTextStyles.caption.copyWith(color: context.inkMuted),
               ),
             ],
           ),
@@ -603,10 +603,10 @@ class _StatChip extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
-            style: AppTextStyles.caption.copyWith(color: context.inkSubtle)),
+            style: AppTextStyles.caption.copyWith(color: context.inkMuted)),
         const SizedBox(height: AppSpacing.xxs),
         Text(value,
-            style: AppTextStyles.title
+            style: AppTextStyles.rowTitle
                 .copyWith(color: color, fontWeight: FontWeight.w700)),
       ],
     );

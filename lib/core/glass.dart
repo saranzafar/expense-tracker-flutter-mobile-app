@@ -152,9 +152,9 @@ Color glassFill(AppPalette p, GlassProminence prominence) {
   if (prominence == GlassProminence.sheet) {
     alpha = math.min(1.0, alpha + GlassTuning.sheetAlphaBoost);
   }
-  // Dark glass lifts off bgRaised so the bar reads as *above* the page rather
+  // Dark glass lifts off raised so the bar reads as *above* the page rather
   // than a hole punched in it; light glass stays white, as it did before.
-  final base = dark ? p.bgRaised : const Color(0xFFFFFFFF);
+  final base = dark ? p.raised : const Color(0xFFFFFFFF);
   return base.withValues(alpha: alpha);
 }
 
@@ -242,7 +242,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
       // Opaque, deterministic, and no save-layer.
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: Color.alphaBlend(fill, p.bgBase),
+          color: Color.alphaBlend(fill, p.canvas),
           borderRadius: widget.borderRadius,
           border: Border.all(color: p.barBorder, width: 1),
         ),

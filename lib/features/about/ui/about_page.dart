@@ -107,7 +107,7 @@ class AboutPage extends StatelessWidget {
             Center(
               child: Text('Made with ♥ in AJK, Pakistan',
                   style: AppTextStyles.caption
-                      .copyWith(color: context.inkSubtle)),
+                      .copyWith(color: context.inkMuted)),
             ),
             const SizedBox(height: AppSpacing.xs),
             Consumer(
@@ -120,7 +120,7 @@ class AboutPage extends StatelessWidget {
                 return Center(
                   child: Text('Xpense Tracker · $version',
                       style: AppTextStyles.caption
-                          .copyWith(color: context.inkSubtle)),
+                          .copyWith(color: context.inkMuted)),
                 );
               },
             ),
@@ -160,9 +160,9 @@ class _HeaderCard extends StatelessWidget {
             width: 64,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: context.palette.accentSoft,
+              color: context.palette.fill,
               shape: BoxShape.circle,
-              border: Border.all(color: context.palette.accent, width: 1.5),
+              border: Border.all(color: context.palette.label, width: 1.5),
             ),
             child: Text(_initials,
                 style: AppTextStyles.avatarInitials.copyWith(color: context.ink)),
@@ -183,12 +183,12 @@ class _HeaderCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                   decoration: BoxDecoration(
-                    color: context.palette.accentSoft,
+                    color: context.palette.fill,
                     borderRadius: BorderRadius.circular(AppRadii.pill),
                   ),
                   child: Text('Open to collaboration',
                       style: AppTextStyles.caption.copyWith(
-                          color: context.palette.onAccentSoft,
+                          color: context.palette.label,
                           fontWeight: FontWeight.w700)),
                 ),
               ],
@@ -274,12 +274,12 @@ class _RepoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Matches the Home hero: a dark surface in both themes, with every
-    // foreground derived from onHero rather than assuming white-on-black.
+    // foreground derived from label rather than assuming white-on-black.
     final p = context.palette;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.roomy),
       decoration: BoxDecoration(
-        color: p.heroSurface,
+        color: p.card,
         borderRadius: BorderRadius.circular(AppRadii.card),
       ),
       child: Column(
@@ -287,30 +287,30 @@ class _RepoCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(AppIcons.terminal, size: AppIconSize.dense, color: context.palette.accent),
+              Icon(AppIcons.terminal, size: AppIconSize.dense, color: context.palette.label),
               const SizedBox(width: AppSpacing.tight),
               Text('Source code',
                   style: AppTextStyles.caption.copyWith(
-                      color: p.onHero.withValues(alpha: 0.7),
+                      color: p.label.withValues(alpha: 0.7),
                       fontWeight: FontWeight.w600)),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
               'expense-tracker-flutter-mobile-app',
-              style: AppTextStyles.title
-                  .copyWith(color: p.onHero, fontWeight: FontWeight.w700)),
+              style: AppTextStyles.rowTitle
+                  .copyWith(color: p.label, fontWeight: FontWeight.w700)),
           const SizedBox(height: AppSpacing.xs),
           Text('Open source · MIT-style',
               style: AppTextStyles.caption.copyWith(
-                  color: p.onHero.withValues(alpha: 0.6))),
+                  color: p.label.withValues(alpha: 0.6))),
           const SizedBox(height: AppSpacing.cozy),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: context.palette.accent,
-                foregroundColor: context.palette.onAccent,
+                backgroundColor: context.palette.label,
+                foregroundColor: context.palette.onLabel,
               ),
               icon: const Icon(AppIcons.code),
               label: const Text('View on GitHub'),

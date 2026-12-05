@@ -418,10 +418,10 @@ class _ChoiceTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.cozy, vertical: AppSpacing.md),
         decoration: BoxDecoration(
           border: Border.all(
-              color: selected ? context.palette.accent : context.hairline,
+              color: selected ? context.palette.label : context.hairline,
               width: selected ? 1.5 : 1),
           borderRadius: BorderRadius.circular(AppRadii.tile),
-          color: selected ? context.palette.accentSoft : Colors.transparent,
+          color: selected ? context.palette.fill : Colors.transparent,
         ),
         child: Row(
           children: [
@@ -453,7 +453,7 @@ class _ChoiceTile extends StatelessWidget {
               child: selected
                   ? Icon(AppIcons.checkCircle,
                       key: ValueKey('check'),
-                      color: context.palette.accent,
+                      color: context.palette.label,
                       size: AppIconSize.md)
                   : const SizedBox(key: ValueKey('nocheck'), width: AppIconSize.md),
             ),

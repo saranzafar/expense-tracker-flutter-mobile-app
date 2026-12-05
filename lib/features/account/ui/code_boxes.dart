@@ -157,9 +157,9 @@ class _Box extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final border = error
-        ? p.dangerContent
+        ? p.negative
         : active
-            ? p.accent
+            ? p.label
             : context.hairline;
     return Container(
       height: 56,
@@ -170,7 +170,7 @@ class _Box extends StatelessWidget {
         border: Border.all(color: border, width: active ? 2 : 1),
       ),
       child: Text(char,
-          style: AppTextStyles.title.copyWith(color: context.ink)),
+          style: AppTextStyles.rowTitle.copyWith(color: context.ink)),
     );
   }
 }

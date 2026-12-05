@@ -65,7 +65,7 @@ class _SkeletonBoxState extends State<SkeletonBox>
 
   @override
   Widget build(BuildContext context) {
-    final base = context.palette.separator;
+    final base = context.palette.hairline;
     return AnimatedBuilder(
       animation: _pulse,
       builder: (context, _) => Container(

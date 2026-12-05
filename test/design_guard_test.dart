@@ -92,4 +92,27 @@ void main() {
     expectNone(scan(RegExp(r'fontSize:\s*\d')),
         'Add or reuse a style in AppTextStyles instead of overriding fontSize.');
   });
+
+  test('no gradients in the content layer', () {
+    // r3: flat surfaces. Depth is a card on the canvas plus a hairline. The
+    // glass rim lives in lib/core/glass.dart, which this scan skips.
+    expectNone(scan(RegExp(r'\b(?:Linear|Radial|Sweep)Gradient\b')),
+        'Remove the gradient. Use a flat card colour from context.palette.');
+  });
+
+  test('colours come from the palette, not hex literals', () {
+    expectNone(scan(RegExp(r'Color\(\s*0x')),
+        'Use context.palette (canvas, card, fill, label, positive, negative…). '
+        'If a colour genuinely must not follow the theme, add it to '
+        'AppColors in lib/core/theme.dart and say why.');
+  });
+
+  test('the brand lime never reaches feature code', () {
+    // The lime is the dock "+" only (and the onboarding mark), both of which
+    // read palette.brand. A direct AppBrand / AppColors.green reference in a
+    // feature is lime leaking into text, chips or selection.
+    expectNone(scan(RegExp(r'AppBrand\.|AppColors\.green')),
+        'Use context.palette.label for selection/emphasis, positive for money '
+        'coming in, or palette.brand only for the "+" itself.');
+  });
 }

@@ -36,7 +36,7 @@ class HomePage extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-          color: context.palette.accent,
+          color: context.palette.label,
           onRefresh: () async {
             ref.invalidate(dashboardStatsProvider);
             ref.invalidate(recentRecordsProvider);
@@ -269,11 +269,10 @@ class _BalanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    // The hero is a dark surface in BOTH themes — inverted black in light,
-    // and a raised step of the ramp in dark. Every foreground derives from
-    // `onHero`, so nothing here assumes a particular background.
-    final cardBg = p.heroSurface;
-    final foreground = p.onHero;
+    // The hero is an ordinary card: flat, no sheen, no decoration. Every
+    // foreground derives from `label`.
+    final cardBg = p.card;
+    final foreground = p.label;
     final muted = foreground.withValues(alpha: 0.60);
     final subtle = foreground.withValues(alpha: 0.40);
     final hairline = foreground.withValues(alpha: 0.12);
@@ -294,30 +293,6 @@ class _BalanceCard extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            // Faint top sheen so the hero reads like a premium surface.
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      // Softer in dark: the ramp surface is already lifted,
-                      // so a full-strength sheen reads as a smear.
-                      foreground.withValues(alpha: p.isDark ? 0.03 : 0.05),
-                      foreground.withValues(alpha: 0.0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: RepaintBoundary(
-                child: CustomPaint(
-                    painter: _BalanceDecorPainter(
-                        accent: context.palette.accent)),
-              ),
-            ),
             Padding(
               padding: const EdgeInsets.all(AppSpacing.xxl),
               child: Column(
@@ -329,7 +304,7 @@ class _BalanceCard extends StatelessWidget {
                         height: 5,
                         width: 5,
                         decoration: BoxDecoration(
-                          color: context.palette.accent,
+                          color: context.palette.label,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -358,7 +333,7 @@ class _BalanceCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                         decoration: BoxDecoration(
-                          color: p.accentSoftOn(p.heroSurface),
+                          color: p.fill,
                           borderRadius: BorderRadius.circular(AppRadii.pill),
                         ),
                         child: Text(currency.code,
@@ -374,13 +349,13 @@ class _BalanceCard extends StatelessWidget {
                         ? Text(
                             '••••••',
                             key: const ValueKey('bal-hidden'),
-                            style: AppTextStyles.heroAmount.copyWith(color: context.palette.accent),
+                            style: AppTextStyles.heroAmount.copyWith(color: context.palette.label),
                           )
                         : AnimatedMoney(
                             key: const ValueKey('bal-shown'),
                             minor: stats.availableBalance,
                             currency: currency,
-                            style: AppTextStyles.heroAmount.copyWith(color: context.palette.accent),
+                            style: AppTextStyles.heroAmount.copyWith(color: context.palette.label),
                           ),
                   ),
                   const SizedBox(height: AppSpacing.xl),
@@ -460,7 +435,7 @@ class _MiniStat extends StatelessWidget {
         Row(children: [
           Icon(icon,
               size: AppIconSize.xs,
-              color: accentDot ? context.palette.accent : subtleColor),
+              color: accentDot ? context.palette.label : subtleColor),
           const SizedBox(width: AppSpacing.xs),
           Text(label,
               style: AppTextStyles.caption.copyWith(color: mutedColor)),
@@ -470,69 +445,19 @@ class _MiniStat extends StatelessWidget {
           child: hidden
               ? Text('•••',
                   key: const ValueKey('mini-hidden'),
-                  style: AppTextStyles.title
+                  style: AppTextStyles.rowTitle
                       .copyWith(color: valueColor, fontWeight: FontWeight.w700))
               : AnimatedMoney(
                   key: const ValueKey('mini-shown'),
                   minor: minor,
                   currency: currency,
-                  style: AppTextStyles.title
+                  style: AppTextStyles.rowTitle
                       .copyWith(color: valueColor, fontWeight: FontWeight.w700),
                 ),
         ),
       ],
     );
   }
-}
-
-class _BalanceDecorPainter extends CustomPainter {
-  /// The accent is injected rather than read from context — a painter has no
-  /// BuildContext, and this keeps it theme-agnostic.
-  const _BalanceDecorPainter({required this.accent});
-
-  final Color accent;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const base = 0.35;
-    const bright = 0.70;
-    const scanAlpha = 0.08;
-    const arcAlpha = 0.15;
-
-    final stroke = Paint()
-      ..color = accent.withValues(alpha: base)
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawLine(
-      Offset(size.width - 36, 14),
-      Offset(size.width - 8, 42),
-      stroke,
-    );
-    canvas.drawLine(
-      Offset(size.width - 22, 12),
-      Offset(size.width - 12, 22),
-      stroke..color = accent.withValues(alpha: bright),
-    );
-
-    final scan = Paint()
-      ..color = accent.withValues(alpha: scanAlpha)
-      ..strokeWidth = 1;
-    const scanY1 = 78.0;
-    const scanY2 = 108.0;
-    canvas.drawLine(const Offset(0, scanY1), Offset(size.width, scanY1), scan);
-    canvas.drawLine(const Offset(0, scanY2), Offset(size.width, scanY2), scan);
-
-    final arc = Paint()
-      ..color = accent.withValues(alpha: arcAlpha)
-      ..strokeWidth = 1.2
-      ..style = PaintingStyle.stroke;
-    canvas.drawCircle(Offset(-30, size.height + 20), 70, arc);
-  }
-
-  @override
-  bool shouldRepaint(covariant _BalanceDecorPainter old) =>
-      old.accent != accent;
 }
 
 class _BalanceCardSkeleton extends StatelessWidget {
@@ -542,11 +467,11 @@ class _BalanceCardSkeleton extends StatelessWidget {
     return Container(
       height: 200,
       decoration: BoxDecoration(
-        color: context.palette.heroSurface,
+        color: context.palette.card,
         borderRadius: BorderRadius.circular(AppRadii.panel),
       ),
       child: Center(
-          child: CircularProgressIndicator(color: context.palette.accent)),
+          child: CircularProgressIndicator(color: context.palette.label)),
     );
   }
 }
@@ -563,7 +488,7 @@ class _OutstandingCard extends ConsumerWidget {
       onTap: () => ref.read(shellNavProvider.notifier).goToTab(ShellTab.loans),
       child: Container(
         decoration: BoxDecoration(
-          color: context.palette.accentSoft,
+          color: context.palette.fill,
           borderRadius: BorderRadius.circular(AppRadii.card),
         ),
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -594,7 +519,7 @@ class _OutstandingCard extends ConsumerWidget {
                   AnimatedMoney(
                     minor: stats.outstandingLoanMinor,
                     currency: currency,
-                    style: AppTextStyles.title.copyWith(
+                    style: AppTextStyles.rowTitle.copyWith(
                         fontWeight: FontWeight.w700, color: context.ink),
                   ),
                 ],
@@ -604,7 +529,7 @@ class _OutstandingCard extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                     child: Container(
                         height: 1,
-                        color: context.palette.accent.withValues(alpha: 0.18)),
+                        color: context.hairline),
                   ),
                 if (stats.outstandingBorrowedCount > 0) ...[
                   Text(
@@ -615,7 +540,7 @@ class _OutstandingCard extends ConsumerWidget {
                   AnimatedMoney(
                     minor: stats.outstandingBorrowedMinor,
                     currency: currency,
-                    style: AppTextStyles.title.copyWith(
+                    style: AppTextStyles.rowTitle.copyWith(
                         fontWeight: FontWeight.w700, color: context.ink),
                   ),
                 ],

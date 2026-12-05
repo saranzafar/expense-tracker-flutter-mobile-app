@@ -45,7 +45,7 @@ class MembersTab extends ConsumerWidget {
         _ActionRow(
           icon: AppIcons.leave,
           label: 'Leave group',
-          color: p.dangerContent,
+          color: p.negative,
           onTap: () => _leave(context, ref, me),
         ),
       ]),

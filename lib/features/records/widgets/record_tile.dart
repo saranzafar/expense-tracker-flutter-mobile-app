@@ -131,7 +131,7 @@ class RecordTile extends ConsumerWidget {
             const SizedBox(width: AppSpacing.snug),
             Text(amount,
                 style: AppTextStyles.body.copyWith(
-                    color: isIncome ? context.palette.accent : context.ink,
+                    color: isIncome ? context.palette.positive : context.ink,
                     fontWeight: FontWeight.w700)),
           ],
         ),

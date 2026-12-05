@@ -254,7 +254,7 @@ class _ActiveSearchChip extends StatelessWidget {
                   padding: const EdgeInsets.only(
                       left: AppSpacing.snug, right: AppSpacing.xs),
                   decoration: BoxDecoration(
-                    color: context.palette.accentSoft,
+                    color: context.palette.fill,
                     borderRadius: BorderRadius.circular(AppRadii.pill),
                   ),
                   child: Row(
