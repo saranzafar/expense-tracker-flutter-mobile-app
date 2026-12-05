@@ -27,18 +27,21 @@ class _PillSpec {
   final double minHeight;
 }
 
-// Not const: some [AppTextStyles] are derived with copyWith.
+// Not const: the text styles are built from a font loader at runtime.
+// `border` is unused since r3 (chips are fills, not outlines) but kept so the
+// spec still documents each size in one row.
 final _specs = {
-  PillSize.regular: _PillSpec(AppSpacing.roomy, AppSpacing.snug, 1.5,
-      AppTextStyles.small, AppSpacing.tapTarget),
-  PillSize.compact: _PillSpec(AppSpacing.cozy, AppSpacing.sm, 1,
-      AppTextStyles.caption, AppSpacing.tapTarget),
+  PillSize.regular: _PillSpec(AppSpacing.lg, AppSpacing.snug, 0,
+      AppTextStyles.rowDetail, AppSpacing.tapTarget),
+  PillSize.compact: _PillSpec(AppSpacing.md, AppSpacing.sm, 0,
+      AppTextStyles.rowDetail, AppSpacing.tapTarget),
   PillSize.tiny: _PillSpec(
-      AppSpacing.md, AppSpacing.tight, 1, AppTextStyles.caption, 0),
+      AppSpacing.md, AppSpacing.tight, 0, AppTextStyles.caption, 0),
 };
 
-/// A selectable pill. Selected = ink fill with surface text, so it inverts
-/// with the theme.
+/// A selectable pill. r3: unselected = neutral fill with ink text, selected =
+/// ink fill with card-coloured text, so it inverts with the theme. Never
+/// green: green means money in this app.
 class PillChip extends StatelessWidget {
   const PillChip({
     super.key,
@@ -56,27 +59,22 @@ class PillChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spec = _specs[size]!;
-    final regular = size == PillSize.regular;
+    final p = context.palette;
 
     final pill = AnimatedContainer(
       duration: AppMotion.fast,
       curve: AppMotion.enter,
       padding: EdgeInsets.symmetric(horizontal: spec.h, vertical: spec.v),
       decoration: BoxDecoration(
-        color: selected ? context.ink : Colors.transparent,
-        border: Border.all(
-          color: selected ? context.ink : context.hairline,
-          width: spec.border,
-        ),
+        color: selected ? p.label : p.fill,
         borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: AnimatedDefaultTextStyle(
         duration: AppMotion.fast,
+        // One weight for both states so selecting never re-flows the row.
         style: spec.text.copyWith(
-          color: selected ? context.surface : context.ink,
-          fontWeight: regular
-              ? (selected ? FontWeight.w700 : FontWeight.w500)
-              : FontWeight.w600,
+          color: selected ? p.card : p.label,
+          fontWeight: FontWeight.w600,
         ),
         child: Text(label),
       ),
@@ -113,12 +111,15 @@ class AddPillChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spec = _specs[size]!;
-    final color = context.inkMuted;
+    final p = context.palette;
+    // labelSecondary, not the placeholder grey: it is a real action and has
+    // to clear 4.5:1.
+    final color = p.labelSecondary;
 
     final pill = Container(
-      padding: EdgeInsets.symmetric(horizontal: AppSpacing.cozy, vertical: spec.v),
+      padding: EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: spec.v),
       decoration: BoxDecoration(
-        border: Border.all(color: context.hairline, width: spec.border),
+        border: Border.all(color: p.hairline),
         borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: Row(
@@ -128,7 +129,7 @@ class AddPillChip extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs),
           Text(
             'Add',
-            style: spec.text.copyWith(color: color),
+            style: spec.text.copyWith(color: color, fontWeight: FontWeight.w600),
           ),
         ],
       ),

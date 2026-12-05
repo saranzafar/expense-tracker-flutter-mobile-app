@@ -1,3 +1,4 @@
+import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
 import 'currency.dart';
@@ -117,6 +118,50 @@ class AppSprings {
   /// Success ticks only. The one deliberately bouncy spring; using it anywhere
   /// else makes the whole app feel toy-like.
   static const pop = SpringDescription(mass: 1, stiffness: 260, damping: 16);
+}
+
+/// A [SpringDescription] expressed as a [Curve] plus the time it takes to
+/// settle, so a spring token can drive the duration-based implicit widgets
+/// (`AnimatedSize`, route transitions) instead of needing a hand-rolled
+/// simulation per call site.
+///
+/// The curve may overshoot past 1 before settling; that is the point of an
+/// under-damped spring. Interruption is handled by the host widget re-targeting
+/// from wherever it is, which is what `AnimatedSize` already does.
+class SpringCurve extends Curve {
+  SpringCurve(this.spring)
+      : _sim = SpringSimulation(spring, 0, 1, 0),
+        settle = _settleTime(spring);
+
+  final SpringDescription spring;
+  final SpringSimulation _sim;
+
+  /// How long until the spring is within 0.1% of rest. Use as the duration of
+  /// whatever this curve drives.
+  final Duration settle;
+
+  double get _seconds => settle.inMicroseconds / Duration.microsecondsPerSecond;
+
+  @override
+  double transformInternal(double t) => _sim.x(t * _seconds);
+
+  static Duration _settleTime(SpringDescription s) {
+    final sim = SpringSimulation(s, 0, 1, 0,
+        tolerance: const Tolerance(distance: 0.001, velocity: 0.01));
+    const step = 1 / 240;
+    var t = 0.0;
+    // Capped at 2s: no token in the app should take longer, and a mistuned
+    // spring must not turn into an animation that never ends.
+    while (t < 2 && !sim.isDone(t)) {
+      t += step;
+    }
+    return Duration(microseconds: (t * Duration.microsecondsPerSecond).round());
+  }
+
+  /// Cached per token. Building a curve walks the simulation once.
+  static final Map<SpringDescription, SpringCurve> _cache = {};
+  static SpringCurve of(SpringDescription s) =>
+      _cache.putIfAbsent(s, () => SpringCurve(s));
 }
 
 /// Fade + slight upward slide on first build. Cheap, no controller.

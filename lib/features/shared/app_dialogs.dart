@@ -68,8 +68,12 @@ class _PromptDialogState extends State<_PromptDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return AlertDialog(
+      backgroundColor: p.raised,
+      surfaceTintColor: p.raised,
       title: Text(widget.title),
+      titleTextStyle: AppTextStyles.title.copyWith(color: p.label),
       content: TextField(
         controller: _controller,
         autofocus: true,
@@ -83,10 +87,12 @@ class _PromptDialogState extends State<_PromptDialog> {
       ),
       actions: [
         TextButton(
+          style: _dialogButton(p, p.labelSecondary),
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
         TextButton(
+          style: _dialogButton(p, p.label),
           // Disabled rather than silently accepting blank input.
           onPressed: _canSubmit ? _submit : null,
           child: Text(widget.confirmLabel),
@@ -105,22 +111,40 @@ Future<bool> confirmDestructive(
 }) async {
   final ok = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: message == null ? null : Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          child: Text(confirmLabel,
-              style: TextStyle(color: ctx.palette.negative)),
-        ),
-      ],
-    ),
+    builder: (ctx) {
+      final p = ctx.palette;
+      return AlertDialog(
+        backgroundColor: p.raised,
+        surfaceTintColor: p.raised,
+        title: Text(title),
+        titleTextStyle: AppTextStyles.title.copyWith(color: p.label),
+        contentTextStyle:
+            AppTextStyles.rowTitle.copyWith(color: p.labelSecondary, fontWeight: FontWeight.w400),
+        content: message == null ? null : Text(message),
+        actions: [
+          TextButton(
+            style: _dialogButton(p, p.label),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            // Destructive is the one meaning red carries besides "you owe".
+            style: _dialogButton(p, p.negative),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      );
+    },
   );
   if (ok == true) AppHaptics.warning();
   return ok ?? false;
 }
+
+/// Dialog actions: text only, in the r3 button style, at least 48dp tall.
+ButtonStyle _dialogButton(AppPalette p, Color color) => TextButton.styleFrom(
+      foregroundColor: color,
+      disabledForegroundColor: p.labelTertiary,
+      textStyle: AppTextStyles.button,
+      minimumSize: const Size(AppSpacing.tapTarget, AppSpacing.tapTarget),
+    );

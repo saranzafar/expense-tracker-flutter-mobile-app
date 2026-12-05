@@ -28,6 +28,14 @@ records never leave the device, and Drive backup goes to the user's own Drive
 Everything else (location, contacts, photos, files, health, messages, web
 history, app activity, device IDs, crash logs, diagnostics): **not collected**.
 
+**Remembered accounts are not "collected".** To let the user switch between
+their own sign-ins, the app keeps each account's id, email, display name,
+sign-in method and Supabase session (refresh) token on the device, encrypted
+with flutter_secure_storage (Android Keystore). Play defines collection as data
+transmitted off the device, and these values only go to our own sign-in server
+when the user switches to that account, which is the same email / user id
+already declared above. No new data type is added to the form.
+
 Notes for the form:
 
 - **Shared = No.** Other group members see group data, but that is the user
@@ -46,6 +54,7 @@ Notes for the form:
 | Question | Answer |
 | --- | --- |
 | Data encrypted in transit | Yes |
+| Session tokens stored on device | Encrypted at rest (Android Keystore via flutter_secure_storage), excluded from Drive backup |
 | Users can request data deletion | Yes |
 | Committed to the Play Families policy | No (not a children's app) |
 | Independent security review | No |

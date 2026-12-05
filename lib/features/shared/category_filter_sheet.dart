@@ -58,7 +58,7 @@ class CategoryFilterSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Category',
-            style: AppTextStyles.rowTitle.copyWith(color: context.ink)),
+            style: AppTextStyles.rowTitle.copyWith(color: context.palette.label)),
         const SizedBox(height: AppSpacing.snug),
         Wrap(
           spacing: AppSpacing.sm,
