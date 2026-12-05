@@ -7,14 +7,17 @@ import '../../../data/database.dart';
 import '../../groups/ui/split_editor_sheet.dart';
 import '../../shared/category_glyph.dart';
 
-/// "Equally among 5 · you owe Rs 200": how the bill is divided and your share
-/// of it. Used on the split card of the record drawer's first step.
+/// "Equally among 5 · you lent Rs 800": how the bill is divided and what it
+/// means for you, following the payer like the split step's outcome line
+/// (you paid: what the others owe you; someone else paid: your share).
+/// Used on the split card of the record drawer's first step.
 String splitModeSummary(
   SplitDraft d,
   int totalMinor,
   String? myId,
-  CurrencyOption currency,
-) {
+  CurrencyOption currency, {
+  String? paidById,
+}) {
   final res = d.evaluate(totalMinor);
   final mode = switch (d.mode) {
     SplitMode.equal => 'Equally among ${d.included.length}',
@@ -24,8 +27,16 @@ String splitModeSummary(
   };
   if (res.needsAmount) return mode;
   if (!res.isOk) return splitProblemText(res, d, currency);
-  final mine = myId == null ? null : res.shares?[myId];
-  return '$mode · you owe ${formatMoney(mine ?? 0, currency)}';
+  final o = splitOutcome(d, totalMinor, myId, paidById);
+  if (o == null) return mode;
+  if (o.iPaid) {
+    return o.lent > 0
+        ? '$mode · you lent ${formatMoney(o.lent, currency)}'
+        : '$mode · nobody owes you';
+  }
+  // Not in the split at all: the card's own note says so.
+  if (o.owe == 0) return mode;
+  return '$mode · you owe ${formatMoney(o.owe, currency)}';
 }
 
 /// What the split means for me, once it adds up: whether I end up lending or

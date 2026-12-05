@@ -370,8 +370,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
       case AddAction.income:
         await openAddRecordSheet(context, initialType: RecordType.income);
       case AddAction.split:
-        // Opens straight on the split step; the form picks the first group
-        // in the app currency.
+        // Opens the keypad step with the split already on; the form picks
+        // the last-used group in the app currency.
         await openAddRecordSheet(context, startWithSplit: true);
       case AddAction.settle:
         // Asks "Which group?" first when there is more than one.

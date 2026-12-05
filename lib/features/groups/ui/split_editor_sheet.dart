@@ -533,12 +533,26 @@ class _StripItem extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                MonogramAvatar(
-                  name: member.name,
-                  initials: member.isMe ? 'Y' : null,
-                  size: _kAvatar,
-                  selected: included,
-                  semanticLabel: '',
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    MonogramAvatar(
+                      name: member.name,
+                      initials: member.isMe ? 'Y' : null,
+                      size: _kAvatar,
+                      selected: included,
+                      semanticLabel: '',
+                    ),
+                    // Shares mode: the weight sits on the avatar, so after a
+                    // few taps you can still see who has 2 or 3 shares (the
+                    // line below shows money once there is an amount).
+                    if (mode == SplitMode.shares && weight > 0)
+                      Positioned(
+                        top: -AppSpacing.xxs,
+                        right: -AppSpacing.xxs,
+                        child: _WeightBadge(weight: weight),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.tight),
                 Text(
@@ -559,6 +573,36 @@ class _StripItem extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "×2" in an ink pill on the top-right of a Shares-mode avatar.
+class _WeightBadge extends StatelessWidget {
+  const _WeightBadge({required this.weight});
+  final int weight;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return ExcludeSemantics(
+      child: Container(
+        key: ValueKey('split-weight-$weight'),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        decoration: BoxDecoration(
+          color: p.label,
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+          border: Border.all(color: p.card, width: AppSpacing.xxs),
+        ),
+        child: Text(
+          '×$weight',
+          maxLines: 1,
+          style: AppTextStyles.caption.copyWith(
+            color: p.onLabel,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -590,7 +634,11 @@ class ProportionBar extends StatelessWidget {
         child: shown.isEmpty
             ? DecoratedBox(
                 decoration: BoxDecoration(color: p.fill, borderRadius: radius))
+            // Stretch: a childless DecoratedBox sizes to its smallest
+            // constraint, so under the Row's default loose cross-axis it was
+            // 0dp tall and the bar never painted.
             : Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (var j = 0; j < shown.length; j++) ...[
                     if (j > 0) const SizedBox(width: AppSpacing.xxs),
