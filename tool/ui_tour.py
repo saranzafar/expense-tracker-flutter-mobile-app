@@ -23,34 +23,31 @@ import xml.etree.ElementTree as ET
 
 PKG = "com.example.xpense_traker"
 
-# Dock tabs, old shell and redesign. Whatever is present gets visited.
-TAB_LABELS = ["Home", "Activity", "Records", "Groups", "Money", "Loans",
-              "Projects", "Settings"]
+# Dock tabs of the 2.0 shell: Home · Activity · (+) · Groups · Money.
+# Settings is not a tab; it opens from the avatar in Home's header. Groups
+# can carry a badge ("Groups, 2 with a balance"), so tabs match by prefix.
+TAB_LABELS = ["Home", "Activity", "Groups", "Money"]
 
 # The central "+" in the redesigned dock. Matched on exact label first, then
 # any bottom-of-screen node whose label contains "add".
-PLUS_LABELS = ["Add", "New", "Add record", "New record", "Quick add",
-               "Open add menu", "Create", "+"]
+PLUS_LABELS = ["Add", "Close add menu"]
 TRAY_LABELS = ["Expense", "Income", "Split", "Settle"]
 
 # Labels inside a tab worth opening (segments, sheets and pushed pages). Each
 # entry is one target; "A|B" means try A, else B (old and new wording). Each
 # is tapped, screenshotted and backed out of. Missing ones are skipped.
 IN_TAB_TARGETS = {
-    "Home": ["Search", "See all", "Groups"],
-    "Activity": ["Search", "Filter"],
-    "Records": ["Search"],
-    "Groups": ["Create group|New group|Create", "Join group|Join"],
+    "Home": ["Search", "Insights", "See all"],
+    "Activity": ["Search"],
+    "Groups": ["Create a group", "Join with a code"],
     "Money": ["Loans", "Projects"],
-    "Loans": ["Search"],
-    "Projects": ["Search", "New project|Add project"],
 }
 # Pushed pages and sheets reachable from Settings.
-SETTINGS_TARGETS = ["Account|Sign in", "Theme", "Currency", "Categories",
-                    "Backup", "About"]
+# Theme is an inline Light/Dark/Auto segment, so it is not a target.
+SETTINGS_TARGETS = ["Add account|Sign in", "Currency", "Categories",
+                    "Google Drive backup", "About Xpense"]
 # Labels that reach Settings when it is not a dock tab (Home header avatar).
-SETTINGS_ENTRY = ["Settings and account", "Settings", "Profile", "Account",
-                  "Open settings", "Avatar"]
+SETTINGS_ENTRY = ["Settings and account"]
 # One-off coaches and banners dismissed after launch so they don't cover
 # the screenshots.
 DISMISS = ["Got it", "Dismiss", "Not now"]
@@ -397,7 +394,8 @@ class Tour:
                 self.log("app not in the foreground, bringing it back")
                 self.launch(cold=False)
                 return
-            if any(self.find(t, nodes=nodes, region="bottom") for t in TAB_LABELS):
+            if any(self.find(t, nodes=nodes, region="bottom", partial=True)
+                   for t in TAB_LABELS):
                 return
             self.back()
         self.launch(cold=False)
@@ -417,19 +415,20 @@ class Tour:
 
     def dock_tabs(self):
         nodes = self.stable_dump()
-        return [t for t in TAB_LABELS if self.find(t, nodes=nodes, region="bottom")]
+        return [t for t in TAB_LABELS
+                if self.find(t, nodes=nodes, region="bottom", partial=True)]
 
     def open_tab(self, tab):
         self.ensure_root()
-        return self.tap(tab, region="bottom")
+        return self.tap(tab, region="bottom", partial=True)
 
     def open_settings(self):
         self.ensure_root()
         if self.find("Settings", region="bottom"):
             return self.tap("Settings", region="bottom")
         self.open_tab("Home")
-        hit = self.tap_any(SETTINGS_ENTRY, region="top") or \
-            self.tap_any(["Settings"], region="top", partial=True)
+        self.scroll_to_top()
+        hit = self.tap_any(SETTINGS_ENTRY, region="top")
         if not hit:
             self.skip("no way into Settings")
             return False
@@ -576,15 +575,13 @@ class Tour:
         """Point the in-app theme at System so uimode drives it."""
         if not self.open_settings():
             return
-        if not self.scroll_to_find("Theme", max_swipes=3):
-            self.skip("Theme tile not found; relying on the app already following the system")
+        # Theme is an inline Light / Dark / Auto segment on Settings.
+        if not self.scroll_to_find("Auto", max_swipes=3):
+            self.skip("Theme 'Auto' segment not found; relying on the app already following the system")
             return
-        self.tap("Theme")
-        if self.tap_any(["Follow system", "System"], partial=True):
-            self.log("in-app theme follows the system")
-        else:
-            self.skip("no System option in the Theme picker")
-            self.back()
+        self.tap("Auto")
+        self.log("in-app theme follows the system")
+        self.back()
 
     def seed(self):
         self.log("--- seed demo data ---")
@@ -620,11 +617,12 @@ class Tour:
             self.log("no 'Sign in' entry anywhere: assuming already signed in")
             self.ensure_root()
             return
-        nodes = self.dump()
-        if self.find("Continue with email", nodes=nodes):
-            self.tap("Continue with email", nodes=nodes)
+        # Sign-in drawer: method step (Google / "Use email") -> email -> code.
+        nodes = self.dump(fresh=True)
+        if self.find("Use email", nodes=nodes):
+            self.tap("Use email", nodes=nodes)
         if not any("EditText" in n["cls"] for n in self.dump()):
-            self.skip("sign-in: no email field after 'Continue with email'")
+            self.skip("sign-in: no email field after 'Use email'")
             self.back()
             return
         field = next((n for n in self.dump() if "EditText" in n["cls"]), None)
