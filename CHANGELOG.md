@@ -5,9 +5,11 @@ where the signed APKs are attached.
 
 ## [v2.0.0](https://github.com/saranzafar/expense-tracker-flutter-mobile-app/releases/tag/v2.0.0)
 
-> Installs straight over v1.1.0 — no uninstall, nothing to back up first. The
-> database is unchanged, so your records, loans, projects, groups and balance
-> carry over as they are. Everything personal still works with no account.
+> Installs straight over v1.0.5 — no uninstall, nothing to back up first. The
+> database upgrades itself on first launch, so your records, loans, projects
+> and balance carry over as they are. Everything personal still works with no
+> account. v1.1.0 was never released on its own; its changes (below) ship here
+> for the first time.
 
 Xpense 2.0 is a redesign of every screen. The features are the ones you know;
 what changed is how they look, where they live and how the app tells you what
@@ -120,11 +122,11 @@ just happened.
 - Undo on a project payment, a settled loan or a delivered project puts back
   the original dates
 
-## [v1.1.0](https://github.com/saranzafar/expense-tracker-flutter-mobile-app/releases/tag/v1.1.0)
+## v1.1.0 (unreleased — shipped in v2.0.0)
 
-> Installs straight over v1.0.5 — no uninstall, nothing to back up first. Your
-> records, loans, projects and balance are unchanged. Everything still works with
-> no account.
+> Never released or tagged on its own. These changes shipped for the first time
+> in v2.0.0, which installs straight over v1.0.5. Everything still works with no
+> account.
 
 ### Added
 - **Groups.** Split costs with friends, a trip or a household. Create a group,

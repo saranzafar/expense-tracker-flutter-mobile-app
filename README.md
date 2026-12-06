@@ -13,10 +13,15 @@
 </p>
 
 <p align="center">
-  <img src="assets/app-images/xpense-tracker-1.jpeg" width="200" />
-  <img src="assets/app-images/xpense-tracker-2.jpeg" width="200" />
-  <img src="assets/app-images/xpense-tracker-3.jpeg" width="200" />
-  <img src="assets/app-images/xpense-tracker-4.jpeg" width="200" />
+  <img src="assets/app-images/v2/01-home.jpeg" width="200" />
+  <img src="assets/app-images/v2/02-activity.jpeg" width="200" />
+  <img src="assets/app-images/v2/03-money.jpeg" width="200" />
+</p>
+
+<p align="center">
+  <img src="assets/app-images/v2/04-insights.jpeg" width="200" />
+  <img src="assets/app-images/v2/05-add.jpeg" width="200" />
+  <img src="assets/app-images/v2/06-home-dark.jpeg" width="200" />
 </p>
 
 ## Install
