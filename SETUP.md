@@ -160,6 +160,16 @@ the command: a release built without the defines compiles fine and silently hide
 
 Outputs three APKs in `build/app/outputs/flutter-apk/`. Ship `app-arm64-v8a-release.apk` to ~95 % of users.
 
+> **Never ship a universal APK.** `--split-per-abi` adds an offset to the version code
+> (armeabi-v7a +1000, arm64 +2000, x86_64 +4000), so v1.0.5's arm64 APK is versionCode 2006 and
+> v2.0.0's is 2008. A universal `flutter build apk` of 2.0.0 would be versionCode 8, which Android
+> treats as a downgrade and refuses to install over 2006: users would have to uninstall and lose
+> their data. Always release through `tool/build_release.sh`.
+
+To prove an update keeps data before publishing: install the previous release's APK from GitHub
+on an emulator, add a few records, then `adb install -r` the new APK and check they are still
+there.
+
 For Play Store, use `flutter build appbundle --release ...` instead. Play re-signs the bundle with its own "App Signing" key — you'll need to register **that** SHA-1 (visible in Play Console → App integrity, after the first upload) as a **third** OAuth client.
 
 ### e) Always archive
@@ -305,6 +315,21 @@ team members). **Set up custom SMTP before any public release**: Project
 Settings → Authentication → SMTP Settings, for example with Resend, and verify
 your sending domain.
 
+Three hosted-project traps, all found while setting up v2.0.0:
+
+- **On the free plan the email templates cannot be edited until custom SMTP is
+  set.** Without it the email carries only a link, and the app has no way to use
+  a link. Set SMTP first, then the template.
+- **The hosted default code length is 8 digits.** The app's code field takes 6.
+  Set Authentication → Providers → Email → OTP length (`mailer_otp_length`) to 6.
+- **The default email rate limit is 2 an hour** for the whole project. Raise it
+  under Authentication → Rate Limits once custom SMTP is on (v2.0.0 uses 30).
+
+With Resend, the SMTP host is `smtp.resend.com`, port 465, user `resend`, and
+the password is a Resend API key. Until a domain is verified in Resend, the
+sender must be `onboarding@resend.dev`, and mail only reaches the Resend account
+owner's own address. Resend's free plan allows 100 emails a day and 3,000 a month.
+
 ### d) Run with the values
 
 Copy `env/example.json` to `env/dev.json` (everything in `env/` except the
@@ -368,10 +393,16 @@ remain readable offline but no longer sync.
 [ ] env/prod.json filled in for the hosted project
 [ ] Custom SMTP configured and the sending domain verified (§ 5c)
 [ ] Google consent screen: app name, logo, support email set; published, not "Testing"
+    (unverified Production is fine for GitHub-only releases: users tap through a one-time
+    warning, capped at 100 users until verified)
 [ ] flutter analyze clean, flutter test green, supabase test db green (local stack)
 [ ] tool/build_release.sh   (signed with the release keystore, § 3)
 [ ] Archive build/symbols/<version>, the APKs and the commit hash
 [ ] Installs over the previous release on a real device
+[ ] GitHub release: tag vX.Y.Z on main, attach the three APKs, notes from CHANGELOG.md
+
+Only if publishing to Google Play:
+
 [ ] Play Console: privacy policy URL (docs/privacy-policy.md hosted), Data safety form
     (docs/play-data-safety.md), account-deletion section
 [ ] Internal-testing track with a few friends for a week; watch Supabase logs for

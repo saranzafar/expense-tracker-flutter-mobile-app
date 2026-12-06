@@ -1,12 +1,9 @@
 # Privacy Policy — Xpense Tracker
 
-_Last updated: 2026-12-05 · App version 2.0.0_
+_Last updated: 2026-12-06 · App version 2.0.0_
 
 Xpense Tracker is an offline-first personal finance app. This page says what
 leaves your device, when, and how to get it deleted.
-
-> Before publishing: fill in the contact email and the Supabase region below,
-> and host this page at a public URL for the Play Console privacy-policy field.
 
 ## The short version
 
@@ -48,7 +45,7 @@ Signing in is only needed for Groups. You sign in with Google or with a 6-digit
 code sent to your email. Signing in does not enable Drive backup.
 
 When you use Groups, this is stored on our server (a Supabase project hosted in
-**[region]**):
+**Singapore (ap-southeast-1)**):
 
 | Data | Why |
 | --- | --- |
@@ -68,7 +65,8 @@ share only.
 Data is used only to provide Groups. It is not sold, not shared with third
 parties for their own use, and not used for advertising. Our hosting provider
 (Supabase) and, for sign-in, Google process it on our behalf. Email codes are
-sent through our email provider.
+sent through Resend, which delivers the message and does not keep your data
+for any other purpose.
 
 ## Deleting your data
 
@@ -85,8 +83,9 @@ Group expenses you entered remain in the group history, attributed to "Former
 member", because other members' balances depend on them. To have specific
 expenses removed, delete them in the group before deleting your account.
 
-If you cannot open the app, email **[contact email]** from the address on the
-account and we will delete it.
+If you cannot open the app, contact the developer through
+[github.com/saranzafar](https://github.com/saranzafar), giving the email address on
+the account, and we will delete it.
 
 Drive backups and local data are yours to delete: remove the backup from your
 Google account, and clear app data or uninstall to wipe the phone copy.
@@ -107,4 +106,6 @@ Changes to this policy are listed here with a new "last updated" date.
 
 ## Contact
 
-**[contact email]**
+Through the developer's GitHub profile,
+[github.com/saranzafar](https://github.com/saranzafar), or by opening an issue on
+[the project repository](https://github.com/saranzafar/expense-tracker-flutter-mobile-app/issues).

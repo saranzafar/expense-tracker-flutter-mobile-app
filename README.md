@@ -33,6 +33,11 @@ covers emulators.
 
 Enable **Install from unknown sources**, then open the file.
 
+Signing in with Google (for Groups) or connecting Drive backup may show a one-time *"Google hasn't
+verified this app"* screen. Tap **Advanced → Go to Xpense Tracker** to continue. It appears because
+the app is distributed on GitHub rather than through Google's verification review, and it does not
+change what the app can access.
+
 > [!NOTE]
 > **Coming from v1.0.3 or later?** v2.0.0 installs straight over the top — nothing to uninstall,
 > nothing to back up first.
