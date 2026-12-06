@@ -47,8 +47,8 @@ import 'package:xpense_traker/shell/home_shell.dart';
 
 const _outDir = String.fromEnvironment(
   'GOLDENS_DIR',
-  defaultValue: '/Users/saran/development/personal/flutter/'
-      'expense-tracker-flutter-mobile-app/docs/prd/assets/goldens',
+  // Relative to the project root, where `flutter test` runs.
+  defaultValue: 'docs/prd/assets/goldens',
 );
 
 const _logical = Size(390, 844);
