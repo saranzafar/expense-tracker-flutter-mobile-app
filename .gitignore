@@ -55,3 +55,6 @@ android/key.properties
 # Per-developer build config (dart-defines). Only the example is tracked.
 env/*
 !env/example.json
+
+# Claude Code subagent worktrees (temporary copies of the repo)
+.claude/worktrees/
