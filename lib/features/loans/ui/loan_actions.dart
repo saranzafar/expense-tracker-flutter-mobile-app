@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/haptics.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
+import '../../../data/recycle_bin.dart';
 import '../../../data/settings_repo.dart';
 import '../../money/ui/money_common.dart';
 import '../../money/ui/payment_drawer.dart';
@@ -75,7 +76,7 @@ Future<void> addLoanRepayment(
     island.showSaved(label);
   } else {
     island.showUndo(label, () async {
-      await db.deleteLoanPayment(added.id);
+      await db.deleteLoanPayment(added.id, bin: false);
       if (before != null) {
         await db.restoreLoanReturned(
           loan.id,
@@ -102,13 +103,15 @@ Future<void> deleteLoanRepaymentWithUndo(
   final loan = await (db.select(
     db.records,
   )..where((r) => r.id.equals(payment.loanId))).getSingleOrNull();
-  await db.deleteLoanPayment(payment.id);
+  final binId = await db.deleteLoanPayment(payment.id);
   island.showUndo(
-    'Repayment ${maskedMoney(payment.amountMinor, currency, hidden)} deleted',
-    () => db.restoreLoanPayment(
-      payment,
-      loanReturned: loan?.returned ?? false,
-      loanReturnedAt: loan?.returnedAt,
-    ),
+    'Moved to bin · Repayment ${maskedMoney(payment.amountMinor, currency, hidden)}',
+    () => binId != null
+        ? db.restoreFromBin(binId)
+        : db.restoreLoanPayment(
+            payment,
+            loanReturned: loan?.returned ?? false,
+            loanReturnedAt: loan?.returnedAt,
+          ),
   );
 }

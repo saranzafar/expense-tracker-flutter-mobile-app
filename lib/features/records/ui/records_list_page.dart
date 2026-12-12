@@ -15,6 +15,7 @@ import '../../../core/widgets/rolling_money.dart';
 import '../../../core/widgets/swipe_action_row.dart';
 import '../../../data/activity_filter.dart';
 import '../../../data/database.dart';
+import '../../../data/recycle_bin.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
 import '../../../shell/home_shell.dart';
@@ -218,13 +219,14 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     final db = ref.read(databaseProvider);
     final island = ref.read(islandProvider.notifier);
     try {
-      final snap = await db.deleteRecordForUndo(r.id);
-      if (snap == null) return;
+      final binId = await db.deleteRecord(r.id);
+      if (binId == null) return;
       // The undo closes over the database, not this State: it still works if
-      // the user has switched tabs in the 5s window.
+      // the user has switched tabs in the 5s window. It restores from the
+      // bin, so the item stays recoverable after the pill is gone.
       island.showUndo(
-        'Deleted · ${_nameOf(r)}',
-        () => db.restoreDeletedRecord(snap),
+        'Moved to bin · ${_nameOf(r)}',
+        () => db.restoreFromBin(binId),
       );
     } on GroupMirrorLockedException {
       // Became a mirror between the swipe and the delete (a sync landed).
@@ -238,7 +240,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     final db = ref.read(databaseProvider);
     final island = ref.read(islandProvider.notifier);
     final id = await db.duplicateRecord(r, at: DateTime.now());
-    island.showUndo('Duplicated · ${_nameOf(r)}', () => db.deleteRecord(id));
+    island.showUndo('Duplicated · ${_nameOf(r)}', () => db.deleteRecord(id, bin: false));
   }
 
   void _openInGroup(RecordRow r) {

@@ -29,7 +29,10 @@ import '../../shared/island/island.dart';
 import '../../shared/large_title_scaffold.dart';
 import '../../shared/monogram_avatar.dart';
 import '../../notifications/ui/reminders_section.dart';
+import '../../../data/recycle_bin.dart';
 import 'categories_page.dart';
+import 'features_section.dart';
+import 'recycle_bin_page.dart';
 
 /// Settings, pushed from the avatar on Home's header.
 ///
@@ -60,6 +63,8 @@ class SettingsPage extends ConsumerWidget {
             const _MoneySection(),
             _gap,
             const RemindersSection(),
+            _gap,
+            const FeaturesSection(),
             if (groupsOn) ...[
               _gap,
               // The account feature owns the rows (remembered accounts, switch,
@@ -442,6 +447,7 @@ class _MoneySection extends ConsumerWidget {
     final count = ref.watch(
       categoriesProvider.select((c) => c.valueOrNull?.length ?? 0),
     );
+    final binCount = ref.watch(trashCountProvider).valueOrNull ?? 0;
     return GroupedSection(
       header: 'Money',
       children: [
@@ -453,6 +459,15 @@ class _MoneySection extends ConsumerWidget {
               : '$count ${count == 1 ? 'category' : 'categories'}',
           showChevron: true,
           onTap: () => AppRoute.push<void>(context, const CategoriesPage()),
+        ),
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.delete),
+          title: 'Recycle bin',
+          detail: binCount == 0
+              ? 'Deleted items wait here for 30 days'
+              : '$binCount ${binCount == 1 ? 'item' : 'items'} · kept 30 days',
+          showChevron: true,
+          onTap: () => AppRoute.push<void>(context, const RecycleBinPage()),
         ),
       ],
     );

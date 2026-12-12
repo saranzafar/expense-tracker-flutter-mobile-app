@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/currency.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets/rolling_money.dart' show kHiddenAmountMask;
+import '../../../../data/features.dart';
 import '../../../../data/insights.dart';
 import '../../../../data/settings_repo.dart';
 import '../../../shared/grouped_section.dart';
@@ -25,6 +26,9 @@ class MonthDonutSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(featureAvailabilityProvider.select((f) => f.insights))) {
+      return const SizedBox.shrink();
+    }
     final m = ref.watch(monthSoFarProvider).valueOrNull;
     if (m == null || m.totalMinor <= 0) return const SizedBox.shrink();
     final currency = ref.watch(currencyProvider);

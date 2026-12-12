@@ -7,6 +7,7 @@ import '../../../../core/haptics.dart';
 import '../../../../core/icons.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets/rolling_money.dart' show kHiddenAmountMask;
+import '../../../../data/features.dart';
 import '../../../../data/insights.dart';
 import '../../../../data/providers.dart';
 import '../../../../data/screen_common.dart';
@@ -40,30 +41,42 @@ String compactMoney(int minor) {
 
 final _monthAbbr = DateFormat('MMM');
 
-/// The bento under the hero: one merged Income / Spent card, then Loans and
-/// Groups side by side (two blocks, not three).
-class HomeTiles extends StatelessWidget {
+/// The bento under the hero: one merged Income / Spent card, then what is
+/// switched on of Loans and Groups (or Split, or Projects) side by side.
+class HomeTiles extends ConsumerWidget {
   const HomeTiles({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final f = ref.watch(featureAvailabilityProvider);
+    final hasGroups = ref.watch(
+        groupsProvider.select((g) => g.valueOrNull?.isNotEmpty ?? false));
+    // The second row holds what is switched on: Loans, then Groups (or Split)
+    // or, without Groups, Projects. Nothing on means no row.
+    final second = <Widget>[
+      if (f.loans) const _LoansTile(),
+      ?_groupsSlot(f, hasGroups),
+    ];
     // IntrinsicHeight is two children per row, so its extra layout pass is
     // negligible; it keeps paired tiles level when one note wraps at a large
     // text scale.
-    return const Column(
+    return Column(
       children: [
-        _FlowCard(),
-        SizedBox(height: AppSpacing.md),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: _LoansTile()),
-              SizedBox(width: AppSpacing.md),
-              Expanded(child: GroupsOrSplitTile()),
-            ],
+        const _FlowCard(),
+        if (second.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < second.length; i++) ...[
+                  if (i > 0) const SizedBox(width: AppSpacing.md),
+                  Expanded(child: second[i]),
+                ],
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -92,6 +105,16 @@ class _FlowCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The right-hand tile of the second row, or null when nothing fits: Groups
+/// when there are groups, "Split with friends" when Groups and Split are on,
+/// otherwise Projects (also what a build without Groups shows).
+Widget? _groupsSlot(FeatureAvailability f, bool hasGroups) {
+  if (f.groups && hasGroups) return const GroupsTile();
+  if (f.groups && f.split) return const _SplitTile();
+  if (f.projects) return const _ProjectsTile();
+  return null;
 }
 
 class _IncomeTile extends ConsumerWidget {
@@ -139,11 +162,17 @@ class _SpentTile extends ConsumerWidget {
         .select((s) => s.valueOrNull?.monthExpenseMinor ?? 0));
     final currency = ref.watch(currencyProvider);
     final hidden = ref.watch(balanceHiddenProvider);
+    final insightsOn =
+        ref.watch(featureAvailabilityProvider.select((f) => f.insights));
     final q = InsightsQuery(InsightsPeriod.month, now);
-    final change =
-        ref.watch(insightsProvider(q).select((i) => i.valueOrNull?.changeVsPrevious));
+    final change = insightsOn
+        ? ref.watch(
+            insightsProvider(q).select((i) => i.valueOrNull?.changeVsPrevious))
+        : null;
     final prevMonth = _monthAbbr.format(q.previousStart);
-    final note = change == null
+    final note = !insightsOn
+        ? 'spent this month'
+        : change == null
         ? 'See where it went'
         : '${change >= 0 ? '+' : '−'}${(change.abs() * 100).round()}% vs $prevMonth pace';
     return StatTile(
@@ -153,9 +182,9 @@ class _SpentTile extends ConsumerWidget {
           ? kHiddenAmountMask
           : '${spent > 0 ? '−' : ''}${formatMoney(spent, currency)}',
       note: note,
-      onTap: () => openInsights(context),
+      onTap: insightsOn ? () => openInsights(context) : null,
       semanticLabel:
-          'Spent this month, ${hidden ? 'hidden' : formatMoney(spent, currency)}. $note. Opens Insights',
+          'Spent this month, ${hidden ? 'hidden' : formatMoney(spent, currency)}. $note.${insightsOn ? ' Opens Insights' : ''}',
     );
   }
 }
@@ -222,10 +251,10 @@ class GroupsOrSplitTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(supabaseEnabledProvider)) return const _ProjectsTile();
     final hasGroups = ref.watch(
         groupsProvider.select((g) => g.valueOrNull?.isNotEmpty ?? false));
-    return hasGroups ? const GroupsTile() : const _SplitTile();
+    return _groupsSlot(ref.watch(featureAvailabilityProvider), hasGroups) ??
+        const SizedBox.shrink();
   }
 }
 

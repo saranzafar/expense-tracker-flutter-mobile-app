@@ -7,11 +7,13 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/tap_target.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
+import '../../../data/recycle_bin.dart';
 import '../../shared/app_dialogs.dart';
 import '../../shared/app_list_row.dart';
 import '../../shared/category_glyph.dart';
 import '../../shared/empty_state.dart';
 import '../../shared/grouped_section.dart';
+import '../../shared/island/island.dart';
 import '../../shared/large_title_scaffold.dart';
 
 /// The one category pool shared by records and projects. Tap a row to
@@ -44,7 +46,13 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
         title: 'Delete "${cat.name}"?',
         message: 'Records keep their history but lose this category.');
     if (!ok || !mounted) return;
-    await ref.read(databaseProvider).deleteCategory(cat.id);
+    final db = ref.read(databaseProvider);
+    final island = ref.read(islandProvider.notifier);
+    final binId = await db.deleteCategory(cat.id);
+    if (binId != null) {
+      island.showUndo(
+          'Moved to bin · ${cat.name}', () => db.restoreFromBin(binId));
+    }
   }
 
   @override
