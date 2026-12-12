@@ -205,15 +205,18 @@ extension RecycleBin on AppDatabase {
   /// Drops entries older than [kBinRetention] and any instalment whose loan
   /// no longer exists (left behind by versions before the bin). Returns the
   /// number of bin entries purged.
-  Future<int> purgeExpiredBin(DateTime now) => transaction(() async {
-        final cutoff = now.subtract(kBinRetention);
-        final n = await (delete(trash)
-              ..where((t) => t.deletedAt.isSmallerThanValue(cutoff)))
-            .go();
-        await customStatement(
-            'DELETE FROM loan_payments WHERE loan_id NOT IN (SELECT id FROM records)');
-        return n;
-      });
+  ///
+  /// Two plain statements, no transaction: this runs at launch, beside the
+  /// first queries, and must never hold the connection against them.
+  Future<int> purgeExpiredBin(DateTime now) async {
+    final cutoff = now.subtract(kBinRetention);
+    final n = await (delete(trash)
+          ..where((t) => t.deletedAt.isSmallerThanValue(cutoff)))
+        .go();
+    await customStatement(
+        'DELETE FROM loan_payments WHERE loan_id NOT IN (SELECT id FROM records)');
+    return n;
+  }
 
   /// Permanently removes one entry.
   Future<void> purgeBinEntry(String binId) =>

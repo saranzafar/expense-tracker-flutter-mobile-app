@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import '../core/icons.dart';
 import '../core/motion.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
+import '../data/features.dart';
 import '../data/providers.dart';
 import '../data/recycle_bin.dart';
 import '../data/settings_repo.dart';
@@ -42,11 +44,17 @@ enum ShellTab { home, records, groups, money, loans, projects }
 
 /// The dock's tabs, in order. Groups needs Supabase; without it the dock is
 /// Home · Activity · (+) · Money.
+///
+/// Settings → Features removes tabs: Groups when it is off (or has no
+/// Supabase), Money when both Loans and Projects are off.
 final shellTabsProvider = Provider<List<ShellTab>>((ref) {
-  final groups = ref.watch(supabaseEnabledProvider);
-  return groups
-      ? const [ShellTab.home, ShellTab.records, ShellTab.groups, ShellTab.money]
-      : const [ShellTab.home, ShellTab.records, ShellTab.money];
+  final f = ref.watch(featureAvailabilityProvider);
+  return [
+    ShellTab.home,
+    ShellTab.records,
+    if (f.groups) ShellTab.groups,
+    if (f.money) ShellTab.money,
+  ];
 });
 
 /// State for the bottom-nav: current tab + history stack of previously
@@ -59,7 +67,29 @@ class ShellNavState {
 
 class ShellNavController extends Notifier<ShellNavState> {
   @override
-  ShellNavState build() => const ShellNavState();
+  ShellNavState build() {
+    // The tab list changes at runtime (a feature toggle). Indices are into
+    // that list, so keep the user on the same tab, or Home when theirs is gone,
+    // and drop history entries that no longer exist.
+    ref.listen<List<ShellTab>>(shellTabsProvider, (prev, next) {
+      if (prev == null || listEquals(prev, next)) return;
+      int? remap(int i) {
+        if (i < 0 || i >= prev.length) return null;
+        final at = next.indexOf(prev[i]);
+        return at < 0 ? null : at;
+      }
+
+      final history = <int>[];
+      for (final h in state.history) {
+        final m = remap(h);
+        if (m != null && !history.contains(m)) history.add(m);
+      }
+      final current = remap(state.current) ?? 0;
+      history.remove(current);
+      state = ShellNavState(current: current, history: history);
+    });
+    return const ShellNavState();
+  }
 
   void goTo(int index) {
     if (index == state.current) return;
@@ -73,10 +103,19 @@ class ShellNavController extends Notifier<ShellNavState> {
   void goToTab(ShellTab tab) {
     switch (tab) {
       case ShellTab.loans:
-        ref.read(moneySectionProvider.notifier).select(MoneySection.loans);
+        // Loans hidden: "open Money" lands on the half that is left.
+        final f = ref.read(featureAvailabilityProvider);
+        if (!f.loans && !f.projects) return;
+        ref
+            .read(moneySectionProvider.notifier)
+            .select(f.loans ? MoneySection.loans : MoneySection.projects);
         tab = ShellTab.money;
       case ShellTab.projects:
-        ref.read(moneySectionProvider.notifier).select(MoneySection.projects);
+        final f = ref.read(featureAvailabilityProvider);
+        if (!f.loans && !f.projects) return;
+        ref
+            .read(moneySectionProvider.notifier)
+            .select(f.projects ? MoneySection.projects : MoneySection.loans);
         tab = ShellTab.money;
       default:
         break;
@@ -133,6 +172,7 @@ final shellReselectProvider =
 /// Groups with a non-zero balance for me: the ink badge on the Groups tab.
 /// Every currency counts; a balance is a balance whatever it is in.
 final shellGroupsBadgeCountProvider = Provider<int>((ref) {
+  if (!ref.watch(featuresProvider.select((f) => f.groups))) return 0;
   final groups = ref.watch(groupsProvider).valueOrNull ?? const [];
   final pos = ref.watch(groupPositionsProvider).valueOrNull ?? const {};
   return groups.where((g) => (pos[g.id] ?? 0) != 0).length;
@@ -142,8 +182,8 @@ final shellGroupsBadgeCountProvider = Provider<int>((ref) {
 /// account and a group in the app currency (the mirror is single-currency);
 /// Settle needs a signed-in account and any group.
 final addTrayOptionsProvider = Provider<({bool split, bool settle})>((ref) {
-  final signedIn =
-      ref.watch(supabaseEnabledProvider) && ref.watch(isSignedInProvider);
+  final features = ref.watch(featureAvailabilityProvider);
+  final signedIn = features.groups && ref.watch(isSignedInProvider);
   if (!signedIn) return (split: false, settle: false);
   // Only groups this account is a member of: after an account switch the
   // previous account's cached groups stay on the phone, read-only.
@@ -155,7 +195,7 @@ final addTrayOptionsProvider = Provider<({bool split, bool settle})>((ref) {
   ];
   final code = ref.watch(currencyProvider.select((c) => c.code)).toUpperCase();
   return (
-    split: groups.any((g) => g.currency.toUpperCase() == code),
+    split: features.split && groups.any((g) => g.currency.toUpperCase() == code),
     settle: groups.isNotEmpty,
   );
 });
@@ -469,9 +509,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
     if (ref.watch(pendingNotificationRouteProvider) != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _consumeRoute());
     }
-    final index = ref.watch(shellNavProvider).current;
     final tabs = ref.watch(shellTabsProvider);
-    final current = tabs[index.clamp(0, tabs.length - 1)];
+    final index = ref.watch(shellNavProvider).current.clamp(0, tabs.length - 1);
+    final current = tabs[index];
     _visited.add(current);
     final badge = ref.watch(shellGroupsBadgeCountProvider);
     final trayOptions = ref.watch(addTrayOptionsProvider);

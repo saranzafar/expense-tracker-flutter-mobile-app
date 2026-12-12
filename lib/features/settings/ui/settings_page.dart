@@ -31,6 +31,7 @@ import '../../shared/monogram_avatar.dart';
 import '../../notifications/ui/reminders_section.dart';
 import '../../../data/recycle_bin.dart';
 import 'categories_page.dart';
+import 'features_section.dart';
 import 'recycle_bin_page.dart';
 
 /// Settings, pushed from the avatar on Home's header.
@@ -62,6 +63,8 @@ class SettingsPage extends ConsumerWidget {
             const _MoneySection(),
             _gap,
             const RemindersSection(),
+            _gap,
+            const FeaturesSection(),
             if (groupsOn) ...[
               _gap,
               // The account feature owns the rows (remembered accounts, switch,

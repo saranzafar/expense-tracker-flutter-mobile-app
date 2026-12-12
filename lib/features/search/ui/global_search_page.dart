@@ -12,6 +12,7 @@ import '../../../core/search_text.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/tap_target.dart';
 import '../../../data/database.dart';
+import '../../../data/features.dart';
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
 import '../../../shell/home_shell.dart';
@@ -320,6 +321,14 @@ class _QuickFilters extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currency = ref.watch(currencyProvider);
+    final features = ref.watch(featureAvailabilityProvider);
+    // A filter for a hidden feature would only ever return nothing.
+    final shown = [
+      for (final f in SearchQuickFilter.values)
+        if (!(f == SearchQuickFilter.overdueLoans && !features.loans) &&
+            !(f == SearchQuickFilter.unpaidProjects && !features.projects))
+          f,
+    ];
     String label(SearchQuickFilter f) => switch (f) {
           SearchQuickFilter.overdueLoans => 'Overdue loans',
           SearchQuickFilter.unpaidProjects => 'Unpaid projects',
@@ -332,10 +341,10 @@ class _QuickFilters extends ConsumerWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        itemCount: SearchQuickFilter.values.length,
+        itemCount: shown.length,
         separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
         itemBuilder: (_, i) {
-          final f = SearchQuickFilter.values[i];
+          final f = shown[i];
           return Center(
             child: PillChip(
               label: label(f),
@@ -489,9 +498,12 @@ class _Results extends ConsumerWidget {
     final text = query.isNotEmpty;
 
     final showPlainRecords = !_typeScoped;
-    final showLoans = !_typeScoped || _has(SearchQuickFilter.overdueLoans);
-    final showProjects = (!_typeScoped && !_recordScoped && text) ||
-        _has(SearchQuickFilter.unpaidProjects);
+    final features = ref.watch(featureAvailabilityProvider);
+    final showLoans = features.loans &&
+        (!_typeScoped || _has(SearchQuickFilter.overdueLoans));
+    final showProjects = features.projects &&
+        ((!_typeScoped && !_recordScoped && text) ||
+            _has(SearchQuickFilter.unpaidProjects));
     final showCategories = text && filters.isEmpty;
 
     final expenses = showPlainRecords

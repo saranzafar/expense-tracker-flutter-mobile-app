@@ -27,6 +27,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'database.dart';
+import 'features.dart';
 import 'people.dart';
 import 'providers.dart';
 import 'screen_common.dart';
@@ -87,12 +88,15 @@ List<UpNextItem> buildUpNext({
   required Map<String, int> receivedByProject,
   required String appCurrencyCode,
   required DateTime now,
+  bool showLoans = true,
+  bool showGroups = true,
+  bool showProjects = true,
 }) {
   final today = dayOf(now);
   final soonEnd = DateTime(today.year, today.month, today.day + kUpNextDueSoonDays + 1);
   final ranked = <(int tier, UpNextItem item)>[];
 
-  for (final e in ledger.loans) {
+  for (final e in showLoans ? ledger.loans : const <LoanLedgerEntry>[]) {
     if (!e.isOpen) continue;
     final due = e.loan.expectedReturnAt;
     if (due == null || !due.isBefore(soonEnd)) continue;
@@ -117,7 +121,7 @@ List<UpNextItem> buildUpNext({
     ));
   }
 
-  for (final g in ledger.groups) {
+  for (final g in showGroups ? ledger.groups : const <GroupLedger>[]) {
     if (!g.inCurrency(appCurrencyCode) || g.myMemberId == null) continue;
     for (final m in g.members) {
       final owed = g.netWithMe(m.id);
@@ -138,7 +142,7 @@ List<UpNextItem> buildUpNext({
     }
   }
 
-  for (final p in projects) {
+  for (final p in showProjects ? projects : const <ProjectRow>[]) {
     final left = p.totalAmountMinor - (receivedByProject[p.id] ?? 0);
     if (left <= 0) continue;
     final due = p.endDate;
@@ -182,6 +186,7 @@ List<UpNextItem> buildUpNext({
 final upNextProvider = Provider<AsyncValue<List<UpNextItem>>>((ref) {
   final code = ref.watch(currencyProvider.select((c) => c.code));
   final now = ref.watch(clockProvider)();
+  final features = ref.watch(featureAvailabilityProvider);
   return combineAsync(
     [
       ref.watch(peopleLedgerProvider),
@@ -194,6 +199,10 @@ final upNextProvider = Provider<AsyncValue<List<UpNextItem>>>((ref) {
       receivedByProject: d[2] as Map<String, int>,
       appCurrencyCode: code,
       now: now,
+      showLoans: features.loans,
+      // The stored choice: cached groups only exist where accounts do.
+      showGroups: ref.watch(featuresProvider.select((f) => f.groups)),
+      showProjects: features.projects,
     ),
   );
 });

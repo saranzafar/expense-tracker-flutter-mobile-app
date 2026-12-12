@@ -10,6 +10,7 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/sliding_segment.dart';
 import '../../../core/widgets/tap_target.dart';
 import '../../../data/database.dart';
+import '../../../data/features.dart';
 import '../../../data/providers.dart';
 import '../../loans/ui/loans_board.dart';
 import '../data/money_section.dart';
@@ -55,10 +56,19 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
   /// The visible half lives in [moneySectionProvider], not in this State, so
   /// `goToTab(ShellTab.loans / projects)` from Home or search lands on the
   /// half it asked for.
-  MoneySegment get _segment =>
-      ref.watch(moneySectionProvider) == MoneySection.loans
-      ? MoneySegment.loans
-      : MoneySegment.projects;
+  ///
+  /// With one half switched off (Settings → Features) the other is the only
+  /// one there is, whatever the provider last held.
+  MoneySegment _segmentOf(FeatureAvailability f, MoneySection s) {
+    if (f.loans && !f.projects) return MoneySegment.loans;
+    if (f.projects && !f.loans) return MoneySegment.projects;
+    return s == MoneySection.loans ? MoneySegment.loans : MoneySegment.projects;
+  }
+
+  MoneySegment get _segment => _segmentOf(
+        ref.watch(featureAvailabilityProvider),
+        ref.watch(moneySectionProvider),
+      );
 
   void _select(MoneySegment s) => ref
       .read(moneySectionProvider.notifier)
@@ -126,9 +136,10 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
   }
 
   void _add() {
-    final segment = ref.read(moneySectionProvider) == MoneySection.loans
-        ? MoneySegment.loans
-        : MoneySegment.projects;
+    final segment = _segmentOf(
+      ref.read(featureAvailabilityProvider),
+      ref.read(moneySectionProvider),
+    );
     switch (segment) {
       case MoneySegment.loans:
         openAddRecordSheet(context, initialType: RecordType.loanGiven);
@@ -166,6 +177,8 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
 
     final p = context.palette;
     final loans = _segment == MoneySegment.loans;
+    final features = ref.watch(featureAvailabilityProvider);
+    final bothHalves = features.loans && features.projects;
 
     return LargeTitleScaffold(
       title: 'Money',
@@ -186,19 +199,22 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
         ),
       ],
       slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          sliver: SliverToBoxAdapter(
-            child: SlidingSegment<MoneySegment>(
-              options: const [
-                SegmentOption(MoneySegment.loans, 'Loans'),
-                SegmentOption(MoneySegment.projects, 'Projects'),
-              ],
-              selected: _segment,
-              onChanged: _select,
+        // Both halves on: the Loans / Projects segment. One half off: no
+        // segment, the page is just the half that is left.
+        if (bothHalves)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            sliver: SliverToBoxAdapter(
+              child: SlidingSegment<MoneySegment>(
+                options: const [
+                  SegmentOption(MoneySegment.loans, 'Loans'),
+                  SegmentOption(MoneySegment.projects, 'Projects'),
+                ],
+                selected: _segment,
+                onChanged: _select,
+              ),
             ),
           ),
-        ),
         SliverToBoxAdapter(
           child: AnimatedSize(
             duration: AppMotion.resolve(context, AppMotion.height),
@@ -231,7 +247,8 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
                 : const SizedBox(width: double.infinity),
           ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+        if (bothHalves || _searchOpen)
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
         SliverToBoxAdapter(
           child: ColoredBox(
             color: p.canvas,

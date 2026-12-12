@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../data/providers.dart';
+import '../../../data/features.dart';
 import '../../../data/settings_repo.dart';
 import '../../notifications/data/reminder_prefs.dart';
 import 'backup_prefs.dart';
@@ -163,6 +164,7 @@ class BackupRepo {
         'displayName': _ref.read(displayNameProvider),
         'balanceHidden': _ref.read(balanceHiddenProvider),
         'reminders': _ref.read(reminderPrefsProvider).toJson(),
+        'features': _ref.read(featuresProvider).toJson(),
       };
 
   /// Applies settings from a restored backup, updating both persistence and
@@ -188,6 +190,13 @@ class BackupRepo {
     final reminders = s['reminders'];
     if (reminders is Map<String, dynamic>) {
       await _ref.read(reminderPrefsProvider.notifier).restore(reminders);
+    }
+    // Older backups have no 'features' key: leave the toggles as they are.
+    final features = s['features'];
+    if (features is Map) {
+      await _ref
+          .read(featuresProvider.notifier)
+          .setAll(FeatureFlags.fromJson(features));
     }
   }
 
