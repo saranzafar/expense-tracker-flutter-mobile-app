@@ -60,19 +60,18 @@ class ActivityFilters {
     Object? minAmountMinor = _keep,
     Object? maxAmountMinor = _keep,
     RecordSort? sort,
-  }) =>
-      ActivityFilters(
-        types: types ?? this.types,
-        range: range ?? this.range,
-        categoryIds: categoryIds ?? this.categoryIds,
-        minAmountMinor: identical(minAmountMinor, _keep)
-            ? this.minAmountMinor
-            : minAmountMinor as int?,
-        maxAmountMinor: identical(maxAmountMinor, _keep)
-            ? this.maxAmountMinor
-            : maxAmountMinor as int?,
-        sort: sort ?? this.sort,
-      );
+  }) => ActivityFilters(
+    types: types ?? this.types,
+    range: range ?? this.range,
+    categoryIds: categoryIds ?? this.categoryIds,
+    minAmountMinor: identical(minAmountMinor, _keep)
+        ? this.minAmountMinor
+        : minAmountMinor as int?,
+    maxAmountMinor: identical(maxAmountMinor, _keep)
+        ? this.maxAmountMinor
+        : maxAmountMinor as int?,
+    sort: sort ?? this.sort,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -85,8 +84,14 @@ class ActivityFilters {
       other.sort == sort;
 
   @override
-  int get hashCode => Object.hash(types, range, Object.hashAll(categoryIds),
-      minAmountMinor, maxAmountMinor, sort);
+  int get hashCode => Object.hash(
+    types,
+    range,
+    Object.hashAll(categoryIds),
+    minAmountMinor,
+    maxAmountMinor,
+    sort,
+  );
 }
 
 // ── Loans ────────────────────────────────────────────────────────────────────
@@ -135,30 +140,29 @@ class LoansFilter {
     DateRangeFilter? range,
     Object? minAmountMinor = _keep,
     Object? maxAmountMinor = _keep,
-  }) =>
-      LoansFilter(
-        direction: direction ?? this.direction,
-        status: status ?? this.status,
-        person: identical(person, _keep) ? this.person : person as String?,
-        range: range ?? this.range,
-        minAmountMinor: identical(minAmountMinor, _keep)
-            ? this.minAmountMinor
-            : minAmountMinor as int?,
-        maxAmountMinor: identical(maxAmountMinor, _keep)
-            ? this.maxAmountMinor
-            : maxAmountMinor as int?,
-      );
+  }) => LoansFilter(
+    direction: direction ?? this.direction,
+    status: status ?? this.status,
+    person: identical(person, _keep) ? this.person : person as String?,
+    range: range ?? this.range,
+    minAmountMinor: identical(minAmountMinor, _keep)
+        ? this.minAmountMinor
+        : minAmountMinor as int?,
+    maxAmountMinor: identical(maxAmountMinor, _keep)
+        ? this.maxAmountMinor
+        : maxAmountMinor as int?,
+  );
 
   /// The SQL-side half of this filter (direction, date, amount). Status and
   /// person are applied in Dart by [splitLoans].
   LoansQuery toQuery({required bool returned, String? query}) => LoansQuery(
-        returned: returned,
-        type: direction,
-        range: range,
-        query: query,
-        minAmountMinor: minAmountMinor,
-        maxAmountMinor: maxAmountMinor,
-      );
+    returned: returned,
+    type: direction,
+    range: range,
+    query: query,
+    minAmountMinor: minAmountMinor,
+    maxAmountMinor: maxAmountMinor,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -172,7 +176,13 @@ class LoansFilter {
 
   @override
   int get hashCode => Object.hash(
-      direction, status, person, range, minAmountMinor, maxAmountMinor);
+    direction,
+    status,
+    person,
+    range,
+    minAmountMinor,
+    maxAmountMinor,
+  );
 }
 
 /// A loan's outstanding amount: `principal − repaid`, clamped at zero, zero
@@ -222,12 +232,12 @@ LoansSplit splitLoans({
   required DateTime now,
 }) {
   bool personOk(RecordRow r) =>
-      filter.person == null ||
-      personKey(r.counterparty ?? '') == filter.person;
+      filter.person == null || personKey(r.counterparty ?? '') == filter.person;
 
   int left(RecordRow r) => _outstanding(r, repaid[r.id] ?? 0);
   final showOpen = filter.status != LoanStatusFilter.settled;
-  final showDone = filter.status == LoanStatusFilter.all ||
+  final showDone =
+      filter.status == LoanStatusFilter.all ||
       filter.status == LoanStatusFilter.settled;
 
   bool openOk(RecordRow r) =>
@@ -236,15 +246,15 @@ LoansSplit splitLoans({
       (filter.status != LoanStatusFilter.overdue || _loanOverdue(r, now));
 
   List<RecordRow> urgent(RecordType t) => sortByDue(
-        [
-          for (final r in openRows)
-            if (showOpen && r.type == t && openOk(r)) r,
-        ],
-        now: now,
-        due: (r) => r.expectedReturnAt,
-        settled: (_) => false,
-        stamp: (r) => r.occurredAt,
-      );
+    [
+      for (final r in openRows)
+        if (showOpen && r.type == t && openOk(r)) r,
+    ],
+    now: now,
+    due: (r) => r.expectedReturnAt,
+    settled: (_) => false,
+    stamp: (r) => r.occurredAt,
+  );
 
   return LoansSplit(
     owed: urgent(RecordType.loanGiven),
@@ -284,14 +294,16 @@ LoansSummary summarizeLoans(
   Map<String, int> repaid,
   DateTime now,
 ) {
-  int sum(List<RecordRow> rows) => rows.fold(
-      0, (a, r) => a + _outstanding(r, repaid[r.id] ?? 0));
+  int sum(List<RecordRow> rows) =>
+      rows.fold(0, (a, r) => a + _outstanding(r, repaid[r.id] ?? 0));
   return LoansSummary(
     count: s.total,
     owedOutstandingMinor: sum(s.owed),
     oweOutstandingMinor: sum(s.owe),
-    overdueCount:
-        [...s.owed, ...s.owe].where((r) => _loanOverdue(r, now)).length,
+    overdueCount: [
+      ...s.owed,
+      ...s.owe,
+    ].where((r) => _loanOverdue(r, now)).length,
     settledCount: s.settled.length,
   );
 }
@@ -332,13 +344,12 @@ class ProjectsFilter {
     bool? unpaidOnly,
     Iterable<String>? categoryIds,
     DateRangeFilter? range,
-  }) =>
-      ProjectsFilter(
-        status: status ?? this.status,
-        unpaidOnly: unpaidOnly ?? this.unpaidOnly,
-        categoryIds: categoryIds ?? this.categoryIds,
-        range: range ?? this.range,
-      );
+  }) => ProjectsFilter(
+    status: status ?? this.status,
+    unpaidOnly: unpaidOnly ?? this.unpaidOnly,
+    categoryIds: categoryIds ?? this.categoryIds,
+    range: range ?? this.range,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -483,7 +494,8 @@ List<GroupRow> applyGroupsFilter(
   final needle = f.query?.trim().toLowerCase();
   return [
     for (final g in groups)
-      if ((needle == null || needle.isEmpty ||
+      if ((needle == null ||
+              needle.isEmpty ||
               g.name.toLowerCase().contains(needle)) &&
           switch (f.status) {
             GroupStatusFilter.all => true,

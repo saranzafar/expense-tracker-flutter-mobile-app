@@ -8,6 +8,8 @@ import '../../../core/icons.dart';
 import '../../../core/routes.dart';
 import '../../../core/theme.dart';
 import '../../../data/database.dart';
+import '../../../data/filter_providers.dart';
+import '../../../data/filters.dart';
 import '../../../data/providers.dart';
 import '../../../data/screen_common.dart';
 import '../../../data/settings_repo.dart';
@@ -25,7 +27,8 @@ import 'project_form_page.dart';
 import 'project_widgets.dart';
 
 /// The Projects half of the Money tab: "To receive" / "Received" tiles, then
-/// ongoing projects (overdue first) and delivered ones.
+/// ongoing projects (by due urgency: overdue, due within 14 days, later,
+/// undated) and delivered ones. Rows follow [projectsFilterProvider].
 ///
 /// Each project is a two-line row with a segmented payment bar and a state
 /// chip from `completedAt` (audit fix #13: the old 220dp card ignored
@@ -42,6 +45,7 @@ class ProjectsBoard extends ConsumerWidget {
     final projectsAsync = ref.watch(projectsProvider);
     final received =
         ref.watch(receivedByProjectProvider).valueOrNull ?? const {};
+    final filter = ref.watch(projectsFilterProvider);
     final now = ref.watch(clockProvider)();
 
     if (projectsAsync.hasError) {
@@ -90,9 +94,10 @@ class ProjectsBoard extends ConsumerWidget {
     }
 
     final needle = query?.toLowerCase();
+    final filtered = applyProjectsFilter(all, received, filter, now);
     final shown = needle == null
-        ? all
-        : all
+        ? filtered
+        : filtered
               .where(
                 (x) => '${x.name} ${x.description ?? ''}'
                     .toLowerCase()
@@ -102,16 +107,11 @@ class ProjectsBoard extends ConsumerWidget {
 
     ProjectState stateOf(ProjectRow x) =>
         projectState(completedAt: x.completedAt, endDate: x.endDate, now: now);
-    final ongoing =
-        [
-          for (final x in shown)
-            if (stateOf(x) != ProjectState.delivered) x,
-        ]..sort((a, b) {
-          final ao = stateOf(a) == ProjectState.overdue;
-          final bo = stateOf(b) == ProjectState.overdue;
-          if (ao != bo) return ao ? -1 : 1;
-          return 0; // keep newest-first from the query
-        });
+    // Overdue, due within 14 days (soonest first), later, undated.
+    final ongoing = orderOngoingProjects([
+      for (final x in shown)
+        if (stateOf(x) != ProjectState.delivered) x,
+    ], now);
     final delivered = [
       for (final x in shown)
         if (stateOf(x) == ProjectState.delivered) x,
@@ -182,11 +182,36 @@ class ProjectsBoard extends ConsumerWidget {
               AppSpacing.lg,
               0,
             ),
-            child: EmptyState(
-              icon: AppIcons.noResults,
-              title: 'No projects match "$query"',
-              message: 'Try a different name or note.',
-              compact: true,
+            child: filter.isActive
+                ? EmptyState(
+                    icon: AppIcons.noFilterMatch,
+                    title: 'No projects match these filters',
+                    message: 'Projects outside them are hidden, not gone.',
+                    actionLabel: 'Clear filters',
+                    onAction: () =>
+                        ref.read(projectsFilterProvider.notifier).state =
+                            ProjectsFilter.none,
+                    compact: true,
+                  )
+                : EmptyState(
+                    icon: AppIcons.noResults,
+                    title: 'No projects match "$query"',
+                    message: 'Try a different name or note.',
+                    compact: true,
+                  ),
+          ),
+        if (filter.isActive && shown.isNotEmpty)
+          Padding(
+            key: const ValueKey('projects-filter-summary'),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.md,
+              AppSpacing.xl,
+              0,
+            ),
+            child: Text(
+              _filterSummary(shown, received, ref),
+              style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
             ),
           ),
         if (ongoing.isNotEmpty) ...[
@@ -222,6 +247,24 @@ class ProjectsBoard extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// "Showing 2 projects · to receive Rs 4,000": the numbers the Projects report
+/// prints for the same filter.
+String _filterSummary(
+  List<ProjectRow> shown,
+  Map<String, int> received,
+  WidgetRef ref,
+) {
+  final s = summarizeProjects(shown, received);
+  final currency = ref.watch(currencyProvider);
+  final hidden = ref.watch(balanceHiddenProvider);
+  return [
+    'Showing ${s.count} ${s.count == 1 ? 'project' : 'projects'}',
+    if (s.outstandingMinor > 0)
+      'to receive ${maskedMoney(s.outstandingMinor, currency, hidden)}',
+    'received ${maskedMoney(s.receivedMinor, currency, hidden)}',
+  ].join(' · ');
 }
 
 /// One project: glyph, name, "received of total · due" and the state chip,

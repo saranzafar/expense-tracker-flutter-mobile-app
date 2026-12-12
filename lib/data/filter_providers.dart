@@ -12,11 +12,13 @@ import 'screen_common.dart';
 
 final loansFilterProvider = StateProvider<LoansFilter>((_) => LoansFilter.none);
 
-final projectsFilterProvider =
-    StateProvider<ProjectsFilter>((_) => ProjectsFilter.none);
+final projectsFilterProvider = StateProvider<ProjectsFilter>(
+  (_) => ProjectsFilter.none,
+);
 
-final groupsFilterProvider =
-    StateProvider<GroupsFilter>((_) => GroupsFilter.none);
+final groupsFilterProvider = StateProvider<GroupsFilter>(
+  (_) => GroupsFilter.none,
+);
 
 /// A person who appears on a loan, for the Loans person filter.
 class LoanPerson {

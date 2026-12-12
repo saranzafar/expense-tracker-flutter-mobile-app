@@ -15,7 +15,9 @@ typedef MoneyFmt = String Function(int minor);
 String? _amountLine(int? min, int? max, MoneyFmt fmt) {
   if (min == null && max == null) return null;
   if (min != null && max != null) return 'Amount: ${fmt(min)} to ${fmt(max)}';
-  return min != null ? 'Amount: at least ${fmt(min)}' : 'Amount: up to ${fmt(max!)}';
+  return min != null
+      ? 'Amount: at least ${fmt(min)}'
+      : 'Amount: up to ${fmt(max!)}';
 }
 
 String _typesLabel(RecordsFilter f) {
@@ -32,12 +34,12 @@ String _typesLabel(RecordsFilter f) {
 }
 
 String sortLabel(RecordSort s) => switch (s) {
-      RecordSort.newest => 'Newest first',
-      RecordSort.oldest => 'Oldest first',
-      RecordSort.largest => 'Largest first',
-      RecordSort.smallest => 'Smallest first',
-      RecordSort.dueDate => 'Due date first',
-    };
+  RecordSort.newest => 'Newest first',
+  RecordSort.oldest => 'Oldest first',
+  RecordSort.largest => 'Largest first',
+  RecordSort.smallest => 'Smallest first',
+  RecordSort.dueDate => 'Due date first',
+};
 
 List<String> activityFilterSummary(
   ActivityFilters f, {
@@ -45,15 +47,14 @@ List<String> activityFilterSummary(
   required List<String> categoryNames,
   required MoneyFmt fmt,
   required DateTime now,
-}) =>
-    [
-      'Date: ${activityRangeLabel(f.range, now)}',
-      'Types: ${_typesLabel(f.types)}',
-      if (categoryNames.isNotEmpty) 'Categories: ${categoryNames.join(', ')}',
-      ?_amountLine(f.minAmountMinor, f.maxAmountMinor, fmt),
-      'Sort: ${sortLabel(f.sort)}',
-      if (query != null && query.isNotEmpty) 'Search: "$query"',
-    ];
+}) => [
+  'Date: ${activityRangeLabel(f.range, now)}',
+  'Types: ${_typesLabel(f.types)}',
+  if (categoryNames.isNotEmpty) 'Categories: ${categoryNames.join(', ')}',
+  ?_amountLine(f.minAmountMinor, f.maxAmountMinor, fmt),
+  'Sort: ${sortLabel(f.sort)}',
+  if (query != null && query.isNotEmpty) 'Search: "$query"',
+];
 
 List<String> loansFilterSummary(
   LoansFilter f, {
@@ -61,60 +62,56 @@ List<String> loansFilterSummary(
   required String? query,
   required MoneyFmt fmt,
   required DateTime now,
-}) =>
-    [
-      if (f.direction != LoanTypeFilter.all)
-        'Direction: ${f.direction == LoanTypeFilter.lent ? 'You lent' : 'You borrowed'}',
-      if (f.status != LoanStatusFilter.all)
-        'Status: ${switch (f.status) {
-          LoanStatusFilter.open => 'Open',
-          LoanStatusFilter.overdue => 'Overdue',
-          LoanStatusFilter.settled => 'Settled',
-          LoanStatusFilter.all => 'All',
-        }}',
-      if (f.person != null) 'Person: ${personName ?? f.person}',
-      if (!isAllTime(f.range)) 'Date: ${activityRangeLabel(f.range, now)}',
-      ?_amountLine(f.minAmountMinor, f.maxAmountMinor, fmt),
-      if (query != null && query.isNotEmpty) 'Search: "$query"',
-    ];
+}) => [
+  if (f.direction != LoanTypeFilter.all)
+    'Direction: ${f.direction == LoanTypeFilter.lent ? 'You lent' : 'You borrowed'}',
+  if (f.status != LoanStatusFilter.all)
+    'Status: ${switch (f.status) {
+      LoanStatusFilter.open => 'Open',
+      LoanStatusFilter.overdue => 'Overdue',
+      LoanStatusFilter.settled => 'Settled',
+      LoanStatusFilter.all => 'All',
+    }}',
+  if (f.person != null) 'Person: ${personName ?? f.person}',
+  if (!isAllTime(f.range)) 'Date: ${activityRangeLabel(f.range, now)}',
+  ?_amountLine(f.minAmountMinor, f.maxAmountMinor, fmt),
+  if (query != null && query.isNotEmpty) 'Search: "$query"',
+];
 
 List<String> projectsFilterSummary(
   ProjectsFilter f, {
   required List<String> categoryNames,
   required String? query,
   required DateTime now,
-}) =>
-    [
-      if (f.status != ProjectStatusFilter.all)
-        'Status: ${f.status == ProjectStatusFilter.ongoing ? 'Ongoing' : 'Delivered'}',
-      if (f.unpaidOnly) 'Only projects with money still to receive',
-      if (categoryNames.isNotEmpty) 'Categories: ${categoryNames.join(', ')}',
-      if (!isAllTime(f.range)) 'Started: ${activityRangeLabel(f.range, now)}',
-      if (query != null && query.isNotEmpty) 'Search: "$query"',
-    ];
+}) => [
+  if (f.status != ProjectStatusFilter.all)
+    'Status: ${f.status == ProjectStatusFilter.ongoing ? 'Ongoing' : 'Delivered'}',
+  if (f.unpaidOnly) 'Only projects with money still to receive',
+  if (categoryNames.isNotEmpty) 'Categories: ${categoryNames.join(', ')}',
+  if (!isAllTime(f.range)) 'Started: ${activityRangeLabel(f.range, now)}',
+  if (query != null && query.isNotEmpty) 'Search: "$query"',
+];
 
 List<String> groupsFilterSummary(GroupsFilter f) => [
-      if ((f.query ?? '').isNotEmpty) 'Search: "${f.query}"',
-      if (f.status != GroupStatusFilter.all)
-        'Status: ${switch (f.status) {
-          GroupStatusFilter.owesMe => 'Owes me',
-          GroupStatusFilter.iOwe => 'I owe',
-          GroupStatusFilter.settled => 'Settled',
-          GroupStatusFilter.all => 'All',
-        }}',
-    ];
+  if ((f.query ?? '').isNotEmpty) 'Search: "${f.query}"',
+  if (f.status != GroupStatusFilter.all)
+    'Status: ${switch (f.status) {
+      GroupStatusFilter.owesMe => 'Owes me',
+      GroupStatusFilter.iOwe => 'I owe',
+      GroupStatusFilter.settled => 'Settled',
+      GroupStatusFilter.all => 'All',
+    }}',
+];
 
 List<String> groupFeedFilterSummary(
   GroupFeedFilter f, {
   required String? memberName,
   required MoneyFmt fmt,
   required DateTime now,
-}) =>
-    [
-      if (f.memberId != null) 'Member: ${memberName ?? 'Someone'}',
-      if (f.kind != GroupFeedKind.all)
-        'Showing: ${f.kind == GroupFeedKind.expenses ? 'Expenses only' : 'Settlements only'}',
-      if (!isAllTime(f.range)) 'Date: ${activityRangeLabel(f.range, now)}',
-      ?_amountLine(f.minAmountMinor, f.maxAmountMinor, fmt),
-    ];
-
+}) => [
+  if (f.memberId != null) 'Member: ${memberName ?? 'Someone'}',
+  if (f.kind != GroupFeedKind.all)
+    'Showing: ${f.kind == GroupFeedKind.expenses ? 'Expenses only' : 'Settlements only'}',
+  if (!isAllTime(f.range)) 'Date: ${activityRangeLabel(f.range, now)}',
+  ?_amountLine(f.minAmountMinor, f.maxAmountMinor, fmt),
+];

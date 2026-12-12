@@ -425,6 +425,59 @@ void main() {
       await unmount(tester, overrides);
     });
 
+    for (final dark in [false, true]) {
+      testWidgets(
+        'Filters drawer: loan types, amount range and due-date sort reach the query (${dark ? 'dark' : 'light'})',
+        (tester) async {
+          final queries = <RecordsQuery>[];
+          final overrides = [
+            filteredRecordsProvider.overrideWith((ref, q) {
+              queries.add(q);
+              return Stream.value(const []);
+            }),
+            filteredTotalsProvider.overrideWith(
+              (ref, q) => Stream.value(RecordsTotals.zero),
+            ),
+            categoriesProvider.overrideWith((ref) => Stream.value(const [])),
+            recordMirrorsProvider.overrideWith((ref) => Stream.value(const {})),
+          ];
+          tester.view.physicalSize = const Size(390, 844) * 3;
+          tester.view.devicePixelRatio = 3;
+          addTearDown(tester.view.reset);
+          await pump(tester, overrides, dark: dark);
+          expect(find.byKey(const ValueKey('filters-badge')), findsNothing);
+
+          await tester.tap(find.text('Filters'));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('Loans given'));
+          await tester.tap(find.text('Loans given'));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('Due date'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Due date'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Apply'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          expect(queries.last.sort, RecordSort.dueDate);
+          expect(queries.last.type.types, contains(RecordType.loanGiven));
+          expect(find.byKey(const ValueKey('filters-badge')), findsOneWidget);
+
+          // Reset returns to the page's defaults: no badge, chronological.
+          await tester.tap(find.text('Filters'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Reset'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Apply'));
+          await tester.pumpAndSettle();
+          expect(queries.last.sort, RecordSort.newest);
+          expect(find.byKey(const ValueKey('filters-badge')), findsNothing);
+          await unmount(tester, overrides);
+        },
+      );
+    }
+
     testWidgets(
       'day header total follows the rows, and a mirror shows its group',
       (tester) async {
@@ -477,8 +530,11 @@ void main() {
         addTearDown(tester.view.reset);
         await pump(tester, overrides, dark: true, textScale: 1.3);
         expect(tester.takeException(), isNull);
-        await tester.tap(find.textContaining('All types'));
+        // The toolbar scrolls sideways at this size, so the Type chip may be
+        // off screen; the Filters chip is always first.
+        await tester.tap(find.text('Filters'));
         await tester.pumpAndSettle();
+        expect(find.text('Apply'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await unmount(tester, overrides);
       },

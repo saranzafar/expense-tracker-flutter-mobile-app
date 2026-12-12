@@ -14,7 +14,8 @@ String reportFileName(ReportModel m) {
       .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
       .replaceAll(RegExp(r'^-+|-+$'), '');
   final d = m.generatedAt;
-  final stamp = '${d.year}${d.month.toString().padLeft(2, '0')}'
+  final stamp =
+      '${d.year}${d.month.toString().padLeft(2, '0')}'
       '${d.day.toString().padLeft(2, '0')}';
   return 'xpense-${slug.isEmpty ? 'report' : slug}-$stamp.pdf';
 }

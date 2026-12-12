@@ -14,6 +14,7 @@ import '../../../data/features.dart';
 import '../../../data/providers.dart';
 import '../../loans/ui/loans_board.dart';
 import '../data/money_section.dart';
+import 'money_filters.dart';
 import '../../projects/data/project_providers.dart';
 import '../../projects/ui/project_form_page.dart';
 import '../../projects/ui/projects_board.dart';
@@ -246,6 +247,9 @@ class _MoneyPageState extends ConsumerState<MoneyPage>
                   )
                 : const SizedBox(width: double.infinity),
           ),
+        ),
+        SliverToBoxAdapter(
+          child: MoneyFilterBar(loans: loans, query: _query),
         ),
         if (bothHalves || _searchOpen)
           const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),

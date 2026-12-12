@@ -92,19 +92,19 @@ class ReportView extends ConsumerWidget {
     final hidden = ref.watch(balanceHiddenProvider);
     String money(String text) => hidden ? kHiddenAmountMask : text;
     Color tone(ReportTone t) => switch (t) {
-          ReportTone.positive => p.positive,
-          ReportTone.negative => p.negative,
-          ReportTone.neutral => p.label,
-        };
+      ReportTone.positive => p.positive,
+      ReportTone.negative => p.negative,
+      ReportTone.neutral => p.label,
+    };
 
     Widget statPair(ReportStat a, ReportStat? b) => Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: _stat(a, money, tone)),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(child: b == null ? const SizedBox() : _stat(b, money, tone)),
-          ],
-        );
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: _stat(a, money, tone)),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(child: b == null ? const SizedBox() : _stat(b, money, tone)),
+      ],
+    );
 
     final stats = model.stats;
     return Column(
@@ -115,7 +115,10 @@ class ReportView extends ConsumerWidget {
         Text(
           [
             if (model.periodLabel.isNotEmpty) model.periodLabel,
-            if (model.filterSummary.isEmpty) 'No filters' else ...model.filterSummary,
+            if (model.filterSummary.isEmpty)
+              'No filters'
+            else
+              ...model.filterSummary,
           ].join('  ·  '),
           style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
         ),
@@ -144,7 +147,7 @@ class ReportView extends ConsumerWidget {
         Text(
           hidden
               ? '${model.rowCount} rows in the PDF. Amounts are hidden here; '
-                  'the PDF shows them.'
+                    'the PDF shows them.'
               : '${model.rowCount} rows in the PDF.',
           style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
         ),
@@ -156,12 +159,11 @@ class ReportView extends ConsumerWidget {
     ReportStat s,
     String Function(String) money,
     Color Function(ReportTone) tone,
-  ) =>
-      StatTile(
-        label: s.label,
-        value: s.isCount ? s.text : money(s.text),
-        valueColor: tone(s.tone),
-      );
+  ) => StatTile(
+    label: s.label,
+    value: s.isCount ? s.text : money(s.text),
+    valueColor: tone(s.tone),
+  );
 }
 
 class _ComparisonRow extends StatelessWidget {
@@ -174,7 +176,9 @@ class _ComparisonRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final pct = c.deltaPercent;
-    final change = pct == null ? 'no earlier data' : '${pct > 0 ? '+' : ''}$pct%';
+    final change = pct == null
+        ? 'no earlier data'
+        : '${pct > 0 ? '+' : ''}$pct%';
     return Container(
       decoration: groupedCardDecoration(p),
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -226,7 +230,8 @@ class _BarsSection extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: Semantics(
                 container: true,
-                label: '${b.label}, ${money(b.text)}, ${(b.share * 100).round()} percent',
+                label:
+                    '${b.label}, ${money(b.text)}, ${(b.share * 100).round()} percent',
                 excludeSemantics: true,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -238,14 +243,16 @@ class _BarsSection extends StatelessWidget {
                             b.label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.rowDetail
-                                .copyWith(color: p.label),
+                            style: AppTextStyles.rowDetail.copyWith(
+                              color: p.label,
+                            ),
                           ),
                         ),
                         Text(
                           '${money(b.text)} · ${(b.share * 100).round()}%',
-                          style: AppTextStyles.rowDetail
-                              .copyWith(color: p.labelSecondary),
+                          style: AppTextStyles.rowDetail.copyWith(
+                            color: p.labelSecondary,
+                          ),
                         ),
                       ],
                     ),
@@ -287,7 +294,10 @@ class _ExportButton extends ConsumerWidget {
                   try {
                     await shareReportPdf(m);
                   } catch (_) {
-                    island.showInfo(AppIcons.errorOutline, "Couldn't make the PDF");
+                    island.showError(
+                      AppIcons.errorOutline,
+                      "Couldn't make the PDF",
+                    );
                   } finally {
                     busy.value = false;
                   }
@@ -296,8 +306,8 @@ class _ExportButton extends ConsumerWidget {
           icon: Icon(AppIcons.pdf, size: AppIconSize.dense),
           label: Text(busy.value ? 'Making PDF…' : 'Export PDF'),
           style: FilledButton.styleFrom(
-            backgroundColor: p.label,
-            foregroundColor: p.onLabel,
+            backgroundColor: p.primary,
+            foregroundColor: p.onPrimary,
             disabledBackgroundColor: p.fill,
             disabledForegroundColor: p.labelTertiary,
             minimumSize: const Size.fromHeight(AppSpacing.tapTarget),

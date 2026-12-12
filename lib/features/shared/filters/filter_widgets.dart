@@ -24,7 +24,7 @@ class FiltersChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final active = count > 0;
-    final fg = active ? p.card : p.label;
+    final fg = active ? p.onPrimary : p.label;
     return Semantics(
       button: true,
       label: 'Filters',
@@ -46,7 +46,7 @@ class FiltersChip extends StatelessWidget {
                 vertical: AppSpacing.tight,
               ),
               decoration: BoxDecoration(
-                color: active ? p.label : p.fill,
+                color: active ? p.primary : p.fill,
                 borderRadius: BorderRadius.circular(AppRadii.pill),
               ),
               child: Row(
@@ -166,7 +166,9 @@ class FilterSection extends StatelessWidget {
         children: [
           Text(
             title,
-            style: AppTextStyles.rowTitle.copyWith(color: context.palette.label),
+            style: AppTextStyles.rowTitle.copyWith(
+              color: context.palette.label,
+            ),
           ),
           const SizedBox(height: AppSpacing.snug),
           child,
@@ -191,17 +193,13 @@ class ChoiceChips<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(
-        spacing: AppSpacing.sm,
-        runSpacing: AppSpacing.sm,
-        children: [
-          for (final (label, v) in options)
-            PillChip(
-              label: label,
-              selected: v == value,
-              onTap: () => onChanged(v),
-            ),
-        ],
-      );
+    spacing: AppSpacing.sm,
+    runSpacing: AppSpacing.sm,
+    children: [
+      for (final (label, v) in options)
+        PillChip(label: label, selected: v == value, onTap: () => onChanged(v)),
+    ],
+  );
 }
 
 /// Several choices at once. [onChanged] gets the new set; the caller owns it.
@@ -219,21 +217,21 @@ class MultiChoiceChips<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(
-        spacing: AppSpacing.sm,
-        runSpacing: AppSpacing.sm,
-        children: [
-          for (final (label, v) in options)
-            PillChip(
-              label: label,
-              selected: selected.contains(v),
-              onTap: () => onChanged(
-                selected.contains(v)
-                    ? ({...selected}..remove(v))
-                    : {...selected, v},
-              ),
-            ),
-        ],
-      );
+    spacing: AppSpacing.sm,
+    runSpacing: AppSpacing.sm,
+    children: [
+      for (final (label, v) in options)
+        PillChip(
+          label: label,
+          selected: selected.contains(v),
+          onTap: () => onChanged(
+            selected.contains(v)
+                ? ({...selected}..remove(v))
+                : {...selected, v},
+          ),
+        ),
+    ],
+  );
 }
 
 /// A min / max amount pair. Parsed by [parseMoneyMinor], so it never touches
@@ -290,26 +288,26 @@ class _AmountRangeSectionState extends State<AmountRangeSection> {
   void _emit() => widget.onChanged(_parse(_min.text), _parse(_max.text));
 
   Widget _field(TextEditingController c, String label) => Expanded(
-        child: TextField(
-          controller: c,
-          keyboardType: moneyKeyboard(widget.currency),
-          inputFormatters: moneyInputFormatters(widget.currency),
-          onChanged: (_) => _emit(),
-          decoration: InputDecoration(
-            labelText: label,
-            prefixText: '${widget.currency.symbol}  ',
-          ),
-        ),
-      );
+    child: TextField(
+      controller: c,
+      keyboardType: moneyKeyboard(widget.currency),
+      inputFormatters: moneyInputFormatters(widget.currency),
+      onChanged: (_) => _emit(),
+      decoration: InputDecoration(
+        labelText: label,
+        prefixText: '${widget.currency.symbol}  ',
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => Row(
-        children: [
-          _field(_min, 'Min'),
-          const SizedBox(width: AppSpacing.md),
-          _field(_max, 'Max'),
-        ],
-      );
+    children: [
+      _field(_min, 'Min'),
+      const SizedBox(width: AppSpacing.md),
+      _field(_max, 'Max'),
+    ],
+  );
 }
 
 /// Puts a min / max pair in order. Both null stays both null.
@@ -339,11 +337,16 @@ class DateRangeSection extends StatelessWidget {
       initialDateRange: current,
     );
     if (picked == null) return;
-    onChanged(DateRangeFilter.custom(
-      picked.start,
-      DateTime(picked.end.year, picked.end.month, picked.end.day + 1)
-          .subtract(const Duration(microseconds: 1)),
-    ));
+    onChanged(
+      DateRangeFilter.custom(
+        picked.start,
+        DateTime(
+          picked.end.year,
+          picked.end.month,
+          picked.end.day + 1,
+        ).subtract(const Duration(microseconds: 1)),
+      ),
+    );
   }
 
   @override
@@ -377,6 +380,56 @@ class DateRangeSection extends StatelessWidget {
   }
 }
 
+/// A text field for a filter that searches by name. Reports each keystroke;
+/// the caller normalises it. Owns its controller (see [AmountRangeSection]).
+class TextSearchSection extends StatefulWidget {
+  const TextSearchSection({
+    super.key,
+    required this.text,
+    required this.hint,
+    required this.onChanged,
+  });
+
+  final String text;
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<TextSearchSection> createState() => _TextSearchSectionState();
+}
+
+class _TextSearchSectionState extends State<TextSearchSection> {
+  late final _c = TextEditingController(text: widget.text);
+
+  @override
+  void didUpdateWidget(TextSearchSection old) {
+    super.didUpdateWidget(old);
+    // A reset from outside; typing never differs, the draft is what was typed.
+    if (widget.text != _c.text) _c.text = widget.text;
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: _c,
+    onChanged: widget.onChanged,
+    textInputAction: TextInputAction.search,
+    decoration: InputDecoration(
+      hintText: widget.hint,
+      prefixIcon: Icon(
+        AppIcons.search,
+        size: AppIconSize.dense,
+        color: context.palette.labelSecondary,
+      ),
+    ),
+  );
+}
+
 /// "Anyone" plus every person with a loan counterparty.
 class PersonSection extends ConsumerWidget {
   const PersonSection({
@@ -395,8 +448,9 @@ class PersonSection extends ConsumerWidget {
     if (people.isEmpty) {
       return Text(
         'Nobody yet. Names appear once a loan has one.',
-        style: AppTextStyles.rowDetail
-            .copyWith(color: context.palette.labelSecondary),
+        style: AppTextStyles.rowDetail.copyWith(
+          color: context.palette.labelSecondary,
+        ),
       );
     }
     return Wrap(

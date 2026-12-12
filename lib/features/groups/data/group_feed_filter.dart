@@ -39,19 +39,17 @@ class GroupFeedFilter {
     DateRangeFilter? range,
     Object? minAmountMinor = _keep,
     Object? maxAmountMinor = _keep,
-  }) =>
-      GroupFeedFilter(
-        memberId:
-            identical(memberId, _keep) ? this.memberId : memberId as String?,
-        kind: kind ?? this.kind,
-        range: range ?? this.range,
-        minAmountMinor: identical(minAmountMinor, _keep)
-            ? this.minAmountMinor
-            : minAmountMinor as int?,
-        maxAmountMinor: identical(maxAmountMinor, _keep)
-            ? this.maxAmountMinor
-            : maxAmountMinor as int?,
-      );
+  }) => GroupFeedFilter(
+    memberId: identical(memberId, _keep) ? this.memberId : memberId as String?,
+    kind: kind ?? this.kind,
+    range: range ?? this.range,
+    minAmountMinor: identical(minAmountMinor, _keep)
+        ? this.minAmountMinor
+        : minAmountMinor as int?,
+    maxAmountMinor: identical(maxAmountMinor, _keep)
+        ? this.maxAmountMinor
+        : maxAmountMinor as int?,
+  );
 
   @override
   bool operator ==(Object other) =>

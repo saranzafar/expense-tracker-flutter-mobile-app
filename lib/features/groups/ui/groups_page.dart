@@ -11,6 +11,8 @@ import '../../../core/routes.dart';
 import '../../../core/theme.dart';
 import '../../../core/widgets/swipe_action_row.dart';
 import '../../../data/database.dart';
+import '../../../data/filter_providers.dart';
+import '../../../data/filters.dart';
 import '../../../data/settings_repo.dart';
 import '../../account/data/account_providers.dart';
 import '../../account/ui/sign_in_sheet.dart';
@@ -28,6 +30,7 @@ import 'create_group_sheet.dart';
 import 'group_detail_page.dart';
 import 'group_ledger.dart';
 import 'group_widgets.dart';
+import 'groups_filters.dart';
 import 'join_group_sheet.dart';
 import 'settle_up_sheet.dart';
 
@@ -108,6 +111,7 @@ class _SignedInBody extends ConsumerWidget {
     final groups = ref.watch(groupsProvider);
     final positions = ref.watch(groupPositionsProvider).valueOrNull ?? const {};
     final appCode = ref.watch(currencyProvider.select((c) => c.code));
+    final filter = ref.watch(groupsFilterProvider);
 
     return groups.when(
       skipLoadingOnReload: true,
@@ -156,12 +160,15 @@ class _SignedInBody extends ConsumerWidget {
             ),
           );
         }
+        // The hero stays on every group (it is your overall position); the
+        // rows below follow the filter.
+        final shown = applyGroupsFilter(list, positions, filter);
         final attention = [
-          for (final g in list)
+          for (final g in shown)
             if ((positions[g.id] ?? 0) != 0) g,
         ];
         final settled = [
-          for (final g in list)
+          for (final g in shown)
             if ((positions[g.id] ?? 0) == 0) g,
         ];
         Widget row(GroupRow g, int i) => FadeIn(
@@ -199,6 +206,7 @@ class _SignedInBody extends ConsumerWidget {
                     ],
                   ),
                 ),
+              const SliverToBoxAdapter(child: GroupsFilterBar()),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -214,6 +222,36 @@ class _SignedInBody extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (filter.isActive)
+                SliverToBoxAdapter(
+                  key: const ValueKey('groups-filter-summary'),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.xl,
+                      0,
+                      AppSpacing.xl,
+                      AppSpacing.md,
+                    ),
+                    child: Text(
+                      'Showing ${shown.length} of ${list.length} groups',
+                      style: AppTextStyles.rowDetail.copyWith(
+                        color: context.palette.labelSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              if (shown.isEmpty)
+                SliverToBoxAdapter(
+                  child: EmptyState(
+                    icon: AppIcons.noFilterMatch,
+                    title: 'No groups match these filters',
+                    actionLabel: 'Clear filters',
+                    onAction: () =>
+                        ref.read(groupsFilterProvider.notifier).state =
+                            GroupsFilter.none,
+                    compact: true,
+                  ),
+                ),
               // Eager sections: a person has a handful of groups, and the
               // card's clip is what keeps a swiped row inside its corners.
               if (attention.isNotEmpty)

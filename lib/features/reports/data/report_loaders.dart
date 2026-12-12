@@ -40,8 +40,13 @@ import 'report_builders.dart';
     );
   }
   final s = r.start;
-  final endsOnMonthEnd = r.end ==
-      DateTime(s.year, s.month + 1, 1).subtract(const Duration(microseconds: 1));
+  final endsOnMonthEnd =
+      r.end ==
+      DateTime(
+        s.year,
+        s.month + 1,
+        1,
+      ).subtract(const Duration(microseconds: 1));
   if (isCustomRange(range) && s.day == 1 && endsOnMonthEnd) {
     final prev = activityMonthOf(s.year, s.month - 1).resolve(now);
     return (from: prev.start, to: prev.end);
@@ -57,7 +62,8 @@ List<String> _categoryIdsMatching(WidgetRef ref, String? query) {
   if (query == null || query.isEmpty) return const [];
   final needle = query.toLowerCase();
   return [
-    for (final c in ref.read(categoriesProvider).valueOrNull ?? const <CategoryRow>[])
+    for (final c
+        in ref.read(categoriesProvider).valueOrNull ?? const <CategoryRow>[])
       if (c.name.toLowerCase().contains(needle)) c.id,
   ];
 }
@@ -95,8 +101,9 @@ Future<ReportModel> loadActivityReport(
   final r = filters.range.resolveOrNull(now);
   final rows = await rowsIn(r?.start, r?.end);
   final prevWindow = previousWindow(filters.range, now);
-  final prevRows =
-      prevWindow == null ? null : await rowsIn(prevWindow.from, prevWindow.to);
+  final prevRows = prevWindow == null
+      ? null
+      : await rowsIn(prevWindow.from, prevWindow.to);
 
   final catNames = [
     for (final id in filters.categoryIds)
@@ -164,7 +171,9 @@ Future<ReportModel> loadLoansReport(
     categoryName: _categoryNamer(ref),
     fmt: fmt,
     currencyCode: currency.code,
-    periodLabel: isAllTime(filter.range) ? '' : activityRangeLabel(filter.range, now),
+    periodLabel: isAllTime(filter.range)
+        ? ''
+        : activityRangeLabel(filter.range, now),
     now: now,
     filterSummary: loansFilterSummary(
       filter,
@@ -205,7 +214,9 @@ Future<ReportModel> loadProjectsReport(
     categoryName: name,
     fmt: fmt,
     currencyCode: currency.code,
-    periodLabel: isAllTime(filter.range) ? '' : activityRangeLabel(filter.range, now),
+    periodLabel: isAllTime(filter.range)
+        ? ''
+        : activityRangeLabel(filter.range, now),
     now: now,
     filterSummary: projectsFilterSummary(
       filter,
@@ -227,8 +238,11 @@ Future<ReportModel> loadGroupsReport(
   final db = ref.read(databaseProvider);
   final currency = ref.read(currencyProvider);
   final positions = await db.watchGroupPositions().first;
-  final groups =
-      applyGroupsFilter(await db.watchGroups().first, positions, filter);
+  final groups = applyGroupsFilter(
+    await db.watchGroups().first,
+    positions,
+    filter,
+  );
   return buildGroupsReport(
     groups: groups,
     positions: positions,
@@ -247,7 +261,9 @@ Future<ReportModel> loadGroupFeedReport(
 }) async {
   final db = ref.read(databaseProvider);
   final group = await db.watchGroup(groupId).first;
-  final currency = currencyByCode(group?.currency ?? ref.read(currencyProvider).code);
+  final currency = currencyByCode(
+    group?.currency ?? ref.read(currencyProvider).code,
+  );
   final members = {
     for (final m in await db.watchGroupMembers(groupId).first) m.id: m,
   };

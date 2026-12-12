@@ -128,28 +128,38 @@ class RecordsQuery {
       other.maxAmountMinor == maxAmountMinor;
 
   @override
-  int get hashCode => Object.hash(type, range, Object.hashAll(categoryIds),
-      limit, query, sort, minAmountMinor, maxAmountMinor);
+  int get hashCode => Object.hash(
+    type,
+    range,
+    Object.hashAll(categoryIds),
+    limit,
+    query,
+    sort,
+    minAmountMinor,
+    maxAmountMinor,
+  );
 }
 
 // autoDispose: the `query` field makes this family's key space unbounded, so
 // without it every search term ever typed would retain a live stream.
 final filteredRecordsProvider = StreamProvider.autoDispose
     .family<List<RecordRow>, RecordsQuery>((ref, q) {
-  final r = q.range.resolveOrNull(DateTime.now());
-  return ref.watch(databaseProvider).watchRecords(
-        typesIn: q.type.types,
-        from: r?.start,
-        to: r?.end,
-        categoryIds: q.categoryIds,
-        query: q.query,
-        categoryIdsIn: matchingCategoryIds(ref, q.query),
-        limit: q.limit,
-        sort: q.sort,
-        minAmountMinor: q.minAmountMinor,
-        maxAmountMinor: q.maxAmountMinor,
-      );
-});
+      final r = q.range.resolveOrNull(DateTime.now());
+      return ref
+          .watch(databaseProvider)
+          .watchRecords(
+            typesIn: q.type.types,
+            from: r?.start,
+            to: r?.end,
+            categoryIds: q.categoryIds,
+            query: q.query,
+            categoryIdsIn: matchingCategoryIds(ref, q.query),
+            limit: q.limit,
+            sort: q.sort,
+            minAmountMinor: q.minAmountMinor,
+            maxAmountMinor: q.maxAmountMinor,
+          );
+    });
 
 /// Loan direction filter for the Loans screen.
 enum LoanTypeFilter { all, lent, borrowed }
@@ -202,25 +212,34 @@ class LoansQuery {
       other.maxAmountMinor == maxAmountMinor;
 
   @override
-  int get hashCode => Object.hash(returned, type, Object.hashAll(categoryIds),
-      range, query, minAmountMinor, maxAmountMinor);
+  int get hashCode => Object.hash(
+    returned,
+    type,
+    Object.hashAll(categoryIds),
+    range,
+    query,
+    minAmountMinor,
+    maxAmountMinor,
+  );
 }
 
 final loansProvider = StreamProvider.autoDispose
     .family<List<RecordRow>, LoansQuery>((ref, q) {
-  final r = q.range.resolveOrNull(DateTime.now());
-  return ref.watch(databaseProvider).watchRecords(
-        typesIn: q.type.types,
-        loanReturned: q.returned,
-        categoryIds: q.categoryIds,
-        from: r?.start,
-        to: r?.end,
-        query: q.query,
-        categoryIdsIn: matchingCategoryIds(ref, q.query),
-        minAmountMinor: q.minAmountMinor,
-        maxAmountMinor: q.maxAmountMinor,
-      );
-});
+      final r = q.range.resolveOrNull(DateTime.now());
+      return ref
+          .watch(databaseProvider)
+          .watchRecords(
+            typesIn: q.type.types,
+            loanReturned: q.returned,
+            categoryIds: q.categoryIds,
+            from: r?.start,
+            to: r?.end,
+            query: q.query,
+            categoryIdsIn: matchingCategoryIds(ref, q.query),
+            minAmountMinor: q.minAmountMinor,
+            maxAmountMinor: q.maxAmountMinor,
+          );
+    });
 
 final earliestRecordYearProvider = FutureProvider<int>((ref) async {
   final y = await ref.watch(databaseProvider).earliestRecordYear();
@@ -341,13 +360,14 @@ class RecordsTotalsQuery {
   final int? minAmountMinor;
   final int? maxAmountMinor;
 
-  const RecordsTotalsQuery(
-      {required this.type,
-      required this.range,
-      this.categoryIds = const [],
-      this.query,
-      this.minAmountMinor,
-      this.maxAmountMinor});
+  const RecordsTotalsQuery({
+    required this.type,
+    required this.range,
+    this.categoryIds = const [],
+    this.query,
+    this.minAmountMinor,
+    this.maxAmountMinor,
+  });
 
   @override
   bool operator ==(Object other) =>
@@ -360,28 +380,34 @@ class RecordsTotalsQuery {
       other.maxAmountMinor == maxAmountMinor;
 
   @override
-  int get hashCode => Object.hash(type, range, Object.hashAll(categoryIds),
-      query, minAmountMinor, maxAmountMinor);
+  int get hashCode => Object.hash(
+    type,
+    range,
+    Object.hashAll(categoryIds),
+    query,
+    minAmountMinor,
+    maxAmountMinor,
+  );
 }
 
 final filteredTotalsProvider = StreamProvider.autoDispose
     .family<RecordsTotals, RecordsTotalsQuery>((ref, q) {
-  final r = q.range.resolveOrNull(DateTime.now());
-  return ref
-      .watch(databaseProvider)
-      .watchRecords(
-        typesIn: q.type.types,
-        from: r?.start,
-        to: r?.end,
-        categoryIds: q.categoryIds,
-        query: q.query,
-        categoryIdsIn: matchingCategoryIds(ref, q.query),
-        minAmountMinor: q.minAmountMinor,
-        maxAmountMinor: q.maxAmountMinor,
-        // no limit — we need totals across all matching records
-      )
-      .map(recordsTotalsOf);
-});
+      final r = q.range.resolveOrNull(DateTime.now());
+      return ref
+          .watch(databaseProvider)
+          .watchRecords(
+            typesIn: q.type.types,
+            from: r?.start,
+            to: r?.end,
+            categoryIds: q.categoryIds,
+            query: q.query,
+            categoryIdsIn: matchingCategoryIds(ref, q.query),
+            minAmountMinor: q.minAmountMinor,
+            maxAmountMinor: q.maxAmountMinor,
+            // no limit — we need totals across all matching records
+          )
+          .map(recordsTotalsOf);
+    });
 
 /// The Activity strip's numbers for a list of rows: income, expense and the
 /// row count (every type). One function so the strip and the report cannot
@@ -393,7 +419,10 @@ RecordsTotals recordsTotalsOf(List<RecordRow> rows) {
     if (row.type == RecordType.expense) expense += row.amountMinor;
   }
   return RecordsTotals(
-      incomeMinor: income, expenseMinor: expense, count: rows.length);
+    incomeMinor: income,
+    expenseMinor: expense,
+    count: rows.length,
+  );
 }
 
 // ── Custom-range chart data ────────────────────────────────────────────────────

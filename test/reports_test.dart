@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -34,56 +33,76 @@ void main() {
     setUp(() => db = AppDatabase.forTesting(NativeDatabase.memory()));
     tearDown(() => db.close());
 
-    Future<void> rec(String id, int amt, RecordType t,
-            {String? cat, String? who, DateTime? at}) =>
-        db.into(db.records).insert(RecordsCompanion.insert(
-              id: Value(id),
-              amountMinor: amt,
-              type: t,
-              occurredAt: at ?? DateTime(2026, 12, 3),
-              categoryId: Value(cat),
-              counterparty: Value(who),
-            ));
+    Future<void> rec(
+      String id,
+      int amt,
+      RecordType t, {
+      String? cat,
+      String? who,
+      DateTime? at,
+    }) => db
+        .into(db.records)
+        .insert(
+          RecordsCompanion.insert(
+            id: Value(id),
+            amountMinor: amt,
+            type: t,
+            occurredAt: at ?? DateTime(2026, 12, 3),
+            categoryId: Value(cat),
+            counterparty: Value(who),
+          ),
+        );
 
     String? name(String? id) => switch (id) {
-          'food' => 'Food',
-          'fuel' => 'Fuel',
-          _ => null,
-        };
+      'food' => 'Food',
+      'fuel' => 'Fuel',
+      _ => null,
+    };
 
-    test('Activity: totals are exactly the strip, rows are not paged', () async {
-      // 120 rows: more than Activity's page size of 50.
-      for (var i = 0; i < 100; i++) {
-        await rec('e$i', 100, RecordType.expense, cat: i.isEven ? 'food' : 'fuel');
-      }
-      for (var i = 0; i < 20; i++) {
-        await rec('i$i', 1000, RecordType.income);
-      }
-      final paged = await db.watchRecords(limit: 50).first;
-      final all = await db.watchRecords().first;
-      expect(paged.length, 50);
+    test(
+      'Activity: totals are exactly the strip, rows are not paged',
+      () async {
+        // 120 rows: more than Activity's page size of 50.
+        for (var i = 0; i < 100; i++) {
+          await rec(
+            'e$i',
+            100,
+            RecordType.expense,
+            cat: i.isEven ? 'food' : 'fuel',
+          );
+        }
+        for (var i = 0; i < 20; i++) {
+          await rec('i$i', 1000, RecordType.income);
+        }
+        final paged = await db.watchRecords(limit: 50).first;
+        final all = await db.watchRecords().first;
+        expect(paged.length, 50);
 
-      final m = buildActivityReport(
-        rows: all,
-        categoryName: name,
-        fmt: fmt,
-        currencyCode: 'PKR',
-        filterSummary: const ['Date: December'],
-        periodLabel: 'December',
-        now: now,
-      );
-      final strip = recordsTotalsOf(all);
-      expect(m.rowCount, 120);
-      expect(m.stats[0].value, strip.incomeMinor);
-      expect(m.stats[1].value, strip.expenseMinor);
-      expect(m.stats[2].value, strip.netMinor);
-      expect(m.stats[3].value, strip.count);
-      expect(strip.incomeMinor, 20000);
-      expect(strip.expenseMinor, 10000);
-      expect(m.categories.map((b) => b.label), ['Food', 'Fuel']);
-      expect(m.categories.first.share, closeTo(0.5, 1e-9));
-      expect(m.categories.fold<int>(0, (a, b) => a + b.value), strip.expenseMinor);
-    });
+        final m = buildActivityReport(
+          rows: all,
+          categoryName: name,
+          fmt: fmt,
+          currencyCode: 'PKR',
+          filterSummary: const ['Date: December'],
+          periodLabel: 'December',
+          now: now,
+        );
+        final strip = recordsTotalsOf(all);
+        expect(m.rowCount, 120);
+        expect(m.stats[0].value, strip.incomeMinor);
+        expect(m.stats[1].value, strip.expenseMinor);
+        expect(m.stats[2].value, strip.netMinor);
+        expect(m.stats[3].value, strip.count);
+        expect(strip.incomeMinor, 20000);
+        expect(strip.expenseMinor, 10000);
+        expect(m.categories.map((b) => b.label), ['Food', 'Fuel']);
+        expect(m.categories.first.share, closeTo(0.5, 1e-9));
+        expect(
+          m.categories.fold<int>(0, (a, b) => a + b.value),
+          strip.expenseMinor,
+        );
+      },
+    );
 
     test('Activity: previous period comparison', () async {
       await rec('now1', 500, RecordType.expense, at: DateTime(2026, 12, 2));
@@ -91,8 +110,9 @@ void main() {
       final w = previousWindow(activityMonthOfDec, now)!;
       expect(w.from, DateTime(2026, 11, 1));
       final prev = await db.watchRecords(from: w.from, to: w.to).first;
-      final cur = await db.watchRecords(
-          from: DateTime(2026, 12, 1), to: DateTime(2026, 12, 31)).first;
+      final cur = await db
+          .watchRecords(from: DateTime(2026, 12, 1), to: DateTime(2026, 12, 31))
+          .first;
       final m = buildActivityReport(
         rows: cur,
         previousRows: prev,
@@ -119,66 +139,85 @@ void main() {
       expect(rolling.to.isBefore(cur.start), isTrue);
       expect(
         cur.end.difference(cur.start),
-        rolling.to.add(const Duration(microseconds: 1)).difference(rolling.from),
+        rolling.to
+            .add(const Duration(microseconds: 1))
+            .difference(rolling.from),
       );
     });
 
-    test('Loans report: totals match summarizeLoans, rows match the filter',
-        () async {
-      await db.into(db.records).insert(RecordsCompanion.insert(
-            id: const Value('g1'),
-            amountMinor: 5000,
-            type: RecordType.loanGiven,
-            occurredAt: DateTime(2026, 11, 1),
-            counterparty: const Value('Ali'),
-            expectedReturnAt: Value(DateTime(2026, 12, 1)),
-          ));
-      await db.into(db.records).insert(RecordsCompanion.insert(
-            id: const Value('t1'),
-            amountMinor: 2000,
-            type: RecordType.loanTaken,
-            occurredAt: DateTime(2026, 11, 1),
-            counterparty: const Value('Sara'),
-          ));
-      final split = splitLoans(
-        openRows: await db.watchRecords(
-            typesIn: LoanTypeFilter.all.types, loanReturned: false).first,
-        settledRows: const [],
-        repaid: const {'g1': 1000},
-        filter: LoansFilter.none,
-        now: now,
-      );
-      final sum = summarizeLoans(split, {'g1': 1000}, now);
-      final m = buildLoansReport(
-        split: split,
-        repaid: {'g1': 1000},
-        categoryName: name,
-        fmt: fmt,
-        currencyCode: 'PKR',
-        filterSummary: const [],
-        periodLabel: '',
-        now: now,
-      );
-      expect(m.stats[0].value, sum.owedOutstandingMinor);
-      expect(sum.owedOutstandingMinor, 4000);
-      expect(m.stats[1].value, sum.oweOutstandingMinor);
-      expect(m.stats[2].value, 1);
-      expect(m.rowCount, split.total);
-      expect(m.people.map((b) => b.label), ['Ali', 'Sara']);
-      expect(m.rows.first.detail, contains('overdue'));
-    });
+    test(
+      'Loans report: totals match summarizeLoans, rows match the filter',
+      () async {
+        await db
+            .into(db.records)
+            .insert(
+              RecordsCompanion.insert(
+                id: const Value('g1'),
+                amountMinor: 5000,
+                type: RecordType.loanGiven,
+                occurredAt: DateTime(2026, 11, 1),
+                counterparty: const Value('Ali'),
+                expectedReturnAt: Value(DateTime(2026, 12, 1)),
+              ),
+            );
+        await db
+            .into(db.records)
+            .insert(
+              RecordsCompanion.insert(
+                id: const Value('t1'),
+                amountMinor: 2000,
+                type: RecordType.loanTaken,
+                occurredAt: DateTime(2026, 11, 1),
+                counterparty: const Value('Sara'),
+              ),
+            );
+        final split = splitLoans(
+          openRows: await db
+              .watchRecords(
+                typesIn: LoanTypeFilter.all.types,
+                loanReturned: false,
+              )
+              .first,
+          settledRows: const [],
+          repaid: const {'g1': 1000},
+          filter: LoansFilter.none,
+          now: now,
+        );
+        final sum = summarizeLoans(split, {'g1': 1000}, now);
+        final m = buildLoansReport(
+          split: split,
+          repaid: {'g1': 1000},
+          categoryName: name,
+          fmt: fmt,
+          currencyCode: 'PKR',
+          filterSummary: const [],
+          periodLabel: '',
+          now: now,
+        );
+        expect(m.stats[0].value, sum.owedOutstandingMinor);
+        expect(sum.owedOutstandingMinor, 4000);
+        expect(m.stats[1].value, sum.oweOutstandingMinor);
+        expect(m.stats[2].value, 1);
+        expect(m.rowCount, split.total);
+        expect(m.people.map((b) => b.label), ['Ali', 'Sara']);
+        expect(m.rows.first.detail, contains('overdue'));
+      },
+    );
 
     test('Projects report', () {
       ProjectRow p(String id, int total, {DateTime? done}) => ProjectRow(
-            id: id,
-            name: id,
-            totalAmountMinor: total,
-            startDate: DateTime(2026, 6, 1),
-            completedAt: done,
-            createdAt: DateTime(2026),
-          );
+        id: id,
+        name: id,
+        totalAmountMinor: total,
+        startDate: DateTime(2026, 6, 1),
+        completedAt: done,
+        createdAt: DateTime(2026),
+      );
       final m = buildProjectsReport(
-        projects: [p('a', 1000), p('b', 500, done: DateTime(2026, 11, 1))],
+        projects: [
+          p('a', 1000),
+          p('b', 500, done: DateTime(2026, 11, 1)),
+        ],
         received: const {'a': 400, 'b': 500},
         categoryName: name,
         fmt: fmt,
@@ -195,36 +234,36 @@ void main() {
 
   group('PDF', () {
     ReportModel model(int rows, {String who = 'Ali'}) => ReportModel(
-          title: 'Activity report',
-          periodLabel: 'December',
-          generatedAt: now,
-          currencyCode: 'PKR',
-          filterSummary: const ['Date: December', 'Types: Expenses, Income'],
-          stats: const [
-            ReportStat('Income', 100000, 'Rs 1,000.00'),
-            ReportStat('Records', 3, '3', isCount: true),
-          ],
-          categories: [ReportBar('Food', 5000, 'Rs 50.00', 0.5)],
-          comparisons: const [
-            ReportComparison(
-              label: 'Spent',
-              currentMinor: 5,
-              previousMinor: 2,
-              currentText: 'Rs 0.05',
-              previousText: 'Rs 0.02',
-            ),
-          ],
-          rows: [
-            for (var i = 0; i < rows; i++)
-              ReportRow(
-                date: DateTime(2026, 12, 1).add(Duration(days: i % 28)),
-                title: '$who $i',
-                detail: 'Expense | Food',
-                amountMinor: -100,
-                amountText: '- Rs 1.00',
-              ),
-          ],
-        );
+      title: 'Activity report',
+      periodLabel: 'December',
+      generatedAt: now,
+      currencyCode: 'PKR',
+      filterSummary: const ['Date: December', 'Types: Expenses, Income'],
+      stats: const [
+        ReportStat('Income', 100000, 'Rs 1,000.00'),
+        ReportStat('Records', 3, '3', isCount: true),
+      ],
+      categories: [ReportBar('Food', 5000, 'Rs 50.00', 0.5)],
+      comparisons: const [
+        ReportComparison(
+          label: 'Spent',
+          currentMinor: 5,
+          previousMinor: 2,
+          currentText: 'Rs 0.05',
+          previousText: 'Rs 0.02',
+        ),
+      ],
+      rows: [
+        for (var i = 0; i < rows; i++)
+          ReportRow(
+            date: DateTime(2026, 12, 1).add(Duration(days: i % 28)),
+            title: '$who $i',
+            detail: 'Expense | Food',
+            amountMinor: -100,
+            amountText: '- Rs 1.00',
+          ),
+      ],
+    );
 
     test('bytes are a PDF and the row count is the filter total', () async {
       final r = await buildReportPdf(model(120), loadFonts());
@@ -234,11 +273,14 @@ void main() {
       expect(r.bytes.length, greaterThan(5000));
     });
 
-    test('an empty filter still produces a one-page PDF with zero rows', () async {
-      final r = await buildReportPdf(model(0), loadFonts());
-      expect(r.rowCount, 0);
-      expect(r.pageCount, 1);
-    });
+    test(
+      'an empty filter still produces a one-page PDF with zero rows',
+      () async {
+        final r = await buildReportPdf(model(0), loadFonts());
+        expect(r.rowCount, 0);
+        expect(r.pageCount, 1);
+      },
+    );
 
     test('Urdu names are accepted and set in the Arabic font', () async {
       expect(hasArabicScript('احمد علی'), isTrue);

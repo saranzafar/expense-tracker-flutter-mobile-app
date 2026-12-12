@@ -115,19 +115,19 @@ bool _isLatinLetter(int c) =>
 /// "(سارہ)" would draw as ")سارہ(". Swapping them puts each bracket on the side
 /// a reader of Urdu expects.
 String _mirror(String s) => String.fromCharCodes([
-      for (final c in s.runes)
-        switch (c) {
-          0x28 => 0x29,
-          0x29 => 0x28,
-          0x5B => 0x5D,
-          0x5D => 0x5B,
-          0x7B => 0x7D,
-          0x7D => 0x7B,
-          0x3C => 0x3E,
-          0x3E => 0x3C,
-          _ => c,
-        },
-    ]);
+  for (final c in s.runes)
+    switch (c) {
+      0x28 => 0x29,
+      0x29 => 0x28,
+      0x5B => 0x5D,
+      0x5D => 0x5B,
+      0x7B => 0x7D,
+      0x7D => 0x7B,
+      0x3C => 0x3E,
+      0x3E => 0x3C,
+      _ => c,
+    },
+]);
 
 bool _isOpener(int c) => c == 0x28 || c == 0x5B || c == 0x7B || c == 0x3C;
 
@@ -158,7 +158,10 @@ List<ScriptRun> splitScriptRuns(String s) {
         split--;
       }
       raw.last.$1.write(str(pending.take(split)));
-      raw.add((StringBuffer(str(pending.skip(split)))..writeCharCode(c), arabic));
+      raw.add((
+        StringBuffer(str(pending.skip(split)))..writeCharCode(c),
+        arabic,
+      ));
     }
     current = arabic;
     pending = <int>[];
@@ -198,11 +201,11 @@ Future<ReportPdfResult> buildReportPdf(ReportModel m, ReportFonts f) async {
     // Naskh primary, Inter filling in the Latin letters and digits Naskh
     // lacks. Never Naskh as a fallback: that corrupts its own shaping.
     pw.TextStyle arabic() => pw.TextStyle(
-          font: bold ? naskhBold : naskh,
-          fontFallback: [inter0],
-          fontSize: size,
-          color: color,
-        );
+      font: bold ? naskhBold : naskh,
+      fontFallback: [inter0],
+      fontSize: size,
+      color: color,
+    );
 
     if (forceLtr || !hasArabicScript(s)) {
       return pw.Text(
@@ -215,7 +218,8 @@ Future<ReportPdfResult> buildReportPdf(ReportModel m, ReportFonts f) async {
 
     final runs = splitScriptRuns(s);
     final rtlStart = runs.first.arabic;
-    final right = (align ?? (rtlStart ? pw.TextAlign.right : pw.TextAlign.left)) ==
+    final right =
+        (align ?? (rtlStart ? pw.TextAlign.right : pw.TextAlign.left)) ==
         pw.TextAlign.right;
 
     // Only Arabic-script text: one right-to-left paragraph.
@@ -235,12 +239,13 @@ Future<ReportPdfResult> buildReportPdf(ReportModel m, ReportFonts f) async {
     final children = <pw.Widget>[];
     for (final (i, r) in runs.indexed) {
       if (i > 0 && (runs[i - 1].spaceAfter || r.spaceBefore)) children.add(gap);
-      children.add(pw.Text(
-        r.arabic ? _mirror(r.text) : r.text,
-        textDirection:
-            r.arabic ? pw.TextDirection.rtl : pw.TextDirection.ltr,
-        style: r.arabic ? arabic() : latin(),
-      ));
+      children.add(
+        pw.Text(
+          r.arabic ? _mirror(r.text) : r.text,
+          textDirection: r.arabic ? pw.TextDirection.rtl : pw.TextDirection.ltr,
+          style: r.arabic ? arabic() : latin(),
+        ),
+      );
     }
     return pw.Align(
       alignment: right ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
@@ -257,9 +262,9 @@ Future<ReportPdfResult> buildReportPdf(ReportModel m, ReportFonts f) async {
       pw.Padding(padding: const pw.EdgeInsets.all(_kCellPad), child: child);
 
   pw.Widget heading(String s) => pw.Padding(
-        padding: const pw.EdgeInsets.only(top: _kGapLg, bottom: _kGap),
-        child: t(s, size: _kHeading, bold: true),
-      );
+    padding: const pw.EdgeInsets.only(top: _kGapLg, bottom: _kGap),
+    child: t(s, size: _kHeading, bold: true),
+  );
 
   final border = pw.TableBorder(
     horizontalInside: const pw.BorderSide(
@@ -270,78 +275,99 @@ Future<ReportPdfResult> buildReportPdf(ReportModel m, ReportFonts f) async {
   );
 
   pw.Widget statsTable() => pw.Table(
-        border: border,
-        columnWidths: const {
-          0: pw.FlexColumnWidth(3),
-          1: pw.FlexColumnWidth(2),
-        },
-        children: [
-          for (final s in m.stats)
-            pw.TableRow(children: [
-              cell(t(s.label)),
-              cell(t(s.text,
-                  bold: true, align: pw.TextAlign.right, forceLtr: true)),
-            ]),
-        ],
-      );
+    border: border,
+    columnWidths: const {0: pw.FlexColumnWidth(3), 1: pw.FlexColumnWidth(2)},
+    children: [
+      for (final s in m.stats)
+        pw.TableRow(
+          children: [
+            cell(t(s.label)),
+            cell(
+              t(s.text, bold: true, align: pw.TextAlign.right, forceLtr: true),
+            ),
+          ],
+        ),
+    ],
+  );
 
   pw.Widget barsTable(List<ReportBar> bars) => pw.Table(
-        border: border,
-        columnWidths: const {
-          0: pw.FlexColumnWidth(3),
-          1: pw.FlexColumnWidth(2),
-          2: pw.FixedColumnWidth(40),
-        },
-        children: [
-          for (final b in bars)
-            pw.TableRow(children: [
-              cell(t(b.label)),
-              cell(t(b.text, align: pw.TextAlign.right, forceLtr: true)),
-              cell(t('${(b.share * 100).round()}%',
-                  align: pw.TextAlign.right, forceLtr: true)),
-            ]),
-        ],
-      );
+    border: border,
+    columnWidths: const {
+      0: pw.FlexColumnWidth(3),
+      1: pw.FlexColumnWidth(2),
+      2: pw.FixedColumnWidth(40),
+    },
+    children: [
+      for (final b in bars)
+        pw.TableRow(
+          children: [
+            cell(t(b.label)),
+            cell(t(b.text, align: pw.TextAlign.right, forceLtr: true)),
+            cell(
+              t(
+                '${(b.share * 100).round()}%',
+                align: pw.TextAlign.right,
+                forceLtr: true,
+              ),
+            ),
+          ],
+        ),
+    ],
+  );
 
   pw.Widget comparisonTable() => pw.Table(
-        border: border,
-        columnWidths: const {
-          0: pw.FlexColumnWidth(2),
-          1: pw.FlexColumnWidth(2),
-          2: pw.FlexColumnWidth(2),
-          3: pw.FixedColumnWidth(48),
-        },
+    border: border,
+    columnWidths: const {
+      0: pw.FlexColumnWidth(2),
+      1: pw.FlexColumnWidth(2),
+      2: pw.FlexColumnWidth(2),
+      3: pw.FixedColumnWidth(48),
+    },
+    children: [
+      pw.TableRow(
         children: [
-          pw.TableRow(children: [
-            cell(t('', size: _kSmall)),
-            cell(t('This period',
-                size: _kSmall, align: pw.TextAlign.right, bold: true)),
-            cell(t('Previous',
-                size: _kSmall, align: pw.TextAlign.right, bold: true)),
-            cell(t('Change',
-                size: _kSmall, align: pw.TextAlign.right, bold: true)),
-          ]),
-          for (final c in m.comparisons)
-            pw.TableRow(children: [
-              cell(t(c.label)),
-              cell(t(c.currentText, align: pw.TextAlign.right, forceLtr: true)),
-              cell(t(c.previousText, align: pw.TextAlign.right, forceLtr: true)),
-              cell(t(
+          cell(t('', size: _kSmall)),
+          cell(
+            t(
+              'This period',
+              size: _kSmall,
+              align: pw.TextAlign.right,
+              bold: true,
+            ),
+          ),
+          cell(
+            t('Previous', size: _kSmall, align: pw.TextAlign.right, bold: true),
+          ),
+          cell(
+            t('Change', size: _kSmall, align: pw.TextAlign.right, bold: true),
+          ),
+        ],
+      ),
+      for (final c in m.comparisons)
+        pw.TableRow(
+          children: [
+            cell(t(c.label)),
+            cell(t(c.currentText, align: pw.TextAlign.right, forceLtr: true)),
+            cell(t(c.previousText, align: pw.TextAlign.right, forceLtr: true)),
+            cell(
+              t(
                 c.deltaPercent == null
                     ? '-'
                     : '${c.deltaPercent! > 0 ? '+' : ''}${c.deltaPercent}%',
                 align: pw.TextAlign.right,
                 forceLtr: true,
-              )),
-            ]),
-        ],
-      );
+              ),
+            ),
+          ],
+        ),
+    ],
+  );
 
   var rowsWritten = 0;
   String day(DateTime? d) => d == null
       ? ''
       : '${d.year}-${d.month.toString().padLeft(2, '0')}-'
-          '${d.day.toString().padLeft(2, '0')}';
+            '${d.day.toString().padLeft(2, '0')}';
 
   pw.Widget rowsTable() {
     final header = pw.TableRow(
@@ -351,19 +377,22 @@ Future<ReportPdfResult> buildReportPdf(ReportModel m, ReportFonts f) async {
         cell(t('Date', size: _kSmall, bold: true)),
         cell(t('Item', size: _kSmall, bold: true)),
         cell(t('Detail', size: _kSmall, bold: true)),
-        cell(t('Amount',
-            size: _kSmall, bold: true, align: pw.TextAlign.right)),
+        cell(t('Amount', size: _kSmall, bold: true, align: pw.TextAlign.right)),
       ],
     );
     final body = <pw.TableRow>[];
     for (final r in m.rows) {
       rowsWritten++;
-      body.add(pw.TableRow(children: [
-        cell(t(day(r.date), size: _kSmall, forceLtr: true)),
-        cell(t(r.title)),
-        cell(t(r.detail, size: _kSmall, color: PdfColors.grey700)),
-        cell(t(r.amountText, align: pw.TextAlign.right, forceLtr: true)),
-      ]));
+      body.add(
+        pw.TableRow(
+          children: [
+            cell(t(day(r.date), size: _kSmall, forceLtr: true)),
+            cell(t(r.title)),
+            cell(t(r.detail, size: _kSmall, color: PdfColors.grey700)),
+            cell(t(r.amountText, align: pw.TextAlign.right, forceLtr: true)),
+          ],
+        ),
+      );
     }
     return pw.Table(
       border: border,
@@ -399,8 +428,12 @@ Future<ReportPdfResult> buildReportPdf(ReportModel m, ReportFonts f) async {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           t('Xpense Tracker', size: _kSmall, color: PdfColors.grey600),
-          t('Page ${ctx.pageNumber} of ${ctx.pagesCount}',
-              size: _kSmall, color: PdfColors.grey600, forceLtr: true),
+          t(
+            'Page ${ctx.pageNumber} of ${ctx.pagesCount}',
+            size: _kSmall,
+            color: PdfColors.grey600,
+            forceLtr: true,
+          ),
         ],
       ),
       build: (ctx) => [

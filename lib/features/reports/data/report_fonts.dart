@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
+import 'package:flutter/foundation.dart'
+    show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../../../core/report_pdf.dart';
@@ -19,25 +20,18 @@ Future<ReportFonts> loadReportFonts() async {
     load('$_naskh/NotoNaskhArabic-Regular.ttf'),
     load('$_naskh/NotoNaskhArabic-Bold.ttf'),
   ]);
-  return ReportFonts(
-    regular: r[0],
-    bold: r[1],
-    arabic: r[2],
-    arabicBold: r[3],
-  );
+  return ReportFonts(regular: r[0], bold: r[1], arabic: r[2], arabicBold: r[3]);
 }
 
 /// Adds the two bundled fonts' SIL Open Font Licences to the app's licence
 /// page. Called once from `main()`.
 void registerReportFontLicenses() {
   LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(
-      const ['Noto Naskh Arabic'],
-      await rootBundle.loadString('$_naskh/OFL.txt'),
-    );
-    yield LicenseEntryWithLineBreaks(
-      const ['Inter'],
-      await rootBundle.loadString('$_inter/OFL.txt'),
-    );
+    yield LicenseEntryWithLineBreaks(const [
+      'Noto Naskh Arabic',
+    ], await rootBundle.loadString('$_naskh/OFL.txt'));
+    yield LicenseEntryWithLineBreaks(const [
+      'Inter',
+    ], await rootBundle.loadString('$_inter/OFL.txt'));
   });
 }

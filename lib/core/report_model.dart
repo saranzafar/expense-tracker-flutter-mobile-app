@@ -63,9 +63,8 @@ class ReportComparison {
   int get deltaMinor => currentMinor - previousMinor;
 
   /// Whole percent change, or null when there is nothing to compare with.
-  int? get deltaPercent => previousMinor == 0
-      ? null
-      : (deltaMinor * 100 / previousMinor).round();
+  int? get deltaPercent =>
+      previousMinor == 0 ? null : (deltaMinor * 100 / previousMinor).round();
 }
 
 /// One line of the table: a record, loan, project or group.

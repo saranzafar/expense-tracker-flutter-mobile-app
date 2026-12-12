@@ -40,9 +40,7 @@ Future<T?> showFilterDrawer<T>(
           builder: (context, value, _) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
-            children: [
-              sections(context, value, (next) => draft.value = next),
-            ],
+            children: [sections(context, value, (next) => draft.value = next)],
           ),
         ),
         actions: (context, c) => ValueListenableBuilder<T>(
@@ -93,8 +91,8 @@ class _DrawerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final bg = primary ? p.label : p.fill;
-    final fg = primary ? p.onLabel : p.label;
+    final bg = primary ? p.primary : p.fill;
+    final fg = primary ? p.onPrimary : p.label;
     return FilledButton(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
@@ -112,7 +110,9 @@ class _DrawerButton extends StatelessWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: AppTextStyles.button.copyWith(color: onPressed == null ? p.labelTertiary : fg),
+        style: AppTextStyles.button.copyWith(
+          color: onPressed == null ? p.labelTertiary : fg,
+        ),
       ),
     );
   }
