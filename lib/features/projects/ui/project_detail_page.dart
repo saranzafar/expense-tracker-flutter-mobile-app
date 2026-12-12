@@ -359,7 +359,7 @@ class ProjectDetailPage extends ConsumerWidget {
     );
     final label = 'Payment $money · ${project.name}';
     if (added == null) {
-      island.showSaved(label);
+      island.showSaved(label, tone: IslandTone.income, icon: AppIcons.income);
     } else {
       // deleteProjectPayment removes the mirrored income record too.
       island.showUndo(label, () => db.deleteProjectPayment(added.id));

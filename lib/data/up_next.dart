@@ -32,7 +32,7 @@ import 'providers.dart';
 import 'screen_common.dart';
 import 'settings_repo.dart';
 
-const kUpNextHomeLimit = 3;
+const kUpNextHomeLimit = 2;
 const kUpNextDueSoonDays = 14;
 
 enum UpNextKind { overdueLoan, loanDueSoon, groupOwesYou, projectMilestone }

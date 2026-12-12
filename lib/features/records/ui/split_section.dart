@@ -347,8 +347,8 @@ class _MenuChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     // Selected = ink fill (the group in play); the payer chip is neutral.
-    final bg = selected ? p.label : p.fill;
-    final fg = selected ? p.onLabel : p.label;
+    final bg = selected ? p.primary : p.fill;
+    final fg = selected ? p.onPrimary : p.label;
     return PopupMenuButton<String>(
       tooltip: tooltip,
       enabled: enabled,

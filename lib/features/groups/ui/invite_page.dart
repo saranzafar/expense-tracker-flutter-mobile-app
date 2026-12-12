@@ -184,7 +184,7 @@ class InviteActions extends ConsumerWidget {
                     AppHaptics.light();
                     final island = ref.read(islandProvider.notifier);
                     await Clipboard.setData(ClipboardData(text: code));
-                    island.showInfo(AppIcons.copy, 'Code copied');
+                    island.showNeutral(AppIcons.copy, 'Code copied');
                   },
           ),
         ),

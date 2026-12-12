@@ -22,6 +22,7 @@ class StatTile extends StatelessWidget {
     this.badge,
     this.onTap,
     this.semanticLabel,
+    this.bare = false,
   }) : assert(value != null || valueWidget != null,
             'a stat tile needs a value');
 
@@ -37,6 +38,10 @@ class StatTile extends StatelessWidget {
   final VoidCallback? onTap;
   final String? semanticLabel;
 
+  /// No card of its own: the tile is one half of a card drawn by the parent
+  /// (Home's merged Income / Spent tile).
+  final bool bare;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -47,7 +52,7 @@ class StatTile extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(1) > _wrapNoteAboveScale ? 2 : 1;
 
     final tile = Container(
-      decoration: groupedCardDecoration(p),
+      decoration: bare ? null : groupedCardDecoration(p),
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.cozy, AppSpacing.md, AppSpacing.md, AppSpacing.md),
       child: Column(

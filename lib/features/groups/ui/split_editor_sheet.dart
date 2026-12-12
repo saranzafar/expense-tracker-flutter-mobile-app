@@ -240,8 +240,8 @@ class _SplitEditorSheetState extends State<SplitEditorSheet> {
               style: FilledButton.styleFrom(
                 // The theme's button is full-width; in a Row it must not be.
                 minimumSize: const Size(_kDoneMinWidth, AppSpacing.tapTarget),
-                backgroundColor: p.label,
-                foregroundColor: p.onLabel,
+                backgroundColor: p.primary,
+                foregroundColor: p.onPrimary,
               ),
               onPressed: result.isOk
                   ? () => (widget.onDone ??

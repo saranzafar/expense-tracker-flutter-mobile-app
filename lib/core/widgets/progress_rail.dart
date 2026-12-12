@@ -110,7 +110,7 @@ class ProgressRailState extends State<ProgressRail>
                 child: child,
               ),
               child: SizedBox.expand(
-                child: ColoredBox(color: widget.color ?? p.label),
+                child: ColoredBox(color: widget.color ?? p.accentText),
               ),
             ),
           ),

@@ -13,6 +13,26 @@ double _luminance(Color c) {
       0.0722 * channel(c.b);
 }
 
+/// CIELAB hue angle in degrees. Close to the HCT hue Material uses, and needs
+/// no package: good enough to tell "orange" from "red".
+double _labHue(Color c) {
+  double lin(double v) =>
+      v <= 0.04045 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+  final r = lin(c.r), g = lin(c.g), b = lin(c.b);
+  final x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
+  final y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  final z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+  double f(double t) => t > 0.008856 ? math.pow(t, 1 / 3).toDouble() : 7.787 * t + 16 / 116;
+  final a = 500 * (f(x) - f(y));
+  final bb = 200 * (f(y) - f(z));
+  return (math.atan2(bb, a) * 180 / math.pi + 360) % 360;
+}
+
+double _hueDistance(double a, double b) {
+  final d = (a - b).abs() % 360;
+  return d > 180 ? 360 - d : d;
+}
+
 /// WCAG contrast ratio between two OPAQUE colours.
 double contrast(Color fg, Color bg) {
   final a = _luminance(fg), b = _luminance(bg);
@@ -77,18 +97,80 @@ void main() {
         expect(p.hairline.a, lessThan(0.1));
       });
 
-      test('the lime is the brand and nothing else', () {
-        expect(p.brand, equals(AppBrand.green));
-        for (final c in [
-          p.label,
-          p.labelSecondary,
-          p.labelTertiary,
-          p.positive,
-          p.negative,
-          p.fill,
-          p.card,
-        ]) {
-          expect(c, isNot(equals(AppBrand.green)));
+      test('the brand is the mint and the lime is gone', () {
+        expect(p.brand, p.isDark ? AppBrand.mintDark : AppBrand.mintLight);
+        expect(p.brand, p.primary);
+        expect(p.brand, isNot(equals(const Color(0xFFA4F133))));
+      });
+
+      // ── r4 accent pairs ────────────────────────────────────────────────
+      test('onPrimary on primary is AAA (≥ 7:1): buttons, selected chips', () {
+        expect(contrast(p.onPrimary, p.primary), greaterThanOrEqualTo(7.0));
+      });
+
+      test('accentText is AA (≥ 4.5:1) on canvas, card, fill and raised', () {
+        for (final bg in [p.canvas, p.card, p.fill, p.raised, p.heroTint]) {
+          expect(contrast(p.accentText, bg), greaterThanOrEqualTo(4.5));
+        }
+      });
+
+      test('onPrimaryContainer is AA on primaryContainer', () {
+        expect(contrast(p.onPrimaryContainer, p.primaryContainer),
+            greaterThanOrEqualTo(4.5));
+      });
+
+      test('the tinted hero card keeps every figure on it readable', () {
+        final h = p.heroTint;
+        expect(contrast(p.label, h), greaterThanOrEqualTo(7.0));
+        expect(contrast(p.labelSecondary, h), greaterThanOrEqualTo(4.5));
+        expect(contrast(p.positive, h), greaterThanOrEqualTo(4.5));
+        expect(contrast(p.negative, h), greaterThanOrEqualTo(4.5));
+        // It must still read as a tint of the card, not a different surface.
+        expect(contrast(h, p.card), lessThan(1.3));
+      });
+
+      test('every category glyph hue is AA (≥ 4.5:1) on its own tint and fill',
+          () {
+        expect(p.categoryHues, hasLength(8));
+        for (final hue in p.categoryHues) {
+          expect(contrast(hue, p.categoryTint(hue)), greaterThanOrEqualTo(4.5),
+              reason: 'hue ${hue.toARGB32().toRadixString(16)} on its tint');
+          expect(contrast(hue, p.fill), greaterThanOrEqualTo(4.5));
+        }
+      });
+
+      test('the chart ramp is 5 distinct steps and its emphasis reads on a card',
+          () {
+        expect(p.chartRamp, hasLength(5));
+        expect(p.chartRamp.toSet(), hasLength(5));
+        // Index 0..2 are what bars and the donut draw: non-text marks need 3:1.
+        for (var i = 0; i < 3; i++) {
+          expect(contrast(p.chartRamp[i], p.card), greaterThanOrEqualTo(3.0));
+        }
+      });
+
+      test('accent and category hues stay ≥ 25° from the "owe" red', () {
+        final red = _labHue(p.negative);
+        expect(_hueDistance(_labHue(p.primary), red), greaterThanOrEqualTo(25));
+        expect(_hueDistance(_labHue(p.accentText), red), greaterThanOrEqualTo(25));
+        for (final hue in p.categoryHues) {
+          expect(_hueDistance(_labHue(hue), red), greaterThanOrEqualTo(25),
+              reason: 'category hue ${hue.toARGB32().toRadixString(16)}');
+        }
+      });
+
+      test('no category hue is a green that could pass for money', () {
+        final green = _labHue(p.positive);
+        for (final hue in p.categoryHues) {
+          expect(_hueDistance(_labHue(hue), green), greaterThanOrEqualTo(25),
+              reason: 'category hue ${hue.toARGB32().toRadixString(16)}');
+        }
+      });
+
+      test('info and warning are readable as text on card and fill', () {
+        for (final bg in [p.card, p.fill]) {
+          expect(contrast(p.info, bg), greaterThanOrEqualTo(4.5));
+          expect(contrast(p.warning, bg), greaterThanOrEqualTo(4.5));
         }
       });
     });
@@ -154,6 +236,16 @@ void main() {
     expect(dark.label, const Color(0xFFECECEF));
     expect(dark.positive, const Color(0xFF5FCB8A));
     expect(dark.negative, const Color(0xFFFF7B6B));
-    expect(light.onBrand, const Color(0xFF1B2600));
+    // r4 (palette #10 Graphite + mint): the neutrals and the two meanings are
+    // unchanged; the accent is new.
+    expect(light.primary, const Color(0xFF41DFAD));
+    expect(dark.primary, const Color(0xFF49E4B3));
+    expect(light.accentText, const Color(0xFF006C50));
+    expect(dark.accentText, const Color(0xFF41DFAD));
+    expect(light.primaryContainer, const Color(0xFF93FCD3));
+    expect(dark.primaryContainer, const Color(0xFF004230));
+    expect(light.brand, const Color(0xFF41DFAD));
+    expect(dark.brand, const Color(0xFF49E4B3));
+    expect(light.onBrand, const Color(0xFF002116));
   });
 }

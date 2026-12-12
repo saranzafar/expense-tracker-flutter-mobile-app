@@ -491,7 +491,7 @@ class RecordFormModel extends ChangeNotifier {
     final writable =
         container.read(writableGroupIdsProvider).valueOrNull ?? const {};
     if (writable.contains(gid)) return false;
-    container.read(islandProvider.notifier).showInfo(
+    container.read(islandProvider.notifier).showWarning(
         AppIcons.info,
         'This group belongs to another account on this phone. '
         'Switch back to it to change this expense.');
@@ -596,7 +596,13 @@ class RecordFormModel extends ChangeNotifier {
         : formatMoney(minor, currency);
     container
         .read(islandProvider.notifier)
-        .showSaved('Saved', subtitle: '$money $what');
+        .showSaved('Saved',
+            subtitle: '$money $what',
+            // Income keeps its own tone and glyph: money to you.
+            tone: type == RecordType.income
+                ? IslandTone.income
+                : IslandTone.success,
+            icon: type == RecordType.income ? AppIcons.income : null);
   }
 
   /// Saves through the group path: one transaction (expense, shares, my
@@ -1213,8 +1219,8 @@ class _PrimaryButton extends StatelessWidget {
     return FilledButton(
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(AppSpacing.tapTarget),
-        backgroundColor: p.label,
-        foregroundColor: p.onLabel,
+        backgroundColor: p.primary,
+        foregroundColor: p.onPrimary,
         disabledBackgroundColor: p.fill,
         disabledForegroundColor: p.labelTertiary,
         textStyle: AppTextStyles.button,
@@ -1541,7 +1547,7 @@ class _CategoryChip extends StatelessWidget {
         child: Center(
           widthFactor: 1,
           child: Material(
-            color: selected ? p.label : p.fill,
+            color: selected ? p.primary : p.fill,
             borderRadius: BorderRadius.circular(AppRadii.pill),
             child: InkWell(
               borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -1560,14 +1566,14 @@ class _CategoryChip extends StatelessWidget {
                       child: Icon(
                         iconForCategory(name),
                         size: AppIconSize.dense,
-                        color: selected ? p.onLabel : p.label,
+                        color: selected ? p.onPrimary : p.label,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.tight),
                     Text(
                       name,
                       style: AppTextStyles.rowDetail.copyWith(
-                        color: selected ? p.onLabel : p.label,
+                        color: selected ? p.onPrimary : p.label,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

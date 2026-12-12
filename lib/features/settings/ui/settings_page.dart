@@ -561,7 +561,7 @@ class _SessionSectionState extends ConsumerState<_SessionSection> {
     try {
       await body();
       AppHaptics.success();
-      island.showInfo(AppIcons.personOff, done);
+      island.showNeutral(AppIcons.personOff, done);
     } on AccountException catch (e) {
       AppHaptics.warning();
       if (mounted) {
@@ -741,7 +741,7 @@ Future<void> _loadDemoData(BuildContext context, WidgetRef ref) async {
     final summary = await DevSeed.load(ref.read(databaseProvider));
     island.showSaved('Demo data loaded', subtitle: summary);
   } catch (e) {
-    island.showInfo(AppIcons.errorOutline, 'Seeding failed: $e');
+    island.showError(AppIcons.errorOutline, 'Seeding failed: $e');
   }
 }
 
@@ -759,8 +759,8 @@ Future<void> _clearAllData(BuildContext context, WidgetRef ref) async {
   final island = ref.read(islandProvider.notifier);
   try {
     await DevSeed.clear(ref.read(databaseProvider));
-    island.showInfo(AppIcons.deleteSweep, 'All data cleared');
+    island.showNeutral(AppIcons.deleteSweep, 'All data cleared');
   } catch (e) {
-    island.showInfo(AppIcons.errorOutline, 'Clear failed: $e');
+    island.showError(AppIcons.errorOutline, 'Clear failed: $e');
   }
 }

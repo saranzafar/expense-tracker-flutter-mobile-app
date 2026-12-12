@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/currency.dart';
 import '../../../../core/haptics.dart';
+import '../../../../core/icons.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets/rolling_money.dart' show kHiddenAmountMask;
 import '../../../../data/insights.dart';
@@ -12,6 +13,8 @@ import '../../../../data/screen_common.dart';
 import '../../../../data/settings_repo.dart';
 import '../../../account/data/account_providers.dart';
 import '../../../groups/data/group_providers.dart';
+import '../../../shared/grouped_section.dart'
+    show groupedCardDecoration, kHairlineWidth;
 import '../../../shared/stat_tile.dart';
 import '../../data/home_providers.dart';
 import '../home_nav.dart';
@@ -37,27 +40,19 @@ String compactMoney(int minor) {
 
 final _monthAbbr = DateFormat('MMM');
 
-/// The 2×2 bento under the hero.
+/// The bento under the hero: one merged Income / Spent card, then Loans and
+/// Groups side by side (two blocks, not three).
 class HomeTiles extends StatelessWidget {
   const HomeTiles({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // Two rows of two equal tiles. IntrinsicHeight is two children per row,
-    // so its extra layout pass is negligible; it keeps paired tiles level
-    // when one note wraps at a large text scale.
+    // IntrinsicHeight is two children per row, so its extra layout pass is
+    // negligible; it keeps paired tiles level when one note wraps at a large
+    // text scale.
     return const Column(
       children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: _IncomeTile()),
-              SizedBox(width: AppSpacing.md),
-              Expanded(child: _SpentTile()),
-            ],
-          ),
-        ),
+        _FlowCard(),
         SizedBox(height: AppSpacing.md),
         IntrinsicHeight(
           child: Row(
@@ -74,6 +69,31 @@ class HomeTiles extends StatelessWidget {
   }
 }
 
+/// Income and Spent for the month in one card: two halves split by a
+/// hairline. Each half still opens its own destination.
+class _FlowCard extends StatelessWidget {
+  const _FlowCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      decoration: groupedCardDecoration(p),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Expanded(child: _IncomeTile()),
+            VerticalDivider(
+                width: kHairlineWidth, thickness: kHairlineWidth, color: p.hairline),
+            const Expanded(child: _SpentTile()),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _IncomeTile extends ConsumerWidget {
   const _IncomeTile();
 
@@ -86,9 +106,16 @@ class _IncomeTile extends ConsumerWidget {
     final currency = ref.watch(currencyProvider);
     final hidden = ref.watch(balanceHiddenProvider);
     final month = _monthAbbr.format(now);
+    final p = context.palette;
+    // Income is "+" and an arrow, so green is never the only cue.
     return StatTile(
+      bare: true,
       label: 'Income · $month',
-      value: hidden ? kHiddenAmountMask : formatMoney(income, currency),
+      badge: Icon(AppIcons.income, size: AppIconSize.dense, color: p.positive),
+      value: hidden
+          ? kHiddenAmountMask
+          : '+${formatMoney(income, currency)}',
+      valueColor: income > 0 ? p.positive : null,
       note: count == 0
           ? 'Nothing received yet'
           : '$count payment${count == 1 ? '' : 's'} received',
@@ -120,8 +147,11 @@ class _SpentTile extends ConsumerWidget {
         ? 'See where it went'
         : '${change >= 0 ? '+' : '−'}${(change.abs() * 100).round()}% vs $prevMonth pace';
     return StatTile(
+      bare: true,
       label: 'Spent · ${_monthAbbr.format(now)}',
-      value: hidden ? kHiddenAmountMask : formatMoney(spent, currency),
+      value: hidden
+          ? kHiddenAmountMask
+          : '${spent > 0 ? '−' : ''}${formatMoney(spent, currency)}',
       note: note,
       onTap: () => openInsights(context),
       semanticLabel:

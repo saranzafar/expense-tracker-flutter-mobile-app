@@ -187,7 +187,7 @@ class MembersView extends ConsumerWidget {
       AppHaptics.success();
       island.showInfo(AppIcons.refresh, 'New code ready');
     } catch (_) {
-      island.showInfo(
+      island.showWarning(
         AppIcons.cloudOff,
         'Couldn’t change the code. Check your connection.',
       );
