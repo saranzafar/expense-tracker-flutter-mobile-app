@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xpense_traker/features/backup/data/backup_prefs.dart';
 import 'package:xpense_traker/core/haptics.dart';
 import 'package:xpense_traker/core/theme.dart';
 import 'package:xpense_traker/features/account/data/account_providers.dart';
@@ -13,15 +15,26 @@ class _FakeRepo implements AccountRepo {
   final calls = <String>[];
   bool googleResult = true;
   Object? googleError;
+
+  /// What the drawer asked for, and whether the fake "Google" grants Drive.
+  bool? lastAlsoDrive;
+  bool grantDrive = true;
   Object? sendError;
 
   /// Thrown by the next verify only, so a retry can succeed.
   Object? verifyError;
 
   @override
-  Future<bool> signInWithGoogle() async {
+  Future<bool> signInWithGoogle({
+    bool alsoDrive = false,
+    void Function(String email, String? displayName)? onDriveConnected,
+  }) async {
     calls.add('google');
+    lastAlsoDrive = alsoDrive;
     if (googleError != null) throw googleError!;
+    if (googleResult && alsoDrive && grantDrive) {
+      onDriveConnected?.call('ada@gmail.com', 'Ada');
+    }
     return googleResult;
   }
 
@@ -58,6 +71,7 @@ Future<_Harness> _open(
   _FakeRepo? repo,
   ThemeData? theme,
   double textScale = 1,
+  List<Override> overrides = const [],
 }) async {
   t.view.physicalSize = const Size(360 * 3, 780 * 3);
   t.view.devicePixelRatio = 3;
@@ -65,7 +79,7 @@ Future<_Harness> _open(
   final h = _Harness(repo ?? _FakeRepo());
   await t.pumpWidget(
     ProviderScope(
-      overrides: [accountRepoProvider.overrideWithValue(h.repo)],
+      overrides: [accountRepoProvider.overrideWithValue(h.repo), ...overrides],
       child: MaterialApp(
         theme: theme ?? buildAppTheme(),
         builder: (context, child) => MediaQuery(
@@ -329,4 +343,78 @@ void main() {
     expect(h.value, isTrue);
     await _drainTimers(t);
   });
+
+  group('one sign-in for Groups and Drive', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    testWidgets('the Drive box is offered, and on by default', (t) async {
+      final h = await _open(t);
+      expect(find.text('Also back up to Google Drive'), findsOneWidget);
+      expect(t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+          isTrue);
+
+      await t.tap(find.text('Continue with Google'));
+      await t.pumpAndSettle();
+      expect(h.repo.lastAlsoDrive, isTrue);
+      expect(h.value, isTrue);
+
+      // Both are on after one sign-in, and the island says so.
+      final prefs = h.container.read(backupPrefsProvider);
+      expect(prefs.enabled, isTrue);
+      expect(prefs.googleEmail, 'ada@gmail.com');
+      expect(h.container.read(islandProvider).semanticsLabel,
+          'Signed in. Groups unlocked · Drive connected');
+      await _drainTimers(t);
+    });
+
+    testWidgets('unticking the box keeps Drive off', (t) async {
+      final h = await _open(t);
+      await t.tap(find.byType(CheckboxListTile));
+      await t.pump();
+      expect(t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+          isFalse);
+
+      await t.tap(find.text('Continue with Google'));
+      await t.pumpAndSettle();
+      expect(h.repo.lastAlsoDrive, isFalse);
+      final prefs = h.container.read(backupPrefsProvider);
+      expect(prefs.enabled, isFalse);
+      expect(prefs.googleEmail, isNull);
+      expect(h.container.read(islandProvider).semanticsLabel,
+          'Signed in. Groups unlocked');
+      await _drainTimers(t);
+    });
+
+    testWidgets('a declined Drive consent still signs in for Groups',
+        (t) async {
+      final repo = _FakeRepo()..grantDrive = false;
+      final h = await _open(t, repo: repo);
+      await t.tap(find.text('Continue with Google'));
+      await t.pumpAndSettle();
+      expect(h.value, isTrue);
+      expect(h.container.read(backupPrefsProvider).googleEmail, isNull);
+      await _drainTimers(t);
+    });
+
+    testWidgets('no box when Drive is already connected', (t) async {
+      final h = await _open(t, overrides: [
+        backupPrefsProvider.overrideWith(
+          () => _ConnectedPrefs(),
+        ),
+      ]);
+      expect(find.byType(CheckboxListTile), findsNothing);
+      await t.tap(find.text('Continue with Google'));
+      await t.pumpAndSettle();
+      expect(h.repo.lastAlsoDrive, isFalse);
+      await _drainTimers(t);
+    });
+  });
+}
+
+class _ConnectedPrefs extends BackupPrefsNotifier {
+  @override
+  BackupPrefs build() => BackupPrefs.defaults.copyWith(
+        enabled: true,
+        googleEmail: 'ada@gmail.com',
+      );
 }

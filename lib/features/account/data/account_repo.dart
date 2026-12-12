@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
+import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../backup/data/google_auth.dart';
@@ -64,8 +66,10 @@ class EdgeFunctionAccountDeleter implements AccountDeleter {
   }
 }
 
-/// Sign-in for Groups. Knows nothing about Drive backup: signing in here never
-/// enables it, and [signOut] leaves the Google/Drive connection alone.
+/// Sign-in for Groups. The Supabase session is the app's only sign-in.
+/// Drive is a permission asked for once on top of it, only when the caller
+/// passes `alsoDrive` (the sign-in drawer's opt-in box). [signOut] leaves the
+/// Google/Drive connection alone.
 class AccountRepo {
   AccountRepo({
     required GoTrueClient auth,
@@ -91,7 +95,15 @@ class AccountRepo {
   static bool isValidCode(String raw) => _codeRe.hasMatch(raw);
 
   /// Returns false if the user dismissed the Google picker.
-  Future<bool> signInWithGoogle() async {
+  ///
+  /// With [alsoDrive] the Drive appData scope is requested in the same gesture,
+  /// after the account is chosen and before the session is created. A refused
+  /// or failed Drive grant never fails the sign-in: Groups still unlocks, and
+  /// [onDriveConnected] simply is not called (Backup offers "Connect" later).
+  Future<bool> signInWithGoogle({
+    bool alsoDrive = false,
+    void Function(String email, String? displayName)? onDriveConnected,
+  }) async {
     final account = await _guard(() => _google.signIn());
     if (account == null) return false;
     final idToken = _google.idToken(account);
@@ -99,6 +111,14 @@ class AccountRepo {
       throw const AccountException(
         'Google did not return an ID token. Check the server client id.',
       );
+    }
+    var driveGranted = false;
+    if (alsoDrive) {
+      try {
+        driveGranted = await _google.authorizeDrive();
+      } catch (e) {
+        debugPrint('[account] Drive grant at sign-in failed: $e');
+      }
     }
     final res = await _guard(
       () => _auth.signInWithIdToken(
@@ -111,6 +131,7 @@ class AccountRepo {
       preferredName: account.displayName,
       email: account.email,
     );
+    if (driveGranted) onDriveConnected?.call(account.email, account.displayName);
     return true;
   }
 
@@ -234,6 +255,14 @@ class AccountRepo {
       );
     } on TimeoutException {
       throw const AccountException('The request timed out. Try again.');
+    } on PlatformException catch (e) {
+      debugPrint('[account] platform error ${e.code}: ${e.message}');
+      throw const AccountException('Something went wrong. Try again.');
+    } on ClientException catch (e) {
+      debugPrint('[account] http error: $e');
+      throw const AccountException(
+        'Network error. Check your connection and try again.',
+      );
     }
   }
 

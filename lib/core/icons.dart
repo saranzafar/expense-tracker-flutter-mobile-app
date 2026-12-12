@@ -90,6 +90,10 @@ abstract final class AppIcons {
   static const errorOutline = Icons.error_outline_rounded;
   static const cloudDownload = Icons.cloud_download_rounded;
   static const cloudUpload = Icons.cloud_upload_rounded;
+  // Local backup file: export, import, restore the previous copy.
+  static const fileExport = Icons.file_upload_rounded;
+  static const fileImport = Icons.file_download_rounded;
+  static const history = Icons.history_rounded;
   static const lockOutline = Icons.lock_outline_rounded;
   static const code = Icons.code_rounded;
   static const workOutline = Icons.work_outline_rounded;

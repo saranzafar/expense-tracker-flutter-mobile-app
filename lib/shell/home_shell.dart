@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 
 import '../core/glass.dart';
 import '../core/haptics.dart';
@@ -485,7 +484,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
     // Fix for the launch race: back up the moment silent sign-in lands (the
     // previous one-shot launch call ran while the account was still null).
-    ref.listen<GoogleSignInAccount?>(googleAuthProvider, (prev, next) {
+    ref.listen<GoogleLink?>(googleAuthProvider, (prev, next) {
       if (prev == null && next != null) {
         ref.read(backupRepoProvider).autoBackupIfDue();
       }
