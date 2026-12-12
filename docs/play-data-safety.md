@@ -1,4 +1,4 @@
-# Play Console — Data safety answers (v1.1.0)
+# Play Console — Data safety answers (v2.1.0)
 
 Answers for Play Console → App content → Data safety. They match
 [privacy-policy.md](privacy-policy.md). Re-check against the form wording when
@@ -35,6 +35,8 @@ with flutter_secure_storage (Android Keystore). Play defines collection as data
 transmitted off the device, and these values only go to our own sign-in server
 when the user switches to that account, which is the same email / user id
 already declared above. No new data type is added to the form.
+
+**New in 2.1, none of it collected.** Deleted items stay in an on-device recycle bin for 30 days (and in the optional Drive backup until they expire or the bin is emptied). Reminders and loan alerts are local notifications with no server. Reports, statements and backup files are user-initiated file exports or shares, sent only where the user chooses. The app declares `POST_NOTIFICATIONS` (runtime) and `RECEIVE_BOOT_COMPLETED`, and no exact-alarm permission. File picking uses the system picker, so there is no storage permission. No new data type is added to the form.
 
 Notes for the form:
 
