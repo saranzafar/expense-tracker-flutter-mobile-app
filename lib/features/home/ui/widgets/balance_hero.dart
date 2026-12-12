@@ -53,7 +53,7 @@ class BalanceHero extends ConsumerWidget {
         scale: AppMotion.pressCard,
         onTap: () => showBalanceBreakdown(context),
         child: Container(
-          decoration: groupedCardDecoration(p),
+          decoration: groupedCardDecoration(p).copyWith(color: p.heroTint),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
