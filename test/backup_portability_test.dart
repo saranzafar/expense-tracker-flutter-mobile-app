@@ -433,8 +433,8 @@ void main() {
           'CREATE TABLE categories (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL, emoji TEXT)');
       raw.execute("INSERT INTO categories VALUES ('c1', 'Food', 1777723200, '🍕')");
       raw.execute(
-          'CREATE TABLE trash (id TEXT PRIMARY KEY, payload TEXT, deleted_at INTEGER)');
-      raw.execute("INSERT INTO trash VALUES ('t1', '{}', 1)");
+          'CREATE TABLE future_feature (id TEXT PRIMARY KEY, payload TEXT, deleted_at INTEGER)');
+      raw.execute("INSERT INTO future_feature VALUES ('t1', '{}', 1)");
       raw.execute('PRAGMA user_version = 99');
       raw.dispose();
       final report = await svc.importBytes(
