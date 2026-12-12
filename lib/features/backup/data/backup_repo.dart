@@ -1,19 +1,24 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import 'backup_format.dart';
 import 'backup_prefs.dart';
+import 'backup_service.dart';
 import 'drive_client.dart';
 import 'google_auth.dart';
 
 enum BackupOutcome { success, notSignedIn, networkError, alreadyRunning, quotaExceeded, remoteNewer, unknownError }
-enum RestoreOutcome { success, notSignedIn, notFound, schemaTooNew, networkError, unknownError }
+
+/// [readerTooOld]: the file asks for a newer backup format than this build
+/// reads. [invalidFile]: not a backup, or damaged. Neither touched any data.
+enum RestoreOutcome { success, notSignedIn, notFound, readerTooOld, invalidFile, networkError, unknownError }
 
 class BackupResult {
   final BackupOutcome outcome;
@@ -24,7 +29,8 @@ class BackupResult {
 class RestoreResult {
   final RestoreOutcome outcome;
   final String? message;
-  const RestoreResult(this.outcome, [this.message]);
+  final ImportReport? report;
+  const RestoreResult(this.outcome, [this.message, this.report]);
 }
 
 class BackupRepo {
@@ -35,11 +41,19 @@ class BackupRepo {
   DriveClient _client() =>
       DriveClient(_ref.read(googleAuthProvider.notifier).driveHeaders);
 
-  Future<RemoteBackupInfo?> findLatest() async {
-    final account = _ref.read(googleAuthProvider);
-    if (account == null) return null;
+  BackupService get _service => BackupService(_ref.read(databaseProvider));
+
+  Future<Directory> _docs() => getApplicationDocumentsDirectory();
+
+  /// The best backup in Drive (JSON, else previous, else legacy SQLite).
+  Future<RemoteBackupInfo?> findLatest() async => (await findAll())?.best;
+
+  /// Every backup slot in Drive, or null when Drive is not connected or cannot
+  /// be reached.
+  Future<RemoteBackups?> findAll() async {
+    if (_ref.read(googleAuthProvider) == null) return null;
     try {
-      return await _client().findBackup();
+      return await _client().listBackups();
     } catch (_) {
       return null;
     }
@@ -50,31 +64,48 @@ class BackupRepo {
   }
 
   Future<BackupResult> _doBackup() async {
-    final account = _ref.read(googleAuthProvider);
-    if (account == null) return const BackupResult(BackupOutcome.notSignedIn);
-
-    final db = _ref.read(databaseProvider);
-    final dir = await getApplicationDocumentsDirectory();
-    final snapshot = File(p.join(dir.path, 'xpense-snapshot.sqlite'));
-    if (snapshot.existsSync()) {
-      try {
-        snapshot.deleteSync();
-      } catch (_) {}
+    if (_ref.read(googleAuthProvider) == null) {
+      return const BackupResult(BackupOutcome.notSignedIn);
     }
-
+    final db = _ref.read(databaseProvider);
+    final dir = await _docs();
     try {
-      await db.snapshotTo(snapshot.path);
-      final bytes = await snapshot.readAsBytes();
-      final recordCount = await db.countRecords();
+      final client = _client();
       final pkg = await PackageInfo.fromPlatform();
-      final metadata = BackupMetadata(
-        schemaVersion: db.schemaVersion,
-        createdAt: DateTime.now(),
-        recordCount: recordCount,
+      final now = DateTime.now();
+      final settings = _snapshotSettings();
+      final recordCount = await db.countRecords();
+      final json = await _service.exportJson(
+        settings: settings,
         appVersion: pkg.version,
-        settings: _snapshotSettings(),
+        now: now,
       );
-      await _client().uploadOrUpdate(bytes, metadata);
+      final sqlite = await _service.exportSqlite(dir);
+      final existing = await client.listBackups();
+      await client.upload(
+        json: json,
+        jsonMeta: BackupMetadata(
+          schemaVersion: db.schemaVersion,
+          createdAt: now,
+          recordCount: recordCount,
+          appVersion: pkg.version,
+          formatVersion: kBackupFormatVersion,
+        ),
+        rotate: shouldRotate(
+          existing.latest,
+          now: now,
+          appVersion: pkg.version,
+          schemaVersion: db.schemaVersion,
+        ),
+        legacySqlite: sqlite,
+        legacyMeta: BackupMetadata(
+          schemaVersion: kLegacySchemaTag,
+          createdAt: now,
+          recordCount: recordCount,
+          appVersion: pkg.version,
+          settings: settings,
+        ),
+      );
       await _ref.read(backupPrefsProvider.notifier).markBackupNow();
       return const BackupResult(BackupOutcome.success);
     } on DriveAuthRequired {
@@ -87,65 +118,22 @@ class BackupRepo {
         return BackupResult(BackupOutcome.quotaExceeded, msg);
       }
       return BackupResult(BackupOutcome.unknownError, msg);
-    } finally {
-      try {
-        if (snapshot.existsSync()) snapshot.deleteSync();
-      } catch (_) {}
     }
   }
 
-  Future<RestoreResult> restoreFromDrive() async {
-    final account = _ref.read(googleAuthProvider);
-    if (account == null) {
+  /// Restores from Drive. [previous] reads the rotated-out copy instead of the
+  /// newest one. Nothing is refused for being from a newer app: only a file
+  /// whose format the reader cannot parse (see [BackupTooNewException]).
+  Future<RestoreResult> restoreFromDrive({bool previous = false}) async {
+    if (_ref.read(googleAuthProvider) == null) {
       return const RestoreResult(RestoreOutcome.notSignedIn);
     }
     try {
-      final client = _client();
-      final info = await client.findBackup();
-      if (info == null) {
-        return const RestoreResult(RestoreOutcome.notFound);
-      }
-      final db = _ref.read(databaseProvider);
-      final localSchema = db.schemaVersion;
-      final remoteSchema = info.metadata?.schemaVersion ?? localSchema;
-      if (remoteSchema > localSchema) {
-        return const RestoreResult(RestoreOutcome.schemaTooNew,
-            'Backup was created with a newer app version.');
-      }
-
-      final bytes = await client.download(info.fileId);
-      final dir = await getApplicationDocumentsDirectory();
-      final staging = File(p.join(dir.path, 'xpense-restore.sqlite'));
-      await staging.writeAsBytes(bytes, flush: true);
-
-      // Close current DB, then atomically swap.
-      await db.close();
-      final live = File(p.join(dir.path, 'xpense.sqlite'));
-      if (live.existsSync()) {
-        try {
-          live.deleteSync();
-        } catch (_) {}
-      }
-      // Drop the old write-ahead-log siblings too. If left behind, SQLite can
-      // replay a stale WAL on top of the freshly restored file and corrupt it.
-      for (final ext in const ['-wal', '-shm']) {
-        final sibling = File('${live.path}$ext');
-        if (sibling.existsSync()) {
-          try {
-            sibling.deleteSync();
-          } catch (_) {}
-        }
-      }
-      await staging.rename(live.path);
-
-      // Bring back the user's settings (currency, theme, …) from the backup.
-      await _applySettings(info.metadata?.settings);
-
-      // Re-create the DB and rebuild every provider that reads from it so the
-      // restored data shows immediately — no app restart needed.
-      _ref.invalidate(databaseProvider);
-      await _ref.read(backupPrefsProvider.notifier).setRemoteNewer(false);
-      return const RestoreResult(RestoreOutcome.success);
+      final all = await _client().listBackups();
+      final info = previous ? all.previous : all.best;
+      if (info == null) return const RestoreResult(RestoreOutcome.notFound);
+      final bytes = await _client().download(info.fileId);
+      return await _import(bytes, settingsFallback: info.metadata?.settings);
     } on DriveAuthRequired {
       return const RestoreResult(RestoreOutcome.notSignedIn);
     } on SocketException catch (e) {
@@ -153,6 +141,51 @@ class BackupRepo {
     } catch (e) {
       return RestoreResult(RestoreOutcome.unknownError, e.toString());
     }
+  }
+
+  /// The portable JSON backup of this device, for Export and Share.
+  Future<Uint8List> exportBytes() async {
+    final pkg = await PackageInfo.fromPlatform();
+    return _service.exportJson(
+      settings: _snapshotSettings(),
+      appVersion: pkg.version,
+      now: DateTime.now(),
+    );
+  }
+
+  /// Restores from a file the user picked: JSON, or a `.sqlite` from any
+  /// version of the app.
+  Future<RestoreResult> importBytes(Uint8List bytes) async {
+    try {
+      return await _import(bytes);
+    } catch (e) {
+      return RestoreResult(RestoreOutcome.unknownError, e.toString());
+    }
+  }
+
+  Future<RestoreResult> _import(
+    Uint8List bytes, {
+    Map<String, dynamic>? settingsFallback,
+  }) async {
+    final ImportReport report;
+    try {
+      report = await _service.importBytes(
+        bytes,
+        safetyDir: await _docs(),
+        settingsFallback: settingsFallback,
+      );
+    } on BackupTooNewException catch (e) {
+      return RestoreResult(RestoreOutcome.readerTooOld, e.message);
+    } on BackupFormatException catch (e) {
+      return RestoreResult(RestoreOutcome.invalidFile, e.message);
+    }
+    // Bring back the user's settings (currency, theme, ...) from the backup.
+    await _applySettings(report.settings);
+    // Rebuild every provider that reads from the database so the restored data
+    // shows immediately, with no app restart.
+    _ref.invalidate(databaseProvider);
+    await _ref.read(backupPrefsProvider.notifier).setRemoteNewer(false);
+    return RestoreResult(RestoreOutcome.success, null, report);
   }
 
   /// Current app settings, serialized for inclusion in a backup.

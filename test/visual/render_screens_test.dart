@@ -233,7 +233,11 @@ Future<void> _seed(AppDatabase db) async {
 /// Only the calls the sign-in drawer makes before the code step.
 class _FakeAccountRepo implements AccountRepo {
   @override
-  Future<bool> signInWithGoogle() async => false;
+  Future<bool> signInWithGoogle({
+    bool alsoDrive = false,
+    void Function(String email, String? displayName)? onDriveConnected,
+  }) async =>
+      false;
 
   @override
   Future<void> sendEmailCode(String email) async {}

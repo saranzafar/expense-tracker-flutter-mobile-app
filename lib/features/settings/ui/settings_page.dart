@@ -467,13 +467,16 @@ class _BackupSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final google = ref.watch(googleAuthProvider);
     final prefs = ref.watch(backupPrefsProvider);
-    final connected = google != null;
+    final status = ref.watch(driveStatusProvider);
+    final connected = google != null && status == DriveStatus.connected;
     final on = connected && prefs.enabled;
     final last = prefs.lastBackupAt;
 
     void open() => AppRoute.push<void>(context, const BackupPage());
 
-    final detail = !connected
+    final detail = status == DriveStatus.needsReconnect
+        ? 'Google Drive · reconnect needed'
+        : !connected
         ? 'Google Drive · not connected'
         : !prefs.enabled
         ? 'Auto-backup off'
