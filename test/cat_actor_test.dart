@@ -92,15 +92,11 @@ void main() {
         final box = actor.hitRect;
         for (final k in world.keepOuts) {
           if (box.overlaps(k)) {
-            fail('seed ' + seed.toString() + ' step ' + i.toString() + ' ' +
-                (actor.current?.name ?? '') + ' clip ' + actor.pose.clip +
-                ' box ' + box.toString() + ' over ' + k.toString());
+            fail('seed $seed step $i ${actor.current?.name} clip ${actor.pose.clip} box $box over $k');
           }
         }
         if (box.left < 0) {
-          fail('left ' + box.left.toString() + ' seed ' + seed.toString() + ' step ' + i.toString() + ' ' +
-              (actor.current?.name ?? '') + ' ' + actor.pose.clip + ' f' + actor.pose.frame.toString() +
-              ' flip ' + actor.pose.flip.toString() + ' pos ' + actor.position.toString() + ' anim ' + actor.animating.toString());
+          fail('left ${box.left} seed $seed step $i ${actor.current?.name} ${actor.pose.clip} f${actor.pose.frame} flip ${actor.pose.flip} pos ${actor.position}');
         }
         expect(box.right, lessThanOrEqualTo(world.size.width));
         expect(box.bottom, lessThanOrEqualTo(world.size.height));

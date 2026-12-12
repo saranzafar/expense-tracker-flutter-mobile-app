@@ -12,6 +12,9 @@ import '../../../../data/screen_common.dart';
 import '../../../../data/settings_repo.dart';
 import '../../../account/data/account_providers.dart';
 import '../../../groups/data/group_providers.dart';
+import '../../../cat/data/cat_emotions.dart' show CatPerchKind;
+import '../../../cat/data/cat_world.dart' show CatPlacement;
+import '../../../cat/ui/cat_perch.dart';
 import '../../../shared/stat_tile.dart';
 import '../../data/home_providers.dart';
 import '../home_nav.dart';
@@ -86,7 +89,10 @@ class _IncomeTile extends ConsumerWidget {
     final currency = ref.watch(currencyProvider);
     final hidden = ref.watch(balanceHiddenProvider);
     final month = _monthAbbr.format(now);
-    return StatTile(
+    return CatPerch(
+      kind: CatPerchKind.tile,
+      placement: CatPlacement.topEdge,
+      child: StatTile(
       label: 'Income · $month',
       value: hidden ? kHiddenAmountMask : formatMoney(income, currency),
       note: count == 0
@@ -98,6 +104,7 @@ class _IncomeTile extends ConsumerWidget {
       },
       semanticLabel:
           'Income this month, ${hidden ? 'hidden' : formatMoney(income, currency)}. Opens income in Activity',
+    ),
     );
   }
 }
@@ -119,13 +126,17 @@ class _SpentTile extends ConsumerWidget {
     final note = change == null
         ? 'See where it went'
         : '${change >= 0 ? '+' : '−'}${(change.abs() * 100).round()}% vs $prevMonth pace';
-    return StatTile(
+    return CatPerch(
+      kind: CatPerchKind.tile,
+      placement: CatPlacement.topEdge,
+      child: StatTile(
       label: 'Spent · ${_monthAbbr.format(now)}',
       value: hidden ? kHiddenAmountMask : formatMoney(spent, currency),
       note: note,
       onTap: () => openInsights(context),
       semanticLabel:
           'Spent this month, ${hidden ? 'hidden' : formatMoney(spent, currency)}. $note. Opens Insights',
+    ),
     );
   }
 }

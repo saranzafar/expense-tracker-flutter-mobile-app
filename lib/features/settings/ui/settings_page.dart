@@ -20,6 +20,7 @@ import '../../backup/data/backup_prefs.dart';
 import '../../backup/data/google_auth.dart';
 import '../../backup/ui/backup_page.dart';
 import '../../groups/data/group_providers.dart';
+import '../../cat/ui/cat_settings_section.dart';
 import '../../shared/app_dialogs.dart';
 import '../../shared/app_list_row.dart';
 import '../../shared/category_glyph.dart';
@@ -55,6 +56,8 @@ class SettingsPage extends ConsumerWidget {
             const _ProfileCard(),
             _gap,
             const _AppearanceSection(),
+            _gap,
+            const CatCompanionSection(),
             _gap,
             const _MoneySection(),
             if (groupsOn) ...[

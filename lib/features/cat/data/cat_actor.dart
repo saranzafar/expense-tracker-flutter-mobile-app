@@ -183,7 +183,8 @@ class CatActor {
           clip: 'sit',
           frame: manifest.clip('sit').introFrames,
           flip: !_faceRight,
-          anchor: _pos);
+          anchor: _pos,
+        );
 
   // ───────────────────────────── geometry ─────────────────────────────
 
@@ -272,10 +273,23 @@ class CatActor {
 
   // ───────────────────────────── planning ─────────────────────────────
 
-  _Run _intro(CatClip c, bool flip, {double rate = 1, bool reverse = false, List<_Run> exit = const [], CatHub? exitHub}) {
+  _Run _intro(
+    CatClip c,
+    bool flip, {
+    double rate = 1,
+    bool reverse = false,
+    List<_Run> exit = const [],
+    CatHub? exitHub,
+  }) {
     final n = c.introFrames;
-    return _Run(c.name, [for (var i = 0; i < n; i++) reverse ? n - 1 - i : i],
-        fps: c.introFps * rate, flip: flip, exit: exit, exitHub: exitHub);
+    return _Run(
+      c.name,
+      [for (var i = 0; i < n; i++) reverse ? n - 1 - i : i],
+      fps: c.introFps * rate,
+      flip: flip,
+      exit: exit,
+      exitHub: exitHub,
+    );
   }
 
   void _toHub(_Plan p, CatHub want) {
@@ -297,16 +311,21 @@ class CatActor {
     p.add(_intro(turn, flip));
   }
 
-  static bool _goesSideways(Offset a, Offset b) => (b.dx - a.dx).abs() > .35 * (b.dy - a.dy).abs();
+  static bool _goesSideways(Offset a, Offset b) =>
+      (b.dx - a.dx).abs() > .35 * (b.dy - a.dy).abs();
 
   void _walk(_Plan p, List<Offset> path, double rate) {
     if (path.length < 2) return;
     final walk = manifest.clip('walk');
     _toHub(p, CatHub.stand);
-    if (_goesSideways(path[0], path[1])) _faceTowards(p, path[1].dx > path[0].dx);
+    if (_goesSideways(path[0], path[1])) {
+      _faceTowards(p, path[1].dx > path[0].dx);
+    }
     final startFlip = !p.face;
     final outro = _intro(walk, startFlip, reverse: true, rate: rate);
-    p.add(_intro(walk, startFlip, rate: rate, exit: [outro], exitHub: CatHub.stand));
+    p.add(
+      _intro(walk, startFlip, rate: rate, exit: [outro], exitHub: CatHub.stand),
+    );
     var len = 0.0;
     for (var i = 1; i < path.length; i++) {
       len += (path[i] - path[i - 1]).distance;
@@ -320,7 +339,10 @@ class CatActor {
       }
     }
     p.pos = path.last;
-    p.add(_Run('walk', [for (var i = 0; i < walk.loopFrames; i++) walk.introFrames + i],
+    p.add(
+      _Run(
+        'walk',
+        [for (var i = 0; i < walk.loopFrames; i++) walk.introFrames + i],
         fps: walk.loopFps * rate,
         flip: startFlip,
         cycle: true,
@@ -328,7 +350,9 @@ class CatActor {
         path: path,
         speed: speed,
         exit: [outro],
-        exitHub: CatHub.stand));
+        exitHub: CatHub.stand,
+      ),
+    );
     p.add(outro);
   }
 
@@ -369,17 +393,30 @@ class CatActor {
       }
     }
     final fps = c.loopFps * e.rate;
-    final hold = c.loopMode == CatLoopMode.loop ? e.hold : math.min(e.hold, 3.0);
+    final hold = c.loopMode == CatLoopMode.loop
+        ? e.hold
+        : math.min(e.hold, 3.0);
     final cycles = math.max(1, (hold * fps / seq.length).ceil());
-    return _Run(c.name, seq,
-        fps: fps, flip: flip, cycle: true, duration: cycles * seq.length / fps, exit: exit, exitHub: exit.isEmpty ? null : c.hubIn);
+    return _Run(
+      c.name,
+      seq,
+      fps: fps,
+      flip: flip,
+      cycle: true,
+      duration: cycles * seq.length / fps,
+      exit: exit,
+      exitHub: exit.isEmpty ? null : c.hubIn,
+    );
   }
 
   // ───────────────────────────── perches ─────────────────────────────
 
   /// Stand points (anchor, face-left, kind) where [clip] fits, preferred kind
   /// first, the rest shuffled so the cat roams.
-  List<(Offset, bool, CatPerchKind)> _candidates(String clip, CatPerchKind? want) {
+  List<(Offset, bool, CatPerchKind)> _candidates(
+    String clip,
+    CatPerchKind? want,
+  ) {
     final out = <(Offset, bool, CatPerchKind)>[];
     const gap = 6.0;
     final b = world.bounds;
@@ -389,7 +426,9 @@ class CatActor {
         double x, y;
         switch (s.placement) {
           case CatPlacement.rightOf:
-            if (!flip) continue; // sits right of the figures, looks left at them
+            if (!flip) {
+              continue; // sits right of the figures, looks left at them
+            }
             x = s.rect.right + gap - fp.rect.left;
             y = s.rect.bottom;
           case CatPlacement.leftOf:
@@ -447,7 +486,8 @@ class CatActor {
   }
 
   /// Is the cat's current frame still clear of every amount?
-  bool get spotIsClear => !overlapsKeepOut() && world.clearAt(_pos, _fp(pose.clip, pose.flip));
+  bool get spotIsClear =>
+      !overlapsKeepOut() && world.clearAt(_pos, _fp(pose.clip, pose.flip));
 
   /// Choose and start the next thing. [hour] is the local hour.
   void think({required int hour}) {
@@ -483,7 +523,8 @@ class CatActor {
 
     final clipName = e.clip == 'walk' ? 'sit' : e.clip;
     final fpHere = _fp(clipName, !face);
-    final needMove = e.walks ||
+    final needMove =
+        e.walks ||
         (e.perch != null && perch != e.perch) ||
         !world.clearAt(_pos, fpHere);
     if (needMove) {
@@ -499,7 +540,8 @@ class CatActor {
         _walk(p, path, e.walks ? e.rate : 1);
         perch = cand.$3;
         // Arrive looking where the perch wants (a turn in place if needed).
-        final sitting = clipName == 'sit' || manifest.clip(clipName).hubIn == CatHub.sit;
+        final sitting =
+            clipName == 'sit' || manifest.clip(clipName).hubIn == CatHub.sit;
         if (!e.walks && sitting) _faceTowards(p, !cand.$2);
         break;
       }
@@ -547,12 +589,19 @@ class CatActor {
     _runs.removeAt(0);
     _hub = r.exit.isEmpty ? r.hubAfter : (r.exitHub ?? r.hubAfter);
     if (!r.isWalk) _faceRight = r.faceAfter;
-    if (r.isWalk) _stepWalk(r); // lands on the end of the path, or where it was cut short
+    if (r.isWalk) {
+      _stepWalk(r); // lands on the end of the path, or where it was cut short
+    }
     if (_runs.isEmpty) {
       _pendingExit = r.exit;
       final posed = r.exit.isNotEmpty && !r.isWalk;
       _still = posed
-          ? CatPose(clip: r.clip, frame: r.cycle ? r.seq.first : r.seq.last, flip: r.flip, anchor: _pos)
+          ? CatPose(
+              clip: r.clip,
+              frame: r.cycle ? r.seq.first : r.seq.last,
+              flip: r.flip,
+              anchor: _pos,
+            )
           : _hubPose();
     }
   }

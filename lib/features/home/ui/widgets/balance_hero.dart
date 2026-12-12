@@ -12,6 +12,9 @@ import '../../../../core/theme.dart';
 import '../../../../core/widgets/rolling_money.dart' show kHiddenAmountMask;
 import '../../../../data/providers.dart';
 import '../../../../data/settings_repo.dart';
+import '../../../cat/data/cat_emotions.dart' show CatPerchKind;
+import '../../../cat/data/cat_world.dart' show CatPlacement;
+import '../../../cat/ui/cat_perch.dart';
 import '../../../shared/family_drawer.dart';
 import '../../../shared/grouped_section.dart';
 import '../../../shared/large_title_scaffold.dart';
@@ -52,7 +55,10 @@ class BalanceHero extends ConsumerWidget {
       child: PressScale(
         scale: AppMotion.pressCard,
         onTap: () => showBalanceBreakdown(context),
-        child: Container(
+        child: CatPerch(
+          kind: CatPerchKind.top,
+          placement: CatPlacement.topEdge,
+          child: Container(
           decoration: groupedCardDecoration(p),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -89,10 +95,15 @@ class BalanceHero extends ConsumerWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: AppRollingMoney(
-                    minor: balance,
-                    style: AppTextStyles.heroMoney,
-                    semanticsPrefix: 'Available balance',
+                  // The gutter beside the digits is the cat's favourite seat.
+                  child: CatPerch(
+                    kind: CatPerchKind.balance,
+                    placement: CatPlacement.rightOf,
+                    child: AppRollingMoney(
+                      minor: balance,
+                      style: AppTextStyles.heroMoney,
+                      semanticsPrefix: 'Available balance',
+                    ),
                   ),
                 ),
               ),
@@ -129,6 +140,7 @@ class BalanceHero extends ConsumerWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

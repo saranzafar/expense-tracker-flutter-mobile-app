@@ -32,22 +32,26 @@ class CatClip {
   }) : footprint = _union(boxes);
 
   factory CatClip.fromJson(String name, Map<String, dynamic> j) => CatClip(
-        name: name,
-        frames: j['frames'] as int,
-        introFrames: j['introFrames'] as int,
-        loopFrames: j['loopFrames'] as int,
-        introFps: (j['introFps'] as num).toDouble(),
-        loopFps: (j['loopFps'] as num).toDouble(),
-        loopMode: CatLoopMode.values.byName(j['loopMode'] as String),
-        hubIn: CatHub.values.byName(j['hubIn'] as String),
-        hubOut: CatHub.values.byName(j['hubOut'] as String),
-        cols: j['cols'] as int,
-        boxes: [
-          for (final b in j['boxes'] as List)
-            Rect.fromLTWH((b[0] as num).toDouble(), (b[1] as num).toDouble(),
-                (b[2] as num).toDouble(), (b[3] as num).toDouble()),
-        ],
-      );
+    name: name,
+    frames: j['frames'] as int,
+    introFrames: j['introFrames'] as int,
+    loopFrames: j['loopFrames'] as int,
+    introFps: (j['introFps'] as num).toDouble(),
+    loopFps: (j['loopFps'] as num).toDouble(),
+    loopMode: CatLoopMode.values.byName(j['loopMode'] as String),
+    hubIn: CatHub.values.byName(j['hubIn'] as String),
+    hubOut: CatHub.values.byName(j['hubOut'] as String),
+    cols: j['cols'] as int,
+    boxes: [
+      for (final b in j['boxes'] as List)
+        Rect.fromLTWH(
+          (b[0] as num).toDouble(),
+          (b[1] as num).toDouble(),
+          (b[2] as num).toDouble(),
+          (b[3] as num).toDouble(),
+        ),
+    ],
+  );
 
   final String name;
   final int frames;
@@ -71,7 +75,10 @@ class CatClip {
       Rect.fromLTWH((frame % cols) * cell, (frame ~/ cols) * cell, cell, cell);
 
   static Rect _union(List<Rect> boxes) {
-    var l = double.infinity, t = double.infinity, r = -double.infinity, b = -double.infinity;
+    var l = double.infinity,
+        t = double.infinity,
+        r = -double.infinity,
+        b = -double.infinity;
     for (final x in boxes) {
       l = math.min(l, x.left);
       t = math.min(t, x.top);

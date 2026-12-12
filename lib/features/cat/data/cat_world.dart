@@ -44,7 +44,12 @@ class CatFootprint {
 
 /// Footprint of [clip] relative to the anchor, at draw scale [scale]. A
 /// mirrored (left-facing) cat flips about the anchor's x.
-CatFootprint footprintFor(CatManifest m, CatClip clip, {required double scale, required bool flip}) {
+CatFootprint footprintFor(
+  CatManifest m,
+  CatClip clip, {
+  required double scale,
+  required bool flip,
+}) {
   final f = clip.footprint;
   var l = (f.left - m.anchor.dx) * scale;
   var r = (f.right - m.anchor.dx) * scale;
@@ -82,7 +87,10 @@ class CatWorld {
   /// Does a cat with [fp] standing at [anchor] clear every amount and stay on screen?
   bool clearAt(Offset anchor, CatFootprint fp) {
     final r = fp.at(anchor);
-    if (r.left < 0 || r.right > size.width || r.top < 0 || r.bottom > size.height) {
+    if (r.left < 0 ||
+        r.right > size.width ||
+        r.top < 0 ||
+        r.bottom > size.height) {
       return false;
     }
     for (final k in keepOuts) {
@@ -160,12 +168,19 @@ class CatNav {
     final b = world.bounds;
     final cols = (b.width / cellSize).ceil() + 1;
     final rows = (b.height / cellSize).ceil() + 1;
-    Offset pt(int c, int r) => Offset(b.left + c * cellSize, b.top + r * cellSize);
+    Offset pt(int c, int r) =>
+        Offset(b.left + c * cellSize, b.top + r * cellSize);
     int cOf(double x) => ((x - b.left) / cellSize).round().clamp(0, cols - 1);
     int rOf(double y) => ((y - b.top) / cellSize).round().clamp(0, rows - 1);
 
-    final free = List<bool>.generate(cols * rows, (i) => isFree(pt(i % cols, i ~/ cols)));
-    final sc = cOf(from.dx), sr = rOf(from.dy), gc = cOf(to.dx), gr = rOf(to.dy);
+    final free = List<bool>.generate(
+      cols * rows,
+      (i) => isFree(pt(i % cols, i ~/ cols)),
+    );
+    final sc = cOf(from.dx),
+        sr = rOf(from.dy),
+        gc = cOf(to.dx),
+        gr = rOf(to.dy);
     final start = sr * cols + sc, goal = gr * cols + gc;
     free[start] = true;
     free[goal] = true;
@@ -192,7 +207,11 @@ class CatNav {
           if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
           final n = nr * cols + nc;
           if (!free[n]) continue;
-          if (dr != 0 && dc != 0 && (!free[r * cols + nc] || !free[nr * cols + c])) continue;
+          if (dr != 0 &&
+              dc != 0 &&
+              (!free[r * cols + nc] || !free[nr * cols + c])) {
+            continue;
+          }
           if (!segmentFree(pt(c, r), pt(nc, nr))) continue;
           final cost = g[i] + (dr != 0 && dc != 0 ? math.sqrt2 : 1) * cellSize;
           if (cost < g[n]) {
@@ -230,13 +249,22 @@ class CatNav {
 /// Entries hold a rect getter rather than a rect: Home scrolls, so a rect
 /// captured at build time is stale by the time the cat wants to walk.
 class PerchRegistry {
+  /// The one registry the app uses; widgets register here and the layer reads it.
+  static final PerchRegistry shared = PerchRegistry();
+
   final Map<Object, Rect? Function()> _keepOuts = {};
-  final Map<Object, (CatPerchKind, CatPlacement, Rect? Function())> _perches = {};
+  final Map<Object, (CatPerchKind, CatPlacement, Rect? Function())> _perches =
+      {};
 
-  void addKeepOut(Object owner, Rect? Function() rect) => _keepOuts[owner] = rect;
+  void addKeepOut(Object owner, Rect? Function() rect) =>
+      _keepOuts[owner] = rect;
 
-  void addPerch(Object owner, CatPerchKind kind, CatPlacement placement, Rect? Function() rect) =>
-      _perches[owner] = (kind, placement, rect);
+  void addPerch(
+    Object owner,
+    CatPerchKind kind,
+    CatPlacement placement,
+    Rect? Function() rect,
+  ) => _perches[owner] = (kind, placement, rect);
 
   void remove(Object owner) {
     _keepOuts.remove(owner);
@@ -247,12 +275,12 @@ class PerchRegistry {
 
   /// Keep-out rects in global coordinates (null getters and hidden ones skipped).
   List<Rect> keepOuts() => [
-        for (final g in _keepOuts.values)
-          if (g() case final Rect r) r,
-      ];
+    for (final g in _keepOuts.values)
+      if (g() case final Rect r) r,
+  ];
 
   List<(CatPerchKind, CatPlacement, Rect)> perches() => [
-        for (final e in _perches.values)
-          if (e.$3() case final Rect r) (e.$1, e.$2, r),
-      ];
+    for (final e in _perches.values)
+      if (e.$3() case final Rect r) (e.$1, e.$2, r),
+  ];
 }

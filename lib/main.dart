@@ -12,6 +12,7 @@ import 'core/glass.dart';
 import 'data/providers.dart';
 import 'data/settings_repo.dart';
 import 'features/backup/data/backup_prefs.dart';
+import 'features/cat/data/cat_prefs.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,6 +26,13 @@ void main() async {
   final displayName = await settingsRepo.readDisplayName();
   final balanceHidden = await settingsRepo.readBalanceHidden();
   final backupPrefs = await backupRepo.read();
+  final catRepo = CatPrefsRepo();
+  final catEnabled = await catRepo.readEnabled();
+  final catSeed = await catRepo.readOrCreateSeed();
+  final catLastSeen = await catRepo.readLastSeen();
+  final catAbsenceHours =
+      catLastSeen == null ? 0.0 : DateTime.now().difference(catLastSeen).inMinutes / 60;
+  await catRepo.writeLastSeen(DateTime.now());
   // Compiled before the first frame so the chrome never pops from flat blur to
   // refracted glass on launch. Failure is non-fatal; the blur path stands in.
   await LiquidGlassProgram.ensureLoaded();
@@ -68,10 +76,20 @@ void main() async {
             .overrideWith(() => _PrefilledBalanceHidden(balanceHidden)),
         backupPrefsProvider
             .overrideWith(() => _PrefilledBackupPrefs(backupPrefs)),
+        catEnabledProvider.overrideWith(() => _PrefilledCatEnabled(catEnabled)),
+        catSeedProvider.overrideWithValue(catSeed),
+        catAbsenceHoursProvider.overrideWithValue(catAbsenceHours),
       ],
       child: const XpenseApp(),
     ),
   );
+}
+
+class _PrefilledCatEnabled extends CatEnabledNotifier {
+  _PrefilledCatEnabled(this.initial);
+  final bool initial;
+  @override
+  bool build() => initial;
 }
 
 class _PrefilledDisplayName extends DisplayNameNotifier {

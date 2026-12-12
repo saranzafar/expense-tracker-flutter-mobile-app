@@ -52,7 +52,13 @@ enum CatEvent {
 enum CatZone { head, back, belly, tail, body }
 
 class CatMood {
-  CatMood(this.affection, this.energy, this.curiosity, this.annoyance, this.trust);
+  CatMood(
+    this.affection,
+    this.energy,
+    this.curiosity,
+    this.annoyance,
+    this.trust,
+  );
 
   double affection;
   double energy;
@@ -64,9 +70,8 @@ class CatMood {
 
   /// The mood as a -1..1 vector, in [CatAxis] order.
   List<double> get vector => [
-        for (final v in [affection, energy, curiosity, annoyance, trust])
-          v * 2 - 1,
-      ];
+    for (final v in [affection, energy, curiosity, annoyance, trust]) v * 2 - 1,
+  ];
 }
 
 /// Extra context for one choice.
@@ -94,14 +99,20 @@ class CatReaction {
 
 class CatBrain {
   CatBrain({required int seed, List<CatEmotion>? emotions})
-      : seed = seed & 0xFFFFFFFF,
-        emotions = emotions ?? kCatEmotions,
-        _rng = CatRng(seed) {
+    : seed = seed & 0xFFFFFFFF,
+      emotions = emotions ?? kCatEmotions,
+      _rng = CatRng(seed) {
     // The personality is drawn first and the choice stream after it, so the
     // same install always has the same temperament.
     stubbornness = .2 + .6 * _rng.next();
     double o() => (_rng.next() - .5) * .2;
-    baseline = CatMood(.55 + o(), .55 + o(), .5 + o(), .15 + o().abs(), .5 + o());
+    baseline = CatMood(
+      .55 + o(),
+      .55 + o(),
+      .5 + o(),
+      .15 + o().abs(),
+      .5 + o(),
+    );
     mood = baseline.copy();
   }
 
@@ -169,10 +180,13 @@ class CatBrain {
   /// Each emotion's probability for [ctx]. Sums to 1.
   List<double> probabilities([CatContext ctx = const CatContext()]) {
     final c = mood.vector;
-    temperature =
-        (.3 + .6 * mood.curiosity - .25 * (1 - mood.energy)).clamp(.2, 1.0);
+    temperature = (.3 + .6 * mood.curiosity - .25 * (1 - mood.energy)).clamp(
+      .2,
+      1.0,
+    );
     final last = _recent.isEmpty ? -1 : _recent.last;
-    final repeated = _recent.length >= 2 &&
+    final repeated =
+        _recent.length >= 2 &&
             _recent[_recent.length - 1] == _recent[_recent.length - 2]
         ? _recent.last
         : -1;
@@ -186,8 +200,13 @@ class CatBrain {
     return [for (final x in ex) x / sum];
   }
 
-  double _score(CatEmotion e, List<double> c, CatContext ctx,
-      {required bool hysteresis, required bool banned}) {
+  double _score(
+    CatEmotion e,
+    List<double> c,
+    CatContext ctx, {
+    required bool hysteresis,
+    required bool banned,
+  }) {
     var s = 0.0;
     for (var i = 0; i < 5; i++) {
       s += e.weights[i] * c[i];
@@ -250,7 +269,12 @@ class CatBrain {
     if (n <= 3) {
       add(affection: .04, energy: .02, curiosity: .02, annoyance: -.01);
     } else {
-      add(affection: -.03, energy: .02, curiosity: .02, annoyance: .1 * (n - 3));
+      add(
+        affection: -.03,
+        energy: .02,
+        curiosity: .02,
+        annoyance: .1 * (n - 3),
+      );
     }
     if (zone == CatZone.belly) add(annoyance: .06 * (.5 + stubbornness));
     if (zone == CatZone.tail) add(annoyance: .1, trust: -.03);
@@ -262,8 +286,9 @@ class CatBrain {
       const options = ['ignoring', 'aloof', 'yawning', 'sulking'];
       final name = options[_rng.nextInt(options.length)];
       return CatReaction(
-          _remember(emotions.firstWhere((e) => e.name == name)),
-          refused: true);
+        _remember(emotions.firstWhere((e) => e.name == name)),
+        refused: true,
+      );
     }
     return CatReaction(select(CatContext(zone: zone)), refused: false);
   }
@@ -273,33 +298,66 @@ class CatBrain {
     switch (event) {
       case CatEvent.recordSaved:
         add(affection: .03, curiosity: .05, energy: .03);
-        return select(const CatContext(
-            only: ['intrigued', 'alert', 'investigating', 'smug', 'proud']));
+        return select(
+          const CatContext(
+            only: ['intrigued', 'alert', 'investigating', 'smug', 'proud'],
+          ),
+        );
       case CatEvent.income:
         add(affection: .12, energy: .1, trust: .04, annoyance: -.05);
-        return select(const CatContext(only: [
-          'delighted', 'playful', 'purring', 'grateful', 'zoomies', 'cuddly',
-          'proud',
-        ]));
+        return select(
+          const CatContext(
+            only: [
+              'delighted',
+              'playful',
+              'purring',
+              'grateful',
+              'zoomies',
+              'cuddly',
+              'proud',
+            ],
+          ),
+        );
       case CatEvent.bigExpense:
         add(affection: -.04, trust: -.05, annoyance: .12);
-        return select(const CatContext(only: [
-          'offended', 'sulking', 'worried', 'aloof', 'grumpy', 'nervous',
-          'hiding',
-        ]));
+        return select(
+          const CatContext(
+            only: [
+              'offended',
+              'sulking',
+              'worried',
+              'aloof',
+              'grumpy',
+              'nervous',
+              'hiding',
+            ],
+          ),
+        );
       case CatEvent.absence:
         // Longer away, more missed; the first touch back is always welcome.
         final k = (hours / 48).clamp(0.0, 1.0);
         add(affection: -.05 * k, energy: -.1 * k, trust: -.05 * k);
         protectNext = true;
-        return select(const CatContext(only: [
-          'lonely', 'missing-you', 'neglected', 'clingy', 'sad', 'begging',
-        ]));
+        return select(
+          const CatContext(
+            only: [
+              'lonely',
+              'missing-you',
+              'neglected',
+              'clingy',
+              'sad',
+              'begging',
+            ],
+          ),
+        );
       case CatEvent.night:
         add(energy: -.3);
-        return select(const CatContext(
+        return select(
+          const CatContext(
             night: true,
-            only: ['asleep', 'dreaming', 'drowsy', 'sleepy', 'yawning']));
+            only: ['asleep', 'dreaming', 'drowsy', 'sleepy', 'yawning'],
+          ),
+        );
     }
   }
 
