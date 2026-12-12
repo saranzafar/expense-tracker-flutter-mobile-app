@@ -24,6 +24,7 @@ import '../../shared/island/island.dart';
 import '../../shared/large_title_scaffold.dart';
 import '../../shared/money.dart';
 import '../../shared/monogram_avatar.dart';
+import '../../shared/receipt/receipt_actions.dart';
 import 'loan_actions.dart';
 
 /// A loan and everything repaid against it.
@@ -199,6 +200,12 @@ class LoanDetailPage extends ConsumerWidget {
       bottomPadding: AppSpacing.xxxl,
       actions: [
         CircleIconButton(
+          icon: AppIcons.share,
+          tooltip: 'Share statement',
+          onPressed: () =>
+              shareLoanStatement(context, ref, loan: loan, payments: payments),
+        ),
+        CircleIconButton(
           icon: AppIcons.edit,
           tooltip: 'Edit loan',
           onPressed: () =>
@@ -278,6 +285,13 @@ class LoanDetailPage extends ConsumerWidget {
                 key: ValueKey(pay.id),
                 payment: pay,
                 lent: lent,
+                onShare: () => shareLoanStatement(
+                  context,
+                  ref,
+                  loan: loan,
+                  payments: payments,
+                  focusPaymentId: pay.id,
+                ),
               );
             },
           ),
@@ -368,16 +382,28 @@ class _Figure extends StatelessWidget {
 }
 
 class _RepaymentRow extends ConsumerWidget {
-  const _RepaymentRow({super.key, required this.payment, required this.lent});
+  const _RepaymentRow({
+    super.key,
+    required this.payment,
+    required this.lent,
+    required this.onShare,
+  });
 
   final LoanPayment payment;
   final bool lent;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final note = payment.note?.trim();
     return SwipeActionRow(
+      startAction: SwipeAction(
+        icon: AppIcons.share,
+        label: 'Share',
+        collapsesRow: false,
+        onCommit: onShare,
+      ),
       endAction: SwipeAction(
         icon: AppIcons.delete,
         label: 'Delete',
@@ -394,6 +420,7 @@ class _RepaymentRow extends ConsumerWidget {
               ? (lent ? 'Money back' : 'Paid back')
               : note,
           detail: formatDate(payment.paidAt),
+          onLongPress: onShare,
           trailing: AppMoneyText(
             minor: payment.amountMinor,
             // Cash direction (audit fix #15): money coming back is +, money
