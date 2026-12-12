@@ -33,7 +33,7 @@ class MonthDonutSection extends ConsumerWidget {
 
     // Colours are read here, before any fl_chart object exists: the chart
     // builders must never touch `context` (the known _dependents crash).
-    final shades = [p.label, p.labelSecondary, p.labelTertiary];
+    final shades = [p.chartRamp[0], p.chartRamp[1], p.chartRamp[2]];
     final otherShade = p.hairline;
     final slices = <(String, int, Color)>[
       for (var i = 0; i < m.top.length; i++)

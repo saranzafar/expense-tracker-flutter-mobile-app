@@ -39,7 +39,8 @@ void main() {
       expect(off.textStyle?.color, p.labelTertiary);
 
       final on = buttonMaterial(tester, 'On');
-      expect(on.color, p.label);
+      // r4: the primary button is the mint accent, not ink.
+      expect(on.color, p.primary);
       expect((on.shape! as OutlinedBorder).side, BorderSide.none);
     });
   }
