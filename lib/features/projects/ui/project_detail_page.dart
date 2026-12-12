@@ -10,6 +10,7 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/swipe_action_row.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
+import '../../../data/recycle_bin.dart';
 import '../../../data/screen_common.dart';
 import '../../../data/settings_repo.dart';
 import '../../money/ui/money_common.dart';
@@ -362,7 +363,7 @@ class ProjectDetailPage extends ConsumerWidget {
       island.showSaved(label, tone: IslandTone.income, icon: AppIcons.income);
     } else {
       // deleteProjectPayment removes the mirrored income record too.
-      island.showUndo(label, () => db.deleteProjectPayment(added.id));
+      island.showUndo(label, () => db.deleteProjectPayment(added.id, bin: false));
     }
   }
 
@@ -386,12 +387,20 @@ class ProjectDetailPage extends ConsumerWidget {
       context,
       title: 'Delete project?',
       message:
-          'This deletes the project, all its payments and the income '
-          'records they created.',
+          'The project, its payments and the income records they created '
+          'move to the recycle bin for 30 days.',
     );
     if (!ok) return;
-    await ref.read(databaseProvider).deleteProject(initialProject.id);
+    final db = ref.read(databaseProvider);
+    final island = ref.read(islandProvider.notifier);
+    final binId = await db.deleteProject(initialProject.id);
     if (context.mounted) Navigator.of(context).pop();
+    if (binId != null) {
+      island.showUndo(
+        'Moved to bin · ${initialProject.name}',
+        () => db.restoreFromBin(binId),
+      );
+    }
   }
 }
 
@@ -501,12 +510,12 @@ class _PaymentRow extends ConsumerWidget {
     final db = ref.read(databaseProvider);
     final island = ref.read(islandProvider.notifier);
     final currency = ref.read(currencyProvider);
-    final deleted = await db.deleteProjectPaymentForUndo(payment.id);
-    if (deleted == null) return;
+    final binId = await db.deleteProjectPayment(payment.id);
+    if (binId == null) return;
     final hidden = ref.read(balanceHiddenProvider);
     island.showUndo(
-      'Payment ${maskedMoney(payment.amountMinor, currency, hidden)} deleted',
-      () => db.restoreProjectPayment(deleted),
+      'Moved to bin · Payment ${maskedMoney(payment.amountMinor, currency, hidden)}',
+      () => db.restoreFromBin(binId),
     );
   }
 }

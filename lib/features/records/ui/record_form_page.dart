@@ -20,6 +20,7 @@ import '../../../core/widgets/rolling_money.dart' show kHiddenAmountMask;
 import '../../../core/widgets/sliding_segment.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
+import '../../../data/recycle_bin.dart';
 import '../../../data/settings_repo.dart';
 import '../../account/data/account_providers.dart';
 import '../../groups/data/group_providers.dart';
@@ -705,7 +706,13 @@ class RecordFormModel extends ChangeNotifier {
     final ok = await confirmDestructive(context, title: 'Delete record?');
     if (!ok) return;
     try {
-      await db.deleteRecord(existing!.id);
+      final binId = await db.deleteRecord(existing!.id);
+      if (binId != null) {
+        container.read(islandProvider.notifier).showUndo(
+              'Moved to bin',
+              () => db.restoreFromBin(binId),
+            );
+      }
     } on GroupMirrorLockedException {
       if (context.mounted) await _explainLocked(context, nav, forDelete: true);
       return;
