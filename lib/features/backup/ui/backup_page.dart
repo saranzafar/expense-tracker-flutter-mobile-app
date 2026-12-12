@@ -140,7 +140,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     try {
       await ref.read(googleAuthProvider.notifier).signOut();
       await ref.read(backupPrefsProvider.notifier).setEnabled(false);
-      _island.showInfo(AppIcons.cloudOff, 'Google Drive disconnected');
+      _island.showWarning(AppIcons.cloudOff, 'Google Drive disconnected');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -155,7 +155,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         AppHaptics.success();
         _island.showSaved('Backed up', subtitle: 'Google Drive');
       } else {
-        _island.showInfo(AppIcons.errorOutline, _backupMessage(r));
+        _island.showError(AppIcons.errorOutline, _backupMessage(r));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -166,7 +166,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     final info = await ref.read(backupRepoProvider).findLatest();
     if (!mounted) return;
     if (info == null) {
-      _island.showInfo(AppIcons.cloudOff, 'No backup found in your Drive');
+      _island.showWarning(AppIcons.cloudOff, 'No backup found in your Drive');
       return;
     }
     final ok = await _showRestoreSheet(info);
@@ -182,7 +182,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         AppHaptics.success();
         _island.showSaved('Restored', subtitle: 'From Google Drive');
       } else {
-        _island.showInfo(AppIcons.errorOutline, _restoreMessage(r));
+        _island.showError(AppIcons.errorOutline, _restoreMessage(r));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

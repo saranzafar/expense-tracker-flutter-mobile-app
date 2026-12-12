@@ -518,7 +518,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
           return;
         }
         _exitArmed = true;
-        _island.showInfo(AppIcons.back, 'Press back again to exit');
+        _island.showNeutral(AppIcons.back, 'Press back again to exit');
         _exitTimer?.cancel();
         _exitTimer = Timer(IslandState.infoHold, () {
           if (mounted) _exitArmed = false;

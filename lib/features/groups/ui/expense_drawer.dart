@@ -17,6 +17,7 @@ import '../../shared/app_dialogs.dart';
 import '../../shared/category_glyph.dart';
 import '../../shared/family_drawer.dart';
 import '../../shared/grouped_section.dart';
+import '../../../core/icons.dart';
 import '../../shared/island/island.dart';
 import '../../shared/money.dart';
 import '../../shared/monogram_avatar.dart';
@@ -330,7 +331,8 @@ class _ExpenseActions extends ConsumerWidget {
               AppHaptics.warning();
               await db.deleteGroupExpense(e.id);
               unawaited(sync.drain().then<void>((_) {}, onError: (_) {}));
-              island.showSaved('Deleted for everyone');
+              island.showSaved('Deleted for everyone',
+                  tone: IslandTone.neutral, icon: AppIcons.delete);
               controller.close();
             },
     );
