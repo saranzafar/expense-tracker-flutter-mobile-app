@@ -1,0 +1,3747 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xpense Tracker · colour directions (10 interactive screens)</title>
+<style>
+:root{--font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--pg:#F6F6F8;--pgc:#fff;--pgl:#1C1C1E;--pgl2:#6C6C72;--pgh:rgba(28,28,30,.14)}
+html[data-g=dark]{--pg:#0B0B0D;--pgc:#17171A;--pgl:#ECECEF;--pgl2:#9C9CA3;--pgh:rgba(255,255,255,.16)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--pg);color:var(--pgl);font:15px/1.5 var(--font);font-variant-numeric:tabular-nums;transition:background .25s,color .25s}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.top{position:sticky;top:0;z-index:40;display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 20px;background:color-mix(in srgb,var(--pg) 90%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--pgh)}
+.top b{font-size:15px}.sp{flex:1}
+.seg{display:inline-flex;background:color-mix(in srgb,var(--pgl) 9%,transparent);border-radius:10px;padding:3px;gap:2px}
+.seg button{padding:5px 12px;border-radius:8px;font-size:13px;font-weight:600;color:var(--pgl2)}
+.seg button.on{background:var(--pgc);color:var(--pgl);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.btn{padding:7px 14px;border-radius:10px;background:var(--pgc);border:1px solid var(--pgh);font-weight:600;font-size:13px}
+.btn:active{transform:scale(.97)}
+.btn.dark{background:var(--pgl);color:var(--pg);border-color:transparent}
+.btn[disabled]{opacity:.45;cursor:default}
+.wrap{max-width:1500px;margin:0 auto;padding:0 20px}
+header.h{padding:28px 0 8px}h1{font-size:30px;margin:0 0 6px;letter-spacing:-.02em;line-height:1.15}
+header.h p{margin:0 0 8px;color:var(--pgl2);max-width:880px}
+.note{font-size:13px;color:var(--pgl2)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(372px,1fr));gap:22px;padding:18px 0 80px}
+.ch{min-height:74px}.card{background:var(--pgc);border:1px solid var(--pgh);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px;transition:box-shadow .25s,border-color .25s}
+.card.picked{border-color:var(--pgl);box-shadow:0 0 0 3px var(--pgl)}
+.ch{display:flex;gap:8px;align-items:flex-start}
+.ch .n{flex:none;width:28px;height:28px;border-radius:8px;background:var(--pgl);color:var(--pg);display:grid;place-items:center;font-weight:700;font-size:13px}
+.ch h3{margin:0;font-size:16px;line-height:1.25}.ch small{display:block;color:var(--pgl2);font-size:12.5px;line-height:1.35}
+.cur{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:var(--pgl);color:var(--pg);border-radius:6px;padding:1px 7px;margin-top:3px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.badge{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;border:1px solid var(--pgh)}
+.badge.ok::before{content:"\2713  "}.badge.bad::before{content:"\2717  "}
+.badge.bad{border-color:currentColor}
+.hue{font-size:12px;color:var(--pgl2)}
+.sw{display:flex;gap:0;border-radius:8px;overflow:hidden;border:1px solid var(--pgh);height:22px}
+.sw i{flex:1;display:block}
+.det{font-size:12px;max-height:150px;overflow:auto;border:1px solid var(--pgh);border-radius:10px;padding:6px 10px;display:none}
+.det.on{display:block}.det div{display:flex;justify-content:space-between;gap:8px;padding:1px 0}
+.det .f{font-weight:700}
+.stage{display:flex;flex-direction:column;align-items:center;gap:8px}
+/* ---------- phone ---------- */
+.phone{position:relative;width:300px;height:610px;border-radius:38px;border:7px solid #111;background:var(--canvas);color:var(--label);overflow:hidden;display:flex;flex-direction:column;font-size:13px;line-height:1.35;transition:background .3s,color .3s}
+.big .phone{zoom:1.28}
+.sb{flex:none;height:30px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 22px 2px;font-size:11px;font-weight:600;position:relative;z-index:3}
+.isl{position:absolute;top:7px;left:50%;transform:translate(-50%,0) scale(.35);opacity:0;z-index:6;height:30px;min-width:118px;border-radius:20px;background:#0B0B0D;color:#ECECEF;display:flex;align-items:center;gap:7px;padding:0 13px;font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none;transition:transform .32s cubic-bezier(.23,1,.32,1),opacity .2s}
+.isl.on{transform:translate(-50%,16px) scale(1);opacity:1}
+.isl b{font-size:14px}
+.scr{flex:1;overflow:auto;padding:6px 14px 14px;scrollbar-width:none}.scr::-webkit-scrollbar{display:none}
+.lt{font-size:25px;font-weight:700;letter-spacing:-.02em;line-height:1.2;margin:4px 0 10px;display:flex;justify-content:space-between;align-items:center}
+.av{width:30px;height:30px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--l2)}
+.cardx{background:var(--card);border-radius:18px;padding:13px;box-shadow:0 0 0 .5px var(--hair)}
+.lite .cardx{box-shadow:0 0 0 .5px var(--hair),0 1px 2px rgba(28,28,30,.05)}
+.cap{font-size:11.5px;font-weight:500;color:var(--l2)}
+.hero{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:2px 0 8px}
+.two{display:flex;gap:8px}
+.two>div{flex:1;min-width:0;background:var(--fill);border-radius:12px;padding:8px 10px}.two .amt{white-space:nowrap;font-size:12.5px}
+.amt{font-weight:600;font-size:14px}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+.stack{display:flex;height:10px;border-radius:6px;overflow:hidden;gap:2px;margin:8px 0 6px}
+.stack i{display:block}
+.leg{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:11px;color:var(--l2)}
+.leg span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:4px}
+.sec{font-size:12.5px;font-weight:600;color:var(--l2);margin:16px 4px 6px;display:flex;justify-content:space-between}
+.sec em{font-style:normal;color:var(--acc)}
+.list{background:var(--card);border-radius:16px;box-shadow:0 0 0 .5px var(--hair);overflow:hidden}
+.li{display:flex;align-items:center;gap:10px;padding:9px 12px;min-height:48px}
+.li+.li{border-top:.5px solid var(--hair)}
+.li .t{flex:1;min-width:0}.li .t b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .t small{font-size:11.5px;color:var(--l2)}
+.gl{flex:none;width:34px;height:34px;border-radius:11px;background:var(--fill);display:grid;place-items:center;color:var(--k,var(--label))}
+.gl svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tag{font-size:10.5px;font-weight:700;border-radius:6px;padding:1px 6px;background:var(--fill)}
+.tag.neg{color:var(--neg)}.tag.pos{color:var(--pos)}
+.btnp{display:block;width:100%;height:46px;border-radius:14px;background:var(--primary);color:var(--onp);font-weight:600;font-size:14px;margin-top:12px}
+.btnp:active{transform:scale(.98)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.chip{height:30px;padding:0 12px;border-radius:999px;background:var(--fill);color:var(--label);font-size:12px;font-weight:600}
+.chip.on{background:var(--primary);color:var(--onp)}
+.sgm{display:flex;background:var(--fill);border-radius:11px;padding:3px;margin-bottom:10px}
+.sgm button{flex:1;height:30px;border-radius:9px;font-size:12.5px;font-weight:600;color:var(--l2)}
+.sgm button.on{background:var(--segb);color:var(--label);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.rail{height:6px;border-radius:4px;background:var(--fill);overflow:hidden;margin-top:6px}.rail i{display:block;height:100%;background:var(--primary);border-radius:4px}
+.sm{height:30px;padding:0 12px;border-radius:9px;background:var(--pc);color:var(--onpc);font-size:12px;font-weight:600}
+.dock{flex:none;display:flex;align-items:center;justify-content:space-around;height:62px;padding:0 6px 6px;background:color-mix(in srgb,var(--raised) 88%,transparent);border-top:.5px solid var(--hair);position:relative;z-index:2}
+.dk{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:10px;font-weight:600;color:var(--l2);width:56px;height:48px;justify-content:center}
+.dk svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dk.on{color:var(--acc)}
+.plus{width:48px;height:48px;border-radius:50%;background:var(--brand);color:var(--onbrand);display:grid;place-items:center;margin-top:-10px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.plus:active{transform:scale(.94)}
+.plus svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.42);opacity:0;pointer-events:none;transition:opacity .25s;z-index:4}
+.scrim.on{opacity:1;pointer-events:auto}
+.drw{position:absolute;left:8px;right:8px;bottom:8px;background:var(--raised);border-radius:28px;padding:14px;z-index:5;transform:translateY(110%);transition:transform .38s cubic-bezier(.23,1,.32,1)}
+.drw.on{transform:none}
+.drw .gr{width:34px;height:4px;border-radius:2px;background:var(--l3);margin:0 auto 10px}
+.amtbig{font-size:34px;font-weight:700;text-align:center;margin:6px 0 10px;letter-spacing:-.02em}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.keys span{height:34px;border-radius:10px;background:var(--fillr);display:grid;place-items:center;font-weight:600;font-size:15px}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}.isl{transform:translate(-50%,16px) scale(1)}}
+/* pick panel + compare */
+#pick{position:fixed;right:16px;bottom:16px;width:min(420px,calc(100vw - 32px));max-height:80vh;overflow:auto;background:var(--pgc);color:var(--pgl);border:2px solid var(--pgl);border-radius:18px;padding:16px;z-index:60;display:none;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+#pick.on{display:block}
+#pick h3{margin:0 0 2px;font-size:18px}
+#pick table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12.5px}
+#pick td,#pick th{padding:4px 6px;text-align:left;border-bottom:1px solid var(--pgh)}
+#pick .dot{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-3px;border:1px solid var(--pgh);margin-right:6px}
+#cmp{position:fixed;inset:0;background:var(--pg);z-index:70;display:none;overflow:auto;padding:16px}
+#cmp.on{display:block}
+.cmpg{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.cmpg .card{width:auto}
+.cbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:45;display:none;gap:10px;align-items:center;background:var(--pgl);color:var(--pg);padding:8px 10px 8px 18px;border-radius:999px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.cbar.on{display:flex}.cbar .btn{background:var(--pg);color:var(--pgl)}
+label.ck{display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;cursor:pointer}
+</style></head><body>
+<div class="top">
+ <b>Xpense Tracker · colour directions</b><span class="sp"></span>
+ <span class="note">Global</span>
+ <div class="seg" id="gmode"><button data-m="light" class="on">Light</button><button data-m="dark">Dark</button></div>
+ <label class="ck"><input type="checkbox" id="catsw" checked> Category colours</label>
+ <button class="btn" id="pickbtn" disabled>Show my pick</button>
+</div>
+<div class="wrap">
+<header class="h"><h1>Ten colour directions, one to pick</h1>
+<p><b>#1 is exactly what ships today.</b> Every phone is live: switch tabs, open the "+" drawer, flip light and dark, fire the island messages. Contrast badges are computed with WCAG 2.x against the app's own targets (label 7:1, secondary text 4.5:1, income and overdue colours 4.5:1). Palettes 2 to 10 were generated from a seed with Material 3's HCT colour space; hexes are tuned until they pass. Written analysis: <code>2026-12-12-v2-feedback-research/colour-options.md</code>.</p>
+<p class="note">Untick "Category colours" to see every palette with ink-coloured category glyphs, which is how r3 ships. Tick two "Compare" boxes to view a pair large and side by side.</p></header>
+<div class="grid" id="grid"></div></div>
+<div class="cbar" id="cbar"><span id="cbtxt"></span><button class="btn" id="cbgo">Compare</button><button class="btn" id="cbx">Clear</button></div>
+<div id="cmp"><div class="row"><b style="font-size:18px">Compare</b><span class="sp"></span><button class="btn" id="cmpclose">Close</button></div><div class="cmpg" id="cmpg"></div></div>
+<div id="pick"></div>
+<script>
+const D=[
+ {
+  "id": 1,
+  "key": "current",
+  "name": "Current (r3, as shipped)",
+  "tag": "Current — what ships today",
+  "note": "",
+  "light": {
+   "canvas": "#F2F2F4",
+   "card": "#FFFFFF",
+   "raised": "#FFFFFF",
+   "fill": "#EDEDF0",
+   "label": "#1C1C1E",
+   "labelSecondary": "#6C6C72",
+   "labelTertiary": "#AEAEB2",
+   "hairline": "rgba(28,28,30,.08)",
+   "positive": "#1A7340",
+   "negative": "#C23A2B",
+   "primary": "#1C1C1E",
+   "onPrimary": "#FFFFFF",
+   "accentText": "#1C1C1E",
+   "primaryContainer": "#EDEDF0",
+   "onPrimaryContainer": "#1C1C1E",
+   "brand": "#A4F133",
+   "onBrand": "#1B2600",
+   "chart": [
+    "#1C1C1E",
+    "#48484C",
+    "#6C6C72",
+    "#9A9AA0",
+    "#C7C7CC"
+   ],
+   "cats": [
+    "#1C1C1E",
+    "#1C1C1E",
+    "#1C1C1E",
+    "#1C1C1E",
+    "#1C1C1E",
+    "#1C1C1E",
+    "#1C1C1E",
+    "#1C1C1E"
+   ],
+   "segmentBubble": "#FFFFFF",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 15.22,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 17.01,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 14.56,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 17.01,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 4.67,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.22,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 5.88,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 5.03,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 5.34,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 4.57,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 17.01,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 17.01,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 11.49,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 14.56,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "dark": {
+   "canvas": "#0B0B0D",
+   "card": "#1A1A1D",
+   "raised": "#222226",
+   "fill": "#26262A",
+   "label": "#ECECEF",
+   "labelSecondary": "#9C9CA3",
+   "labelTertiary": "#5C5C63",
+   "hairline": "rgba(255,255,255,.07)",
+   "positive": "#5FCB8A",
+   "negative": "#FF7B6B",
+   "primary": "#ECECEF",
+   "onPrimary": "#1A1A1D",
+   "accentText": "#ECECEF",
+   "primaryContainer": "#26262A",
+   "onPrimaryContainer": "#ECECEF",
+   "brand": "#A4F133",
+   "onBrand": "#1B2600",
+   "chart": [
+    "#ECECEF",
+    "#C4C4CA",
+    "#9C9CA3",
+    "#6E6E75",
+    "#46464C"
+   ],
+   "cats": [
+    "#ECECEF",
+    "#ECECEF",
+    "#ECECEF",
+    "#ECECEF",
+    "#ECECEF",
+    "#ECECEF",
+    "#ECECEF",
+    "#ECECEF"
+   ],
+   "segmentBubble": "#636366",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 16.68,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 14.73,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 12.79,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 13.44,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 7.21,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 6.36,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 8.6,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 7.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 6.86,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 5.96,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 14.73,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 14.73,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 11.49,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 12.79,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "hue": {
+   "negative": 27,
+   "positive": 155,
+   "accent": 131,
+   "dNegative": 104,
+   "dPositive": 24
+  },
+  "accent": "#A4F133",
+  "accentText": "#1C1C1E"
+ },
+ {
+  "id": 2,
+  "key": "expanded",
+  "name": "Expanded green",
+  "tag": "",
+  "note": "Tonal green system; income moves to emerald-teal, always with +/arrow",
+  "light": {
+   "canvas": "#F5F4EE",
+   "card": "#FFFFFF",
+   "raised": "#FFFFFF",
+   "fill": "#E9E8E3",
+   "label": "#191D17",
+   "labelTertiary": "#ACABA7",
+   "hairline": "rgba(20,20,20,.08)",
+   "labelSecondary": "#6E706A",
+   "primary": "#1C6724",
+   "onPrimary": "#FFFFFF",
+   "accentText": "#1C6724",
+   "primaryContainer": "#B6F2AF",
+   "onPrimaryContainer": "#002605",
+   "brand": "#1C6724",
+   "onBrand": "#FFFFFF",
+   "positive": "#007759",
+   "negative": "#BD3928",
+   "chart": [
+    "#004E11",
+    "#28712D",
+    "#4D964D",
+    "#71BC6E",
+    "#97E491"
+   ],
+   "cats": [
+    "#9B4F00",
+    "#9F3C8C",
+    "#006B91",
+    "#0260C7",
+    "#006F72",
+    "#704DC1",
+    "#726300",
+    "#845C00"
+   ],
+   "segmentBubble": "#FFFFFF",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 15.5,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 17.08,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 13.92,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 17.08,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 4.55,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.01,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 5.55,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 4.52,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 5.56,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 4.53,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 6.97,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 6.97,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 6.97,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 12.75,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 4.86,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "dark": {
+   "canvas": "#0D0F0C",
+   "card": "#1A1C18",
+   "raised": "#20221E",
+   "fill": "#242622",
+   "label": "#ECEBE6",
+   "labelTertiary": "#5E5F5B",
+   "hairline": "rgba(255,255,255,.07)",
+   "labelSecondary": "#959790",
+   "primary": "#8CD987",
+   "onPrimary": "#002204",
+   "accentText": "#8CD987",
+   "primaryContainer": "#144218",
+   "onPrimaryContainer": "#D6EFCF",
+   "brand": "#91DE8C",
+   "onBrand": "#002204",
+   "positive": "#32C095",
+   "negative": "#FF9381",
+   "chart": [
+    "#99E794",
+    "#76C273",
+    "#57A156",
+    "#38813A",
+    "#1C6724"
+   ],
+   "cats": [
+    "#FFAF74",
+    "#FFA3E6",
+    "#6ACBFF",
+    "#A3C1FF",
+    "#35D5DA",
+    "#CBB5FF",
+    "#D9C141",
+    "#F5B63D"
+   ],
+   "segmentBubble": "#636366",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 16.13,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 14.38,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 12.79,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 13.44,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 6.52,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.81,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 7.45,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 6.62,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 7.96,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 7.08,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 10.07,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 10.13,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 10.59,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 9.39,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 8.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 8.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 8.43,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 8.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 8.49,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 8.43,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 8.47,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 8.46,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "hue": {
+   "negative": 28,
+   "positive": 170,
+   "accent": 146,
+   "dNegative": 118,
+   "dPositive": 24
+  },
+  "accent": "#1C6724",
+  "accentText": "#1C6724"
+ },
+ {
+  "id": 3,
+  "key": "lime",
+  "name": "v1 lime, revived safely",
+  "tag": "",
+  "note": "Lime only as fill with dark ink on it; text uses olive",
+  "light": {
+   "canvas": "#F2F2F4",
+   "card": "#FFFFFF",
+   "raised": "#FFFFFF",
+   "fill": "#EDEDF0",
+   "label": "#1C1C1E",
+   "labelSecondary": "#6C6C72",
+   "labelTertiary": "#AEAEB2",
+   "hairline": "rgba(28,28,30,.08)",
+   "positive": "#1A7340",
+   "negative": "#C23A2B",
+   "primary": "#A4F133",
+   "onPrimary": "#1B2600",
+   "accentText": "#4E6700",
+   "primaryContainer": "#D9F299",
+   "onPrimaryContainer": "#1E2A00",
+   "brand": "#A4F133",
+   "onBrand": "#1B2600",
+   "chart": [
+    "#364800",
+    "#526C00",
+    "#73911C",
+    "#96B740",
+    "#BCDE63"
+   ],
+   "cats": [
+    "#9B4F00",
+    "#9F3C8C",
+    "#006B91",
+    "#0260C7",
+    "#006F72",
+    "#704DC1",
+    "#726300",
+    "#845C00"
+   ],
+   "segmentBubble": "#FFFFFF",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 15.22,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 17.01,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 14.56,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 17.01,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 4.67,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.22,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 5.88,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 5.03,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 5.34,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 4.57,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 11.49,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 6.43,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 11.49,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 12.34,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 5.12,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 5.14,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 5.12,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 5.13,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 5.11,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 5.11,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 5.13,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 5.12,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "dark": {
+   "canvas": "#0B0B0D",
+   "card": "#1A1A1D",
+   "raised": "#222226",
+   "fill": "#26262A",
+   "label": "#ECECEF",
+   "labelSecondary": "#9C9CA3",
+   "labelTertiary": "#5C5C63",
+   "hairline": "rgba(255,255,255,.07)",
+   "positive": "#5FCB8A",
+   "negative": "#FF7B6B",
+   "primary": "#A4F133",
+   "onPrimary": "#1B2600",
+   "accentText": "#A4F133",
+   "primaryContainer": "#2F3E01",
+   "onPrimaryContainer": "#DEF0AE",
+   "brand": "#A4F133",
+   "onBrand": "#1B2600",
+   "chart": [
+    "#BFE165",
+    "#9CBD45",
+    "#7D9C27",
+    "#5F7C00",
+    "#4A6100"
+   ],
+   "cats": [
+    "#FFAF74",
+    "#FFA3E6",
+    "#6ACBFF",
+    "#A3C1FF",
+    "#35D5DA",
+    "#CBB5FF",
+    "#D9C141",
+    "#F5B63D"
+   ],
+   "segmentBubble": "#636366",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 16.68,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 14.73,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 12.79,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 13.44,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 7.21,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 6.36,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 8.6,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 7.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 6.86,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 5.96,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 11.49,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 12.57,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 11.49,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 9.49,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 8.35,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 8.35,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 8.33,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 8.35,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 8.39,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 8.32,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 8.37,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 8.36,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "hue": {
+   "negative": 27,
+   "positive": 155,
+   "accent": 125,
+   "dNegative": 98,
+   "dPositive": 30
+  },
+  "accent": "#A4F133",
+  "accentText": "#4E6700"
+ },
+ {
+  "id": 4,
+  "key": "emerald-gold",
+  "name": "Emerald + gold",
+  "tag": "",
+  "note": "Deep emerald primary, gold on the + and highlights",
+  "light": {
+   "canvas": "#F4F4F1",
+   "card": "#FFFFFF",
+   "raised": "#FFFFFF",
+   "fill": "#E8E8E5",
+   "label": "#181D1A",
+   "labelTertiary": "#ABABA9",
+   "hairline": "rgba(20,20,20,.08)",
+   "labelSecondary": "#6E706D",
+   "primary": "#006146",
+   "onPrimary": "#FFFFFF",
+   "accentText": "#006146",
+   "primaryContainer": "#9DF4CD",
+   "onPrimaryContainer": "#002519",
+   "brand": "#F0B900",
+   "onBrand": "#251A00",
+   "positive": "#087932",
+   "negative": "#BD3928",
+   "chart": [
+    "#004C36",
+    "#007152",
+    "#159870",
+    "#4BBF94",
+    "#75E6B9"
+   ],
+   "cats": [
+    "#9B4F00",
+    "#9F3C8C",
+    "#006B91",
+    "#0260C7",
+    "#006F72",
+    "#704DC1",
+    "#726300",
+    "#845C00"
+   ],
+   "segmentBubble": "#FFFFFF",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 15.5,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 17.08,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 13.91,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 17.08,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 4.54,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 5.54,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 4.51,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 5.56,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 4.53,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 7.5,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 7.5,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 9.49,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 12.71,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 4.86,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 4.86,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "dark": {
+   "canvas": "#0C0F0D",
+   "card": "#191C1A",
+   "raised": "#202220",
+   "fill": "#232624",
+   "label": "#EBEBE8",
+   "labelTertiary": "#5D5F5D",
+   "hairline": "rgba(255,255,255,.07)",
+   "labelSecondary": "#949793",
+   "primary": "#6ADBAE",
+   "onPrimary": "#002115",
+   "accentText": "#6ADBAE",
+   "primaryContainer": "#00422E",
+   "onPrimaryContainer": "#CEF0DD",
+   "brand": "#F7BE00",
+   "onBrand": "#251A00",
+   "positive": "#5FBF6F",
+   "negative": "#FF9381",
+   "chart": [
+    "#78E9BB",
+    "#52C499",
+    "#28A37A",
+    "#00825E",
+    "#00664A"
+   ],
+   "cats": [
+    "#FFAF74",
+    "#FFA3E6",
+    "#6ACBFF",
+    "#A3C1FF",
+    "#35D5DA",
+    "#CBB5FF",
+    "#D9C141",
+    "#F5B63D"
+   ],
+   "segmentBubble": "#636366",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 16.13,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 14.38,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 12.79,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 13.41,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 6.52,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.81,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 7.5,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 6.67,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 7.97,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 7.09,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 10.06,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 10.11,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 10.05,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 9.42,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 8.47,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 8.47,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 8.44,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 8.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 8.5,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 8.44,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 8.48,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 8.47,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "hue": {
+   "negative": 28,
+   "positive": 150,
+   "accent": 168,
+   "dNegative": 141,
+   "dPositive": 18,
+   "brand": 88,
+   "dNegativeBrand": 60
+  },
+  "accent": "#006146",
+  "accentText": "#006146"
+ },
+ {
+  "id": 5,
+  "key": "ocean",
+  "name": "Teal / ocean",
+  "tag": "",
+  "note": "Blue-teal primary, green stays money",
+  "light": {
+   "canvas": "#F3F3F4",
+   "card": "#FFFFFF",
+   "raised": "#FFFFFF",
+   "fill": "#E7E8E9",
+   "label": "#171D1E",
+   "labelTertiary": "#AAABAC",
+   "hairline": "rgba(20,20,20,.08)",
+   "labelSecondary": "#6C7071",
+   "primary": "#006370",
+   "onPrimary": "#FFFFFF",
+   "accentText": "#006370",
+   "primaryContainer": "#9FEFFF",
+   "onPrimaryContainer": "#002429",
+   "brand": "#006370",
+   "onBrand": "#FFFFFF",
+   "positive": "#087932",
+   "negative": "#BD3928",
+   "chart": [
+    "#004954",
+    "#006E7C",
+    "#0094A7",
+    "#37BBD0",
+    "#69E2F8"
+   ],
+   "cats": [
+    "#9B4F00",
+    "#9F3C8C",
+    "#006B91",
+    "#0260C7",
+    "#006F72",
+    "#704DC1",
+    "#726300",
+    "#845C00"
+   ],
+   "segmentBubble": "#FFFFFF",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 15.38,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 17.06,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 13.91,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 17.06,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 4.52,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.01,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 5.54,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 4.51,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 5.56,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 4.53,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 6.96,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 6.96,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 6.96,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 12.66,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 4.86,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "dark": {
+   "canvas": "#0C0F0F",
+   "card": "#191C1D",
+   "raised": "#1F2223",
+   "fill": "#222628",
+   "label": "#EBEBEB",
+   "labelTertiary": "#5D5F5F",
+   "hairline": "rgba(255,255,255,.07)",
+   "labelSecondary": "#939698",
+   "primary": "#5CD7EC",
+   "onPrimary": "#001F24",
+   "accentText": "#5CD7EC",
+   "primaryContainer": "#004049",
+   "onPrimaryContainer": "#CBEEF6",
+   "brand": "#62DCF2",
+   "onBrand": "#001F24",
+   "positive": "#5FBF6F",
+   "negative": "#FF9381",
+   "chart": [
+    "#6CE5FB",
+    "#3FC0D5",
+    "#009FB3",
+    "#007E8E",
+    "#006370"
+   ],
+   "cats": [
+    "#FFAF74",
+    "#FFA3E6",
+    "#6ACBFF",
+    "#A3C1FF",
+    "#35D5DA",
+    "#CBB5FF",
+    "#D9C141",
+    "#F5B63D"
+   ],
+   "segmentBubble": "#636366",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 16.15,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 14.38,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 12.8,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 13.43,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 6.47,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.76,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 7.48,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 6.66,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 7.95,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 7.08,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 10.14,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 10.11,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 10.67,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 9.35,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 8.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 8.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 8.43,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 8.45,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 8.49,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 8.43,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 8.47,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 8.46,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "hue": {
+   "negative": 28,
+   "positive": 150,
+   "accent": 212,
+   "dNegative": 176,
+   "dPositive": 62
+  },
+  "accent": "#006370",
+  "accentText": "#006370"
+ },
+ {
+  "id": 6,
+  "key": "indigo",
+  "name": "Indigo",
+  "tag": "",
+  "note": "Cool, calm; furthest from green and red",
+  "light": {
+   "canvas": "#F6F2F6",
+   "card": "#FFFFFF",
+   "raised": "#FFFFFF",
+   "fill": "#EAE7EB",
+   "label": "#1B1B21",
+   "labelTertiary": "#ADAAAD",
+   "hairline": "rgba(20,20,20,.08)",
+   "labelSecondary": "#6D6C71",
+   "primary": "#4351C8",
+   "onPrimary": "#FFFFFF",
+   "accentText": "#4351C8",
+   "primaryContainer": "#DFE0FF",
+   "onPrimaryContainer": "#020D6D",
+   "brand": "#4351C8",
+   "onBrand": "#FFFFFF",
+   "positive": "#087932",
+   "negative": "#BD3928",
+   "chart": [
+    "#2A369A",
+    "#4E59BD",
+    "#727DE4",
+    "#9AA4FF",
+    "#CACEFF"
+   ],
+   "cats": [
+    "#9B4F00",
+    "#9F3C8C",
+    "#006B91",
+    "#0260C7",
+    "#006F72",
+    "#704DC1",
+    "#726300",
+    "#845C00"
+   ],
+   "segmentBubble": "#FFFFFF",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 15.47,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 17.14,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 13.98,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 17.14,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 4.7,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.21,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 5.54,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 4.52,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 5.56,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 4.53,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 6.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 6.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 6.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 12.68,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 4.88,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 4.88,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 4.88,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "dark": {
+   "canvas": "#0E0E11",
+   "card": "#1B1B1F",
+   "raised": "#212125",
+   "fill": "#252529",
+   "label": "#EDEAED",
+   "labelTertiary": "#5F5E61",
+   "hairline": "rgba(255,255,255,.07)",
+   "labelSecondary": "#97959A",
+   "primary": "#C4C8FF",
+   "onPrimary": "#0A1253",
+   "accentText": "#C4C8FF",
+   "primaryContainer": "#2E346A",
+   "onPrimaryContainer": "#E6E6FF",
+   "brand": "#C4C8FF",
+   "onBrand": "#0A1253",
+   "positive": "#5FBF6F",
+   "negative": "#FF9381",
+   "chart": [
+    "#CED1FF",
+    "#A1AAFF",
+    "#7C88EF",
+    "#5D69CE",
+    "#444FB3"
+   ],
+   "cats": [
+    "#FFAF74",
+    "#FFA3E6",
+    "#6ACBFF",
+    "#A3C1FF",
+    "#35D5DA",
+    "#CBB5FF",
+    "#D9C141",
+    "#F5B63D"
+   ],
+   "segmentBubble": "#636366",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 16.15,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 14.38,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 12.79,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 13.44,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 6.5,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.79,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 7.5,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 6.67,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 7.97,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 7.08,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 10.66,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 10.67,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 10.66,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 9.43,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 8.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 8.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 8.43,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 8.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 8.49,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 8.43,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 8.47,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 8.46,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "hue": {
+   "negative": 28,
+   "positive": 150,
+   "accent": 281,
+   "dNegative": 107,
+   "dPositive": 131
+  },
+  "accent": "#4351C8",
+  "accentText": "#4351C8"
+ },
+ {
+  "id": 7,
+  "key": "forest-mint",
+  "name": "Deep forest + mint",
+  "tag": "",
+  "note": "Green-tinted surfaces; mint accent in dark, forest in light",
+  "light": {
+   "canvas": "#F0F5EE",
+   "card": "#FFFFFF",
+   "raised": "#FFFFFF",
+   "fill": "#E4EAE2",
+   "label": "#161D18",
+   "labelTertiary": "#A7ADA6",
+   "hairline": "rgba(20,20,20,.08)",
+   "labelSecondary": "#6B716C",
+   "primary": "#005233",
+   "onPrimary": "#FFFFFF",
+   "accentText": "#005233",
+   "primaryContainer": "#A3F4C5",
+   "onPrimaryContainer": "#002515",
+   "brand": "#005233",
+   "onBrand": "#FFFFFF",
+   "positive": "#087932",
+   "negative": "#BD3928",
+   "chart": [
+    "#004D30",
+    "#007249",
+    "#339769",
+    "#5DBD8C",
+    "#84E5B0"
+   ],
+   "cats": [
+    "#9B4F00",
+    "#9F3C8C",
+    "#006B91",
+    "#0260C7",
+    "#006F72",
+    "#704DC1",
+    "#726300",
+    "#845C00"
+   ],
+   "segmentBubble": "#FFFFFF",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 15.54,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 17.17,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 14.04,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 17.17,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 4.52,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 5.54,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 4.53,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 5.56,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 4.54,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 9.31,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 9.31,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 9.31,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 12.78,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 4.91,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 4.9,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 4.88,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 4.88,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 4.9,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "dark": {
+   "canvas": "#09100B",
+   "card": "#151D18",
+   "raised": "#1B241E",
+   "fill": "#1F2821",
+   "label": "#EAECE7",
+   "labelTertiary": "#5A605B",
+   "hairline": "rgba(255,255,255,.07)",
+   "labelSecondary": "#929791",
+   "primary": "#7EDFAB",
+   "onPrimary": "#002112",
+   "accentText": "#7EDFAB",
+   "primaryContainer": "#004229",
+   "onPrimaryContainer": "#CFF0DA",
+   "brand": "#7EDFAB",
+   "onBrand": "#002112",
+   "positive": "#5FBF6F",
+   "negative": "#FF9381",
+   "chart": [
+    "#87E8B3",
+    "#62C391",
+    "#40A273",
+    "#158256",
+    "#006741"
+   ],
+   "cats": [
+    "#FFAF74",
+    "#FFA3E6",
+    "#6ACBFF",
+    "#A3C1FF",
+    "#35D5DA",
+    "#CBB5FF",
+    "#D9C141",
+    "#F5B63D"
+   ],
+   "segmentBubble": "#636366",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 16.18,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 14.46,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 12.76,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 13.39,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 6.47,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.78,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 7.51,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 6.63,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 7.98,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 7.04,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 10.63,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 10.67,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 10.63,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 9.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 8.41,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 8.41,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 8.38,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 8.4,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 8.44,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 8.38,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 8.42,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 8.41,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "hue": {
+   "negative": 28,
+   "positive": 150,
+   "accent": 162,
+   "dNegative": 134,
+   "dPositive": 12
+  },
+  "accent": "#005233",
+  "accentText": "#005233"
+ },
+ {
+  "id": 8,
+  "key": "violet",
+  "name": "Violet",
+  "tag": "",
+  "note": "Warm purple; distinct from every money hue",
+  "light": {
+   "canvas": "#F8F2F5",
+   "card": "#FFFFFF",
+   "raised": "#FFFFFF",
+   "fill": "#EDE6EA",
+   "label": "#1E1A20",
+   "labelTertiary": "#AFAAAD",
+   "hairline": "rgba(20,20,20,.08)",
+   "labelSecondary": "#736E73",
+   "primary": "#8646AD",
+   "onPrimary": "#FFFFFF",
+   "accentText": "#8646AD",
+   "primaryContainer": "#F4D9FF",
+   "onPrimaryContainer": "#350054",
+   "brand": "#8646AD",
+   "onBrand": "#FFFFFF",
+   "positive": "#087932",
+   "negative": "#BD3928",
+   "chart": [
+    "#602584",
+    "#8449A9",
+    "#A96DCF",
+    "#D192F7",
+    "#EBC3FF"
+   ],
+   "cats": [
+    "#9B4F00",
+    "#9F3C8C",
+    "#006B91",
+    "#0260C7",
+    "#006F72",
+    "#704DC1",
+    "#726300",
+    "#845C00"
+   ],
+   "segmentBubble": "#FFFFFF",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 15.53,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 17.16,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 13.98,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 17.16,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 4.52,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 4.99,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 5.54,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 4.51,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 5.56,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 4.53,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 6.01,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 6.01,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 6.01,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 12.67,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 4.86,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 4.86,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 4.89,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 4.87,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "dark": {
+   "canvas": "#100D10",
+   "card": "#1D1B1E",
+   "raised": "#242124",
+   "fill": "#282529",
+   "label": "#F0E9EC",
+   "labelTertiary": "#615D60",
+   "hairline": "rgba(255,255,255,.07)",
+   "labelSecondary": "#9A9499",
+   "primary": "#E8BCFF",
+   "onPrimary": "#2D0744",
+   "accentText": "#E8BCFF",
+   "primaryContainer": "#4B2C5F",
+   "onPrimaryContainer": "#F7E1FF",
+   "brand": "#E8BCFF",
+   "onBrand": "#2D0744",
+   "positive": "#5FBF6F",
+   "negative": "#FF9381",
+   "chart": [
+    "#ECC7FF",
+    "#D797FD",
+    "#B577DA",
+    "#9458B9",
+    "#793F9E"
+   ],
+   "cats": [
+    "#FFAF74",
+    "#FFA3E6",
+    "#6ACBFF",
+    "#A3C1FF",
+    "#35D5DA",
+    "#CBB5FF",
+    "#D9C141",
+    "#F5B63D"
+   ],
+   "segmentBubble": "#636366",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 16.16,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 14.31,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 12.67,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 13.33,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 6.5,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.76,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 7.47,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 6.61,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 7.94,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 7.02,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 10.66,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 10.64,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 10.66,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 9.41,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 8.39,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 8.39,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 8.36,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 8.39,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 8.42,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 8.36,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 8.4,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 8.39,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "hue": {
+   "negative": 28,
+   "positive": 150,
+   "accent": 316,
+   "dNegative": 71,
+   "dPositive": 166
+  },
+  "accent": "#8646AD",
+  "accentText": "#8646AD"
+ },
+ {
+  "id": 9,
+  "key": "sand-amber",
+  "name": "Warm sand + amber",
+  "tag": "",
+  "note": "Warm neutrals, amber fill with dark ink; brown text accent",
+  "light": {
+   "canvas": "#FCF2E7",
+   "card": "#FFFFFF",
+   "raised": "#FFFFFF",
+   "fill": "#F1E6DB",
+   "label": "#211B10",
+   "labelTertiary": "#B2AAA0",
+   "hairline": "rgba(20,20,20,.08)",
+   "labelSecondary": "#766E64",
+   "primary": "#FFBB1A",
+   "onPrimary": "#271900",
+   "accentText": "#7C5800",
+   "primaryContainer": "#FFE5BB",
+   "onPrimaryContainer": "#312100",
+   "brand": "#FFBB1A",
+   "onBrand": "#271900",
+   "positive": "#087932",
+   "negative": "#BD3928",
+   "chart": [
+    "#583D00",
+    "#825D00",
+    "#AF7E00",
+    "#DEA003",
+    "#FFC963"
+   ],
+   "cats": [
+    "#9B4F00",
+    "#9F3C8C",
+    "#006B91",
+    "#0260C7",
+    "#006F72",
+    "#704DC1",
+    "#726300",
+    "#845C00"
+   ],
+   "segmentBubble": "#FFFFFF",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 15.46,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 17.09,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 13.9,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 17.09,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 4.54,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.02,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 5.54,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 4.51,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 5.56,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 4.52,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 10.1,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 6.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 10.1,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 12.74,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 4.86,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 4.88,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 4.86,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 4.88,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 4.86,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 4.85,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 4.88,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 4.86,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "dark": {
+   "canvas": "#120D07",
+   "card": "#211B12",
+   "raised": "#272117",
+   "fill": "#2C251A",
+   "label": "#F2EAE1",
+   "labelTertiary": "#645D55",
+   "hairline": "rgba(255,255,255,.07)",
+   "labelSecondary": "#9E9589",
+   "primary": "#FFC246",
+   "onPrimary": "#271900",
+   "accentText": "#FFBB1A",
+   "primaryContainer": "#4C3500",
+   "onPrimaryContainer": "#FFE5BB",
+   "brand": "#FFC246",
+   "onBrand": "#271900",
+   "positive": "#5FBF6F",
+   "negative": "#FF9381",
+   "chart": [
+    "#FFCD70",
+    "#E4A60F",
+    "#BC8700",
+    "#956B00",
+    "#765300"
+   ],
+   "cats": [
+    "#FFAF74",
+    "#FFA3E6",
+    "#6ACBFF",
+    "#A3C1FF",
+    "#35D5DA",
+    "#CBB5FF",
+    "#D9C141",
+    "#F5B63D"
+   ],
+   "segmentBubble": "#636366",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 16.23,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 14.33,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 12.72,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 13.4,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 6.55,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.78,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 7.45,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 6.61,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 7.92,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 7.03,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 10.66,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 10.06,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 10.66,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 9.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 8.39,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 8.39,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 8.36,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 8.39,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 8.42,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 8.36,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 8.4,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 8.4,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "hue": {
+   "negative": 28,
+   "positive": 150,
+   "accent": 82,
+   "dNegative": 54,
+   "dPositive": 68
+  },
+  "accent": "#FFBB1A",
+  "accentText": "#7C5800"
+ },
+ {
+  "id": 10,
+  "key": "graphite-mint",
+  "name": "Graphite + mint",
+  "tag": "",
+  "note": "Shipped graphite neutrals, mint as the only accent fill",
+  "light": {
+   "canvas": "#F2F2F4",
+   "card": "#FFFFFF",
+   "raised": "#FFFFFF",
+   "fill": "#EDEDF0",
+   "label": "#1C1C1E",
+   "labelSecondary": "#6C6C72",
+   "labelTertiary": "#AEAEB2",
+   "hairline": "rgba(28,28,30,.08)",
+   "positive": "#1A7340",
+   "negative": "#C23A2B",
+   "primary": "#41DFAD",
+   "onPrimary": "#002116",
+   "accentText": "#006C50",
+   "primaryContainer": "#93FCD3",
+   "onPrimaryContainer": "#002A1D",
+   "brand": "#41DFAD",
+   "onBrand": "#002116",
+   "chart": [
+    "#004C38",
+    "#007154",
+    "#009973",
+    "#16C294",
+    "#56EAB9"
+   ],
+   "cats": [
+    "#9B4F00",
+    "#9F3C8C",
+    "#006B91",
+    "#0260C7",
+    "#006F72",
+    "#704DC1",
+    "#726300",
+    "#845C00"
+   ],
+   "segmentBubble": "#FFFFFF",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 15.22,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 17.01,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 14.56,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 17.01,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 4.67,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 5.22,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 5.88,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 5.03,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 5.34,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 4.57,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 10.07,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 6.44,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 10.07,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 12.68,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 5.12,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 5.14,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 5.12,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 5.13,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 5.11,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 5.11,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 5.13,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 5.12,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "dark": {
+   "canvas": "#0B0B0D",
+   "card": "#1A1A1D",
+   "raised": "#222226",
+   "fill": "#26262A",
+   "label": "#ECECEF",
+   "labelSecondary": "#9C9CA3",
+   "labelTertiary": "#5C5C63",
+   "hairline": "rgba(255,255,255,.07)",
+   "positive": "#5FCB8A",
+   "negative": "#FF7B6B",
+   "primary": "#49E4B3",
+   "onPrimary": "#002116",
+   "accentText": "#41DFAD",
+   "primaryContainer": "#004230",
+   "onPrimaryContainer": "#C3F3DD",
+   "brand": "#49E4B3",
+   "onBrand": "#002116",
+   "chart": [
+    "#59EDBB",
+    "#24C799",
+    "#00A47C",
+    "#008261",
+    "#00664C"
+   ],
+   "cats": [
+    "#FFAF74",
+    "#FFA3E6",
+    "#6ACBFF",
+    "#A3C1FF",
+    "#35D5DA",
+    "#CBB5FF",
+    "#D9C141",
+    "#F5B63D"
+   ],
+   "segmentBubble": "#636366",
+   "checks": [
+    {
+     "name": "label on canvas",
+     "ratio": 16.68,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on card",
+     "ratio": 14.73,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on fill",
+     "ratio": 12.79,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "label on raised",
+     "ratio": 13.44,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on canvas",
+     "ratio": 7.21,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "labelSecondary on card",
+     "ratio": 6.36,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on card",
+     "ratio": 8.6,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "positive on fill",
+     "ratio": 7.46,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on card",
+     "ratio": 6.86,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "negative on fill",
+     "ratio": 5.96,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onPrimary on primary",
+     "ratio": 10.6,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "accentText on card",
+     "ratio": 10.24,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "onBrand on brand",
+     "ratio": 10.6,
+     "min": 7,
+     "pass": true
+    },
+    {
+     "name": "onPrimaryContainer on primaryContainer",
+     "ratio": 9.43,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Food on fill",
+     "ratio": 8.35,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Shopping on fill",
+     "ratio": 8.35,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Transport on fill",
+     "ratio": 8.33,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Home on fill",
+     "ratio": 8.35,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Health on fill",
+     "ratio": 8.39,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Fun on fill",
+     "ratio": 8.32,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Bills on fill",
+     "ratio": 8.37,
+     "min": 4.5,
+     "pass": true
+    },
+    {
+     "name": "cat Other on fill",
+     "ratio": 8.36,
+     "min": 4.5,
+     "pass": true
+    }
+   ],
+   "allPass": true
+  },
+  "hue": {
+   "negative": 27,
+   "positive": 155,
+   "accent": 170,
+   "dNegative": 143,
+   "dPositive": 15
+  },
+  "accent": "#41DFAD",
+  "accentText": "#006C50"
+ }
+];
+const IC={
+home:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',wallet:'<path d="M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7zM3 7l12-3v3M16 14h.01"/>',plus:'<path d="M12 5v14M5 12h14"/>',
+Food:'<path d="M6 3v8M10 3v8M6 7h4M8 11v10M17 3c-2 2-3 5-3 8h3v10"/>',Shopping:'<path d="M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 016 0v2"/>',Transport:'<path d="M5 16V9l2-4h10l2 4v7M5 16h14M5 16v3M19 16v3M8 13h.01M16 13h.01"/>',Home:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',Health:'<path d="M12 21s-8-5-8-11a4.5 4.5 0 018-3 4.5 4.5 0 018 3c0 6-8 11-8 11z"/>',Fun:'<path d="M3 9a2 2 0 002-2h14a2 2 0 002 2v6a2 2 0 00-2 2H5a2 2 0 00-2-2V9zM12 7v10"/>',Bills:'<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>',Other:'<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>',
+Income:'<path d="M12 19V5M5 12l7-7 7 7"/>',Loan:'<path d="M17 4l4 4-4 4M21 8H8M7 20l-4-4 4-4M3 16h13"/>'};
+const svg=n=>'<svg viewBox="0 0 24 24">'+IC[n]+'</svg>';
+const CATN=['Food','Shopping','Transport','Home','Health','Fun','Bills','Other'];
+const S={g:'light',cats:true,pick:null,cmp:[]};
+const insts=[];
+const css=(p,m)=>{const T=p[m];return '--canvas:'+T.canvas+';--card:'+T.card+';--raised:'+T.raised+';--fill:'+T.fill+';--fillr:'+(m==='dark'?'#343438':T.fill)+';--label:'+T.label+';--l2:'+T.labelSecondary+';--l3:'+T.labelTertiary+';--hair:'+T.hairline+';--primary:'+T.primary+';--onp:'+T.onPrimary+';--acc:'+T.accentText+';--pc:'+T.primaryContainer+';--onpc:'+T.onPrimaryContainer+';--pos:'+T.positive+';--neg:'+T.negative+';--brand:'+T.brand+';--onbrand:'+T.onBrand+';--segb:'+T.segmentBubble+';'};
+const glyph=(i,name,p,m)=>{const k=S.cats?p[m].cats[i]:p[m].label;return '<span class="gl" style="--k:'+k+'">'+svg(name)+'</span>'};
+const ci=n=>CATN.indexOf(n);
+const rows=(p,m,list)=>list.map(r=>{const g=r.inc?'<span class="gl" style="--k:'+(S.cats?p[m].positive:p[m].label)+'">'+svg('Income')+'</span>':glyph(ci(r.c),r.c,p,m);
+ const a=r.inc?'<span class="amt pos">↑ +Rs '+r.a+'</span>':'<span class="amt">−Rs '+r.a+'</span>';
+ return '<div class="li">'+g+'<div class="t"><b>'+r.t+'</b><small>'+r.s+'</small></div>'+a+'</div>'}).join('');
+const REC=[{t:'Foodpanda dinner',s:'Food · Today',c:'Food',a:'1,450'},{t:'Salary',s:'Income · Today',inc:1,a:'62,000'},{t:'Daraz headphones',s:'Shopping · Yesterday',c:'Shopping',a:'6,200'},{t:'Careem to office',s:'Transport · Yesterday',c:'Transport',a:'780'},{t:'K-Electric bill',s:'Bills · Mon',c:'Bills',a:'8,950'},{t:'Netflix',s:'Fun · Sun',c:'Fun',a:'1,100'}];
+function screen(inst){const p=inst.p,m=inst.mode,T=p[m];
+ if(inst.tab==='home'){const st=T.chart.map((c,i)=>'<i style="background:'+c+';flex:'+[34,24,18,14,10][i]+'"></i>').join('');
+  const lg=['Food','Bills','Shopping','Transport','Other'].map((n,i)=>'<span style="--c:'+T.chart[i]+'">'+n+'</span>').join('');
+  return '<div class="lt"><span>Home</span><span class="av">SZ</span></div>'+
+  '<div class="cardx"><div class="cap">Available balance</div><div class="hero">Rs 84,250</div><div class="two"><div><div class="cap">Income</div><div class="amt pos">↑ +Rs 62,000</div></div><div><div class="cap">Spent</div><div class="amt">−Rs 31,450</div></div></div>'+
+  '<div class="stack">'+st+'</div><div class="leg">'+lg+'</div><button class="btnp" data-a="open">Add expense</button></div>'+
+  '<div class="sec"><span>Up next</span><em>See all</em></div><div class="list">'+
+  '<div class="li"><span class="gl" style="--k:'+(S.cats?T.negative:T.label)+'">'+svg('Loan')+'</span><div class="t"><b>Ali Khan owes Rs 15,000</b><small>Loan taken · 3 days late</small></div><span class="tag neg">↓ Overdue</span></div>'+
+  '<div class="li"><span class="gl" style="--k:'+(S.cats?T.positive:T.label)+'">'+svg('Income')+'</span><div class="t"><b>Website milestone 2</b><small>Project · due in 5 days</small></div><span class="amt pos">↑ Rs 40,000</span></div>'+
+  '<div class="li"><span class="gl" style="--k:'+(S.cats?T.positive:T.label)+'">'+svg('Income')+'</span><div class="t"><b>Hamza owes you</b><small>Weekend trip group</small></div><span class="amt pos">↑ Rs 2,300</span></div></div>'+
+  '<div class="sec"><span>Recent</span><em>Activity</em></div><div class="list">'+rows(p,m,REC.slice(0,4))+'</div>';}
+ if(inst.tab==='act'){return '<div class="lt"><span>Activity</span></div><div class="chips"><button class="chip on">All</button><button class="chip">Expense</button><button class="chip">Income</button><button class="chip">Loans</button></div>'+
+  '<div class="sec"><span>Today</span><span>−Rs 1,450</span></div><div class="list">'+rows(p,m,REC.slice(0,2))+'</div><div class="sec"><span>Yesterday</span><span>−Rs 6,980</span></div><div class="list">'+rows(p,m,REC.slice(2,4))+'</div><div class="sec"><span>This week</span><span>−Rs 10,050</span></div><div class="list">'+rows(p,m,REC.slice(4))+'</div>';}
+ if(inst.tab==='money'){return '<div class="lt"><span>Money</span></div><div class="sgm"><button class="on">Loans</button><button>Projects</button></div>'+
+  '<div class="two" style="margin-bottom:10px"><div class="cardx" style="padding:10px"><div class="cap">You are owed</div><div class="amt pos" style="font-size:17px">↑ Rs 32,300</div></div><div class="cardx" style="padding:10px"><div class="cap">You owe</div><div class="amt neg" style="font-size:17px">↓ Rs 12,000</div></div></div>'+
+  '<div class="list">'+
+  '<div class="li" style="display:block"><div style="display:flex;justify-content:space-between"><b>Bilal (lent)</b><span class="amt pos">↑ Rs 20,000</span></div><div class="cap">Rs 8,000 returned of Rs 28,000</div><div class="rail"><i style="width:29%"></i></div></div>'+
+  '<div class="li" style="display:block"><div style="display:flex;justify-content:space-between"><b>Ali Khan (borrowed)</b><span class="amt neg">↓ Rs 12,000</span></div><div class="cap" style="display:flex;justify-content:space-between"><span>Due 9 Dec</span><span class="neg">↓ Overdue</span></div><div class="rail"><i style="width:60%"></i></div></div>'+
+  '<div class="li" style="display:block"><div style="display:flex;justify-content:space-between"><b>Sara (lent)</b><span class="amt pos">↑ Rs 12,300</span></div><div class="cap">Due 28 Dec</div><div class="rail"><i style="width:8%"></i></div><div style="margin-top:8px"><button class="sm">Mark returned</button></div></div></div>'+
+  '<div class="sec"><span>Selected state</span></div><div class="chips"><button class="chip on">Open</button><button class="chip">Settled</button><button class="chip">All</button></div>';}
+ return '';}
+function drawer(inst){const p=inst.p,m=inst.mode;
+ return '<div class="gr"></div><div class="sgm" style="margin-bottom:0"><button class="on">Expense</button><button>Income</button><button>Loan</button></div><div class="amtbig">Rs 1,250</div>'+
+ '<div class="chips" style="justify-content:center">'+['Food','Shopping','Transport'].map((n,i)=>'<button class="chip'+(i?'':' on')+'">'+n+'</button>').join('')+'</div>'+
+ '<div class="keys">'+'1 2 3 ⌫ 4 5 6 . 7 8 9 0'.split(' ').map(k=>'<span>'+k+'</span>').join('')+'</div><button class="btnp" data-a="save">Save expense</button>';}
+function check(inst){const c=inst.p[inst.mode].checks,f=c.filter(x=>!x.pass);return {c,f}}
+function render(inst){const p=inst.p,m=inst.mode,T=p[m],el=inst.el;
+ const {c,f}=check(inst);
+ const old=el.querySelector('.scr');const st=old?old.scrollTop:0;
+ el.className='card'+(inst.big?' big':'')+(S.pick===p.id?' picked':'');
+ const tabs=[['home','Home','home'],['act','Activity','list'],['money','Money','wallet']];
+ const dk=(t)=>'<button class="dk'+(inst.tab===t[0]?' on':'')+'" data-t="'+t[0]+'" aria-label="'+t[1]+'">'+svg(t[2])+t[1]+'</button>';
+ const hue=p.hue;
+ el.innerHTML='<div class="ch"><span class="n">'+p.id+'</span><div style="flex:1"><h3>'+p.name+'</h3><small>'+p.note+'</small>'+(p.tag?'<span class="cur">'+p.tag+'</span>':'')+'</div></div>'+
+ '<div class="stage"><div class="phone'+(m==='light'?' lite':'')+'" style="'+css(p,m)+'"><div class="sb"><span>9:41</span><span>5G ●●●</span></div><div class="isl" role="status"></div>'+
+ '<div class="scr">'+screen(inst)+'</div>'+
+ '<div class="dock">'+dk(tabs[0])+dk(tabs[1])+'<button class="plus" data-a="open" aria-label="Add">'+svg('plus')+'</button>'+dk(tabs[2])+'<span style="width:56px"></span></div>'+
+ '<div class="scrim'+(inst.dr?' on':'')+'" data-a="close"></div><div class="drw'+(inst.dr?' on':'')+'">'+drawer(inst)+'</div></div>'+
+ '<div class="row"><div class="seg" data-pm><button data-m="light"'+(m==='light'?' class="on"':'')+'>Light</button><button data-m="dark"'+(m==='dark'?' class="on"':'')+'>Dark</button></div>'+
+ '<button class="btn" data-i="saved">Saved</button><button class="btn" data-i="inc">Income</button><button class="btn" data-i="err">Error</button></div></div>'+
+ '<div class="sw" title="primary, text accent, +, income, overdue, container, chart ramp">'+[T.primary,T.accentText,T.brand,T.positive,T.negative,T.primaryContainer].concat(T.chart).map(x=>'<i style="background:'+x+'"></i>').join('')+'</div>'+
+ '<div class="sw">'+T.cats.map(x=>'<i style="background:'+x+'"></i>').join('')+'</div>'+
+ '<div class="row"><button class="badge '+(f.length?'bad':'ok')+'" style="color:'+(f.length?'#C23A2B':'inherit')+'" data-a="det">'+(f.length?f.length+' of '+c.length+' checks fail':c.length+'/'+c.length+' contrast checks pass')+'</button><span class="hue">accent '+hue.accent+'° · '+hue.dNegative+'° from red · '+hue.dPositive+'° from income green</span></div>'+
+ '<div class="det'+(inst.det?' on':'')+'">'+c.map(x=>'<div class="'+(x.pass?'':'f')+'"><span>'+(x.pass?'✓':'✗')+' '+x.name+'</span><span>'+x.ratio+' / '+x.min+'</span></div>').join('')+'</div>'+
+ '<div class="row"><button class="btn dark" data-a="choose">'+(S.pick===p.id?'Chosen ✓':'Choose this')+'</button>'+(inst.big?'':'<label class="ck"><input type="checkbox" data-a="cmp"'+(S.cmp.includes(p.id)?' checked':'')+'> Compare</label>')+'</div>';
+ const ns=el.querySelector('.scr');ns.scrollTop=st;
+ if(inst.isl)showIsl(inst,inst.isl,true);
+}
+function showIsl(inst,k,quiet){const el=inst.el.querySelector('.isl');if(!el)return;const T=inst.p.dark;
+ const M={saved:['✓','Saved','#ECECEF'],inc:['↑','Income +Rs 5,000',T.positive],err:['!','Couldn’t sync · tap to retry',T.negative]}[k];
+ el.innerHTML='<b style="color:'+M[2]+'">'+M[0]+'</b><span>'+M[1]+'</span>';el.classList.add('on');inst.isl=k;
+ clearTimeout(inst.tm);inst.tm=setTimeout(()=>{el.classList.remove('on');inst.isl=null},2600);}
+function mk(p,big){const inst={p,mode:S.g,tab:'home',dr:false,det:false,big,el:document.createElement('article')};
+ inst.el.addEventListener('click',e=>{const b=e.target.closest('[data-t],[data-a],[data-i],[data-m]');if(!b)return;
+  if(b.dataset.t){inst.tab=b.dataset.t;inst.dr=false;render(inst);return}
+  if(b.dataset.i){showIsl(inst,b.dataset.i);return}
+  if(b.dataset.m&&b.closest('[data-pm]')){inst.mode=b.dataset.m;render(inst);return}
+  const a=b.dataset.a;
+  if(a==='open'){inst.dr=true;render(inst)}else if(a==='close'){inst.dr=false;render(inst)}
+  else if(a==='save'){inst.dr=false;render(inst);showIsl(inst,'saved')}
+  else if(a==='det'){inst.det=!inst.det;render(inst)}
+  else if(a==='choose'){choose(p.id)}
+  else if(a==='cmp'){toggleCmp(p.id,b.checked)}
+ });
+ render(inst);return inst}
+function renderAll(){insts.forEach(render);}
+const grid=document.getElementById('grid');
+D.forEach(p=>{const i=mk(p,false);insts.push(i);grid.appendChild(i.el)});
+document.querySelectorAll('#gmode button').forEach(b=>b.onclick=()=>{S.g=b.dataset.m;document.documentElement.dataset.g=S.g;document.querySelectorAll('#gmode button').forEach(x=>x.classList.toggle('on',x===b));insts.concat(cm).forEach(i=>{i.mode=S.g});renderAll();cm.forEach(render)});
+document.getElementById('catsw').onchange=e=>{S.cats=e.target.checked;renderAll();cm.forEach(render)};
+function choose(id){S.pick=id;renderAll();cm.forEach(render);document.getElementById('pickbtn').disabled=false;panel();location.hash='pick='+id}
+function panel(){const p=D.find(x=>x.id===S.pick);if(!p){return}const L=p.light,Dk=p.dark;
+ const r=(n,k)=>'<tr><td>'+n+'</td><td><span class="dot" style="background:'+L[k]+'"></span>'+L[k]+'</td><td><span class="dot" style="background:'+Dk[k]+'"></span>'+Dk[k]+'</td></tr>';
+ const ok=p.light.allPass&&p.dark.allPass;
+ document.getElementById('pick').innerHTML='<div class="row"><span class="note">Your pick</span><span class="sp"></span><button class="btn" id="px">Close</button></div><h3>#'+p.id+' '+p.name+'</h3><div class="note">'+p.note+'</div>'+
+ '<table><tr><th>Token</th><th>Light</th><th>Dark</th></tr>'+r('Primary','primary')+r('On primary','onPrimary')+r('Text accent','accentText')+r('"+" button','brand')+r('Income (positive)','positive')+r('Overdue (negative)','negative')+r('Canvas','canvas')+r('Card','card')+r('Label','label')+'</table>'+
+ '<div class="note">Contrast: '+(ok?'all checks pass in both themes':'see badges for failures')+'. Accent hue '+p.hue.accent+'°, '+p.hue.dNegative+'° from the overdue red, '+p.hue.dPositive+'° from the income green.</div>'+
+ '<div class="row" style="margin-top:10px"><button class="btn" id="pcopy">Copy as text</button></div>';
+ document.getElementById('pick').classList.add('on');
+ document.getElementById('px').onclick=()=>document.getElementById('pick').classList.remove('on');
+ document.getElementById('pcopy').onclick=()=>{const t='#'+p.id+' '+p.name+'\n'+['primary','accentText','brand','positive','negative','canvas','card'].map(k=>k+': '+L[k]+' / '+Dk[k]).join('\n');try{navigator.clipboard.writeText(t)}catch(e){}};}
+document.getElementById('pickbtn').onclick=panel;
+/* compare */
+let cm=[];
+function toggleCmp(id,on){S.cmp=S.cmp.filter(x=>x!==id);if(on)S.cmp.push(id);if(S.cmp.length>2)S.cmp.shift();
+ insts.forEach(render);const bar=document.getElementById('cbar');bar.classList.toggle('on',S.cmp.length>0);
+ document.getElementById('cbtxt').textContent=S.cmp.length<2?'Pick one more to compare':'#'+S.cmp[0]+' vs #'+S.cmp[1];document.getElementById('cbgo').disabled=S.cmp.length<2}
+document.getElementById('cbx').onclick=()=>{S.cmp=[];insts.forEach(render);document.getElementById('cbar').classList.remove('on')};
+document.getElementById('cbgo').onclick=()=>{const g=document.getElementById('cmpg');g.innerHTML='';cm=S.cmp.map(id=>{const i=mk(D.find(x=>x.id===id),true);g.appendChild(i.el);return i});document.getElementById('cmp').classList.add('on')};
+document.getElementById('cmpclose').onclick=()=>{document.getElementById('cmp').classList.remove('on');cm=[]};
+const h=location.hash.match(/pick=(\d+)/);if(h){S.pick=+h[1];renderAll();document.getElementById('pickbtn').disabled=false}
+</script></body></html>
