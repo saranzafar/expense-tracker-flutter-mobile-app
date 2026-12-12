@@ -27,9 +27,11 @@ import '../../shared/money.dart';
 import '../../shared/monogram_avatar.dart';
 import '../../shared/section_header.dart';
 import '../../shared/segment_line.dart';
+import '../data/group_feed_filter.dart';
 import '../data/group_providers.dart';
 import 'balances_tab.dart';
 import 'expense_drawer.dart';
+import 'group_feed_filters.dart';
 import 'group_ledger.dart';
 import 'group_widgets.dart';
 import 'invite_page.dart';
@@ -89,8 +91,10 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
   GroupTab _tab = GroupTab.activity;
   int _limit = GroupExpensesQuery.pageSize;
 
-  /// The member the activity feed is narrowed to (tap an avatar in the hero).
-  String? _filter;
+  /// The activity feed's filters. Its member is set by tapping an avatar in
+  /// the hero or from the Filters drawer; the rest only from the drawer.
+  GroupFeedFilter _feed = GroupFeedFilter.none;
+  String? get _filter => _feed.memberId;
 
   /// Drives only the compact title's opacity; the page never rebuilds on
   /// scroll.
@@ -208,7 +212,9 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
                     group: group,
                     filter: _filter,
                     onFilter: (m) => setState(() {
-                      _filter = _filter == m ? null : m;
+                      _feed = _feed.copyWith(
+                        memberId: _feed.memberId == m ? null : m,
+                      );
                       _tab = GroupTab.activity;
                     }),
                   ),
@@ -233,6 +239,14 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
                   ),
                 ),
               ),
+              if (_tab == GroupTab.activity)
+                SliverToBoxAdapter(
+                  child: GroupFeedFilterBar(
+                    groupId: id,
+                    filter: _feed,
+                    onChanged: (f) => setState(() => _feed = f),
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: DirectionalSwitcher(
                   index: _tab.index,
@@ -243,8 +257,13 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
                         groupId: id,
                         currency: currencyByCode(group.currency),
                         filter: _filter,
+                        feed: _feed.copyWith(memberId: null),
                         limit: _limit,
-                        onClearFilter: () => setState(() => _filter = null),
+                        onClearFilter: () => setState(
+                          () => _feed = _feed.copyWith(memberId: null),
+                        ),
+                        onClearFeed: () =>
+                            setState(() => _feed = GroupFeedFilter.none),
                         onMore: () => setState(
                           () => _limit += GroupExpensesQuery.pageSize,
                         ),
@@ -693,6 +712,8 @@ class ActivityView extends ConsumerWidget {
     required this.onMore,
     this.filter,
     this.onClearFilter,
+    this.feed = GroupFeedFilter.none,
+    this.onClearFeed,
   });
 
   final String groupId;
@@ -701,6 +722,10 @@ class ActivityView extends ConsumerWidget {
   final VoidCallback onMore;
   final String? filter;
   final VoidCallback? onClearFilter;
+
+  /// The drawer's filters (kind, date, amount); the member part is [filter].
+  final GroupFeedFilter feed;
+  final VoidCallback? onClearFeed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -716,8 +741,8 @@ class ActivityView extends ConsumerWidget {
               const <GroupMemberRow>[])
         m.id: m,
     };
-    final ledger = ledgerAsync.valueOrNull;
-    if (ledger == null) {
+    final rawLedger = ledgerAsync.valueOrNull;
+    if (rawLedger == null) {
       if (ledgerAsync.hasError) {
         return EmptyState(
           icon: AppIcons.errorOutline,
@@ -734,6 +759,9 @@ class ActivityView extends ConsumerWidget {
       );
     }
 
+    final ledger = feed.activeCount == 0
+        ? rawLedger
+        : applyGroupFeedFilter(rawLedger, feed, DateTime.now());
     final f = filter;
     final items = <_FeedItem>[
       for (final e in ledger.expenses)
@@ -754,6 +782,15 @@ class ActivityView extends ConsumerWidget {
                 title: 'Nothing with ${nameOf(f, members, me: me)} yet',
                 actionLabel: 'Show everyone',
                 onAction: onClearFilter,
+              )
+            : feed.activeCount > 0 && onClearFeed != null
+            ? EmptyState(
+                icon: AppIcons.noFilterMatch,
+                boxed: true,
+                compact: true,
+                title: 'Nothing matches these filters',
+                actionLabel: 'Clear filters',
+                onAction: onClearFeed,
               )
             : canAdd
             ? EmptyState(

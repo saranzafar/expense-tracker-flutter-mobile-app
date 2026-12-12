@@ -26,6 +26,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/due_order.dart';
 import 'database.dart';
 import 'features.dart';
 import 'people.dart';
@@ -34,7 +35,7 @@ import 'screen_common.dart';
 import 'settings_repo.dart';
 
 const kUpNextHomeLimit = 2;
-const kUpNextDueSoonDays = 14;
+const kUpNextDueSoonDays = kDueSoonDays;
 
 enum UpNextKind { overdueLoan, loanDueSoon, groupOwesYou, projectMilestone }
 

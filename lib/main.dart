@@ -13,6 +13,7 @@ import 'data/features.dart';
 import 'data/providers.dart';
 import 'data/settings_repo.dart';
 import 'features/backup/data/backup_prefs.dart';
+import 'features/reports/data/report_fonts.dart';
 import 'features/notifications/data/reminder_prefs.dart';
 import 'features/cat/data/cat_prefs.dart';
 
@@ -41,6 +42,7 @@ void main() async {
   // Compiled before the first frame so the chrome never pops from flat blur to
   // refracted glass on launch. Failure is non-fatal; the blur path stands in.
   await LiquidGlassProgram.ensureLoaded();
+  registerReportFontLicenses();
 
   // Accounts are optional. With either dart-define missing, Supabase is never
   // touched (its singleton throws if used uninitialised) and Groups is hidden.
