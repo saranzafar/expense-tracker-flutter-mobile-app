@@ -55,6 +55,14 @@ class RecordsFilter {
   static const incomeOnly = RecordsFilter({RecordType.income});
   static const expenseOnly = RecordsFilter({RecordType.expense});
 
+  /// Every kind of row, loans included (Activity's type filter can opt in).
+  static const everything = RecordsFilter({
+    RecordType.income,
+    RecordType.expense,
+    RecordType.loanGiven,
+    RecordType.loanTaken,
+  });
+
   @override
   bool operator ==(Object other) =>
       other is RecordsFilter &&
@@ -92,6 +100,10 @@ class RecordsQuery {
   /// Row order. In == and hashCode like every other field.
   final RecordSort sort;
 
+  /// Inclusive amount bounds in minor units, or null. In == and hashCode.
+  final int? minAmountMinor;
+  final int? maxAmountMinor;
+
   const RecordsQuery({
     required this.type,
     required this.range,
@@ -99,6 +111,8 @@ class RecordsQuery {
     this.limit = 50,
     this.query,
     this.sort = RecordSort.newest,
+    this.minAmountMinor,
+    this.maxAmountMinor,
   });
 
   @override
@@ -109,11 +123,13 @@ class RecordsQuery {
       listEquals(other.categoryIds, categoryIds) &&
       other.limit == limit &&
       other.query == query &&
-      other.sort == sort;
+      other.sort == sort &&
+      other.minAmountMinor == minAmountMinor &&
+      other.maxAmountMinor == maxAmountMinor;
 
   @override
-  int get hashCode =>
-      Object.hash(type, range, Object.hashAll(categoryIds), limit, query, sort);
+  int get hashCode => Object.hash(type, range, Object.hashAll(categoryIds),
+      limit, query, sort, minAmountMinor, maxAmountMinor);
 }
 
 // autoDispose: the `query` field makes this family's key space unbounded, so
@@ -130,6 +146,8 @@ final filteredRecordsProvider = StreamProvider.autoDispose
         categoryIdsIn: matchingCategoryIds(ref, q.query),
         limit: q.limit,
         sort: q.sort,
+        minAmountMinor: q.minAmountMinor,
+        maxAmountMinor: q.maxAmountMinor,
       );
 });
 
@@ -158,12 +176,18 @@ class LoansQuery {
   /// Normalised free-text search, or null. Must stay in == / hashCode.
   final String? query;
 
+  /// Inclusive principal bounds in minor units, or null. In == / hashCode.
+  final int? minAmountMinor;
+  final int? maxAmountMinor;
+
   const LoansQuery({
     required this.returned,
     required this.type,
     required this.range,
     this.categoryIds = const [],
     this.query,
+    this.minAmountMinor,
+    this.maxAmountMinor,
   });
 
   @override
@@ -173,11 +197,13 @@ class LoansQuery {
       other.type == type &&
       listEquals(other.categoryIds, categoryIds) &&
       other.range == range &&
-      other.query == query;
+      other.query == query &&
+      other.minAmountMinor == minAmountMinor &&
+      other.maxAmountMinor == maxAmountMinor;
 
   @override
-  int get hashCode =>
-      Object.hash(returned, type, Object.hashAll(categoryIds), range, query);
+  int get hashCode => Object.hash(returned, type, Object.hashAll(categoryIds),
+      range, query, minAmountMinor, maxAmountMinor);
 }
 
 final loansProvider = StreamProvider.autoDispose
@@ -191,6 +217,8 @@ final loansProvider = StreamProvider.autoDispose
         to: r?.end,
         query: q.query,
         categoryIdsIn: matchingCategoryIds(ref, q.query),
+        minAmountMinor: q.minAmountMinor,
+        maxAmountMinor: q.maxAmountMinor,
       );
 });
 
@@ -309,11 +337,17 @@ class RecordsTotalsQuery {
   /// Normalised free-text search, or null. Must stay in == / hashCode.
   final String? query;
 
+  /// Inclusive amount bounds in minor units, or null. In == / hashCode.
+  final int? minAmountMinor;
+  final int? maxAmountMinor;
+
   const RecordsTotalsQuery(
       {required this.type,
       required this.range,
       this.categoryIds = const [],
-      this.query});
+      this.query,
+      this.minAmountMinor,
+      this.maxAmountMinor});
 
   @override
   bool operator ==(Object other) =>
@@ -321,10 +355,13 @@ class RecordsTotalsQuery {
       other.type == type &&
       other.range == range &&
       listEquals(other.categoryIds, categoryIds) &&
-      other.query == query;
+      other.query == query &&
+      other.minAmountMinor == minAmountMinor &&
+      other.maxAmountMinor == maxAmountMinor;
 
   @override
-  int get hashCode => Object.hash(type, range, Object.hashAll(categoryIds), query);
+  int get hashCode => Object.hash(type, range, Object.hashAll(categoryIds),
+      query, minAmountMinor, maxAmountMinor);
 }
 
 final filteredTotalsProvider = StreamProvider.autoDispose
@@ -339,18 +376,25 @@ final filteredTotalsProvider = StreamProvider.autoDispose
         categoryIds: q.categoryIds,
         query: q.query,
         categoryIdsIn: matchingCategoryIds(ref, q.query),
+        minAmountMinor: q.minAmountMinor,
+        maxAmountMinor: q.maxAmountMinor,
         // no limit — we need totals across all matching records
       )
-      .map((rows) {
-    int income = 0, expense = 0;
-    for (final row in rows) {
-      if (row.type == RecordType.income) income += row.amountMinor;
-      if (row.type == RecordType.expense) expense += row.amountMinor;
-    }
-    return RecordsTotals(
-        incomeMinor: income, expenseMinor: expense, count: rows.length);
-  });
+      .map(recordsTotalsOf);
 });
+
+/// The Activity strip's numbers for a list of rows: income, expense and the
+/// row count (every type). One function so the strip and the report cannot
+/// disagree.
+RecordsTotals recordsTotalsOf(List<RecordRow> rows) {
+  int income = 0, expense = 0;
+  for (final row in rows) {
+    if (row.type == RecordType.income) income += row.amountMinor;
+    if (row.type == RecordType.expense) expense += row.amountMinor;
+  }
+  return RecordsTotals(
+      incomeMinor: income, expenseMinor: expense, count: rows.length);
+}
 
 // ── Custom-range chart data ────────────────────────────────────────────────────
 

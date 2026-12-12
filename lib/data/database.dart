@@ -17,8 +17,10 @@ const _uuid = Uuid();
 enum RecordType { expense, income, loanGiven, loanTaken }
 
 /// Row order for [AppDatabase.watchRecords]. Newest is the default everywhere;
-/// Activity's Sort chip offers the other two.
-enum RecordSort { newest, oldest, largest }
+/// Activity's filter drawer offers the rest. [dueDate] is opt-in and puts open
+/// loans that have an expected-return date first, soonest first (so overdue
+/// ones lead), then everything else newest first.
+enum RecordSort { newest, oldest, largest, smallest, dueDate }
 
 @DataClassName('CategoryRow')
 class Categories extends Table {
@@ -521,6 +523,9 @@ class AppDatabase extends _$AppDatabase {
     List<String>? categoryIds,
     String? query,
     List<String>? categoryIdsIn,
+    /// Inclusive amount bounds, minor units.
+    int? minAmountMinor,
+    int? maxAmountMinor,
     RecordSort sort = RecordSort.newest,
   }) {
     final q = select(records);
@@ -539,6 +544,12 @@ class AppDatabase extends _$AppDatabase {
     }
     if (categoryIds != null && categoryIds.isNotEmpty) {
       q.where((r) => r.categoryId.isIn(categoryIds));
+    }
+    if (minAmountMinor != null) {
+      q.where((r) => r.amountMinor.isBiggerOrEqualValue(minAmountMinor));
+    }
+    if (maxAmountMinor != null) {
+      q.where((r) => r.amountMinor.isSmallerOrEqualValue(maxAmountMinor));
     }
     // Free-text search: ORed across the searchable text columns, then ANDed
     // with every filter above. `type` is a TEXT enum column and is deliberately
@@ -564,6 +575,21 @@ class AppDatabase extends _$AppDatabase {
       RecordSort.largest => [
           (r) => OrderingTerm.desc(r.amountMinor),
           (r) => OrderingTerm.desc(r.occurredAt),
+        ],
+      RecordSort.smallest => [
+          (r) => OrderingTerm.asc(r.amountMinor),
+          (r) => OrderingTerm.desc(r.occurredAt),
+        ],
+      RecordSort.dueDate => [
+          // 0 = an open loan with a due date, 1 = everything else.
+          (r) => OrderingTerm.asc(r.expectedReturnAt.isNull() | r.returned),
+          // Soonest due first inside the first group; a constant 0 for the
+          // rest so they fall through to newest-first below.
+          (r) => OrderingTerm.asc(CustomExpression<int>(
+              'CASE WHEN expected_return_at IS NOT NULL AND returned = 0 '
+              'THEN expected_return_at ELSE 0 END')),
+          (r) => OrderingTerm.desc(r.occurredAt),
+          (r) => OrderingTerm.desc(r.createdAt),
         ],
     });
     if (limit != null) q.limit(limit);
