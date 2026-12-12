@@ -116,6 +116,8 @@ abstract final class AppIcons {
   /// Money you owe.
   static const youOwe = Icons.call_made_rounded;
   static const receipt = Icons.receipt_rounded;
+  static const notifications = Icons.notifications_rounded;
+  static const clock = Icons.schedule_rounded;
   static const backspace = Icons.backspace_rounded;
 }
 

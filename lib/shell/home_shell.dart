@@ -22,6 +22,8 @@ import '../features/groups/data/group_providers.dart';
 import '../features/groups/ui/groups_page.dart';
 import '../features/home/ui/home_page.dart';
 import '../features/money/data/money_section.dart';
+import '../features/notifications/data/notification_providers.dart';
+import '../features/notifications/data/notification_route.dart';
 import '../features/money/ui/money_page.dart';
 import '../features/groups/ui/settle_up_sheet.dart';
 import '../features/records/ui/add_record_sheet.dart';
@@ -344,6 +346,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _sync(force: true);
+      // The window is rolling, so every open pushes it forward a day.
+      ref.read(reminderCoordinatorProvider).reschedule();
     }
     // Back up recent changes when the app goes to the background, with a
     // shorter throttle than the launch trigger so edits made during a session
@@ -432,8 +436,31 @@ class _HomeShellState extends ConsumerState<HomeShell>
     }
   }
 
+  /// A notification action or widget button asked for something. Consumed
+  /// once; read with `watch` in build because on a cold start the request
+  /// lands before this shell is mounted.
+  void _consumeRoute() {
+    if (!mounted) return;
+    final route = ref.read(pendingNotificationRouteProvider);
+    if (route == null) return;
+    ref.read(pendingNotificationRouteProvider.notifier).state = null;
+    switch (route) {
+      case NotificationRoute.addExpense:
+        openAddRecordSheet(context, initialType: RecordType.expense);
+      case NotificationRoute.addIncome:
+        openAddRecordSheet(context, initialType: RecordType.income);
+      case NotificationRoute.loans:
+        ref.read(shellNavProvider.notifier).goToTab(ShellTab.loans);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Keeps reminders and the balance widget current (see the provider).
+    ref.watch(reminderAutoSyncProvider);
+    if (ref.watch(pendingNotificationRouteProvider) != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _consumeRoute());
+    }
     final index = ref.watch(shellNavProvider).current;
     final tabs = ref.watch(shellTabsProvider);
     final current = tabs[index.clamp(0, tabs.length - 1)];

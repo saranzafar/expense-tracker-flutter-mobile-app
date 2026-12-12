@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../data/providers.dart';
 import '../../../data/settings_repo.dart';
+import '../../notifications/data/reminder_prefs.dart';
 import 'backup_prefs.dart';
 import 'drive_client.dart';
 import 'google_auth.dart';
@@ -161,6 +162,7 @@ class BackupRepo {
         'themeMode': themeModeToString(_ref.read(themeModeProvider)),
         'displayName': _ref.read(displayNameProvider),
         'balanceHidden': _ref.read(balanceHiddenProvider),
+        'reminders': _ref.read(reminderPrefsProvider).toJson(),
       };
 
   /// Applies settings from a restored backup, updating both persistence and
@@ -180,6 +182,12 @@ class BackupRepo {
     final hidden = s['balanceHidden'];
     if (hidden is bool) {
       await _ref.read(balanceHiddenProvider.notifier).set(hidden);
+    }
+    // Permission is per install, so a restored "on" stays unscheduled until
+    // this device allows notifications (Settings shows why).
+    final reminders = s['reminders'];
+    if (reminders is Map<String, dynamic>) {
+      await _ref.read(reminderPrefsProvider.notifier).restore(reminders);
     }
   }
 

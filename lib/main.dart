@@ -12,6 +12,7 @@ import 'core/glass.dart';
 import 'data/providers.dart';
 import 'data/settings_repo.dart';
 import 'features/backup/data/backup_prefs.dart';
+import 'features/notifications/data/reminder_prefs.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,6 +26,7 @@ void main() async {
   final displayName = await settingsRepo.readDisplayName();
   final balanceHidden = await settingsRepo.readBalanceHidden();
   final backupPrefs = await backupRepo.read();
+  final reminderPrefs = await ReminderPrefsRepo().read();
   // Compiled before the first frame so the chrome never pops from flat blur to
   // refracted glass on launch. Failure is non-fatal; the blur path stands in.
   await LiquidGlassProgram.ensureLoaded();
@@ -68,6 +70,8 @@ void main() async {
             .overrideWith(() => _PrefilledBalanceHidden(balanceHidden)),
         backupPrefsProvider
             .overrideWith(() => _PrefilledBackupPrefs(backupPrefs)),
+        reminderPrefsProvider
+            .overrideWith(() => _PrefilledReminderPrefs(reminderPrefs)),
       ],
       child: const XpenseApp(),
     ),
@@ -100,6 +104,13 @@ class _PrefilledCurrency extends CurrencyNotifier {
   final CurrencyOption initial;
   @override
   CurrencyOption build() => initial;
+}
+
+class _PrefilledReminderPrefs extends ReminderPrefsNotifier {
+  _PrefilledReminderPrefs(this.initial);
+  final ReminderPrefs initial;
+  @override
+  ReminderPrefs build() => initial;
 }
 
 class _PrefilledBackupPrefs extends BackupPrefsNotifier {
