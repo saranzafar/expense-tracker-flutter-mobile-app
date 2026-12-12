@@ -18,9 +18,45 @@ const double _kCompactHeight = 36;
 /// Leading glyph in the expanded pill.
 const double _kLeading = 32;
 
+/// The tinted disc in a compact pill.
+const double _kCompactDisc = 24;
+
 /// The island is dark in both themes, like the hardware it imitates, so its
 /// content always uses the dark palette regardless of the app theme.
 final AppPalette _p = AppPalette.of(Brightness.dark);
+
+/// The tone's colour on the dark pill: the glyph, and (at [kIslandDiscAlpha])
+/// its disc. Calm by construction: mint, money green, soft violet, soft amber
+/// and soft red, all lifted for a dark surface. Public so the contrast test
+/// asserts the exact colours the island paints.
+Color islandToneColor(IslandTone tone) => switch (tone) {
+      IslandTone.neutral => _p.label,
+      IslandTone.success => _p.primary,
+      IslandTone.income => _p.positive,
+      IslandTone.info => _p.info,
+      IslandTone.warning => _p.warning,
+      IslandTone.error => _p.negative,
+    };
+
+/// The tone's tint over the pill: what the glyph actually sits on.
+Color islandToneDisc(IslandTone tone) => Color.alphaBlend(
+    islandToneColor(tone).withValues(
+        alpha: tone == IslandTone.neutral ? kIslandNeutralDiscAlpha : kIslandDiscAlpha),
+    _p.canvas);
+
+/// Disc tint over the pill. Soft: the disc is a hint of the tone, never a fill.
+const double kIslandDiscAlpha = 0.20;
+const double kIslandNeutralDiscAlpha = 0.12;
+
+/// The glyph a tone shows when the caller did not pick one.
+IconData islandToneIcon(IslandTone tone) => switch (tone) {
+      IslandTone.neutral => AppIcons.check,
+      IslandTone.success => AppIcons.check,
+      IslandTone.income => AppIcons.income,
+      IslandTone.info => AppIcons.info,
+      IslandTone.warning => AppIcons.cloudOff,
+      IslandTone.error => AppIcons.error,
+    };
 
 /// Mounts the island once, above the app's navigator, so it floats over every
 /// route and survives pushes and pops:
@@ -268,10 +304,16 @@ class _IslandContent extends StatelessWidget {
           title: label,
           trailing: const _UndoButton(),
         ),
-      IslandSaved(:final title, :final subtitle, :final subtitlePositive) =>
+      IslandSaved(
+        :final title,
+        :final subtitle,
+        :final subtitlePositive,
+        :final tone,
+        :final icon
+      ) =>
         _Expanded(
           maxWidth: maxWidth,
-          leading: const _GlyphTile(icon: AppIcons.check),
+          leading: _GlyphTile(tone: tone, icon: icon ?? islandToneIcon(tone)),
           title: title,
           subtitle: subtitle,
           subtitlePositive: subtitlePositive,
@@ -284,23 +326,25 @@ class _IslandContent extends StatelessWidget {
         ),
       IslandSyncing(:final count) => _Compact(
           glyph: reduceMotion
-              ? const Icon(AppIcons.sync, size: AppIconSize.sm)
+              ? const _ToneDisc(tone: IslandTone.info, icon: AppIcons.sync)
               : const _Spinner(),
           text: count > 0 ? 'Syncing $count' : 'Syncing',
         ),
-      IslandSynced() =>
-        const _Compact(glyph: Icon(AppIcons.check, size: AppIconSize.sm), text: 'Synced'),
-      IslandSyncProblem() => _Compact(
-          glyph: Icon(AppIcons.syncProblem,
-              size: AppIconSize.sm, color: _p.negative),
+      IslandSynced() => const _Compact(
+          glyph: _ToneDisc(tone: IslandTone.success, icon: AppIcons.check),
+          text: 'Synced'),
+      IslandSyncProblem() => const _Compact(
+          glyph:
+              _ToneDisc(tone: IslandTone.error, icon: AppIcons.syncProblem),
           text: 'Problem',
         ),
       IslandOffline(:final queued) => _Compact(
-          glyph: const Icon(AppIcons.cloudOff, size: AppIconSize.sm),
+          glyph: const _ToneDisc(
+              tone: IslandTone.warning, icon: AppIcons.cloudOff),
           text: queued > 0 ? 'Offline · $queued queued' : 'Offline',
         ),
-      IslandInfo(:final icon, :final text) =>
-        _Compact(glyph: Icon(icon, size: AppIconSize.sm), text: text),
+      IslandInfo(:final icon, :final text, :final tone) =>
+        _Compact(glyph: _ToneDisc(tone: tone, icon: icon), text: text),
       IslandIdle() => const SizedBox.shrink(),
     };
   }
@@ -409,16 +453,36 @@ class _Expanded extends StatelessWidget {
   }
 }
 
+/// The expanded pill's leading disc: the tone at 20% over the pill, the glyph
+/// in the tone.
 class _GlyphTile extends StatelessWidget {
-  const _GlyphTile({required this.icon});
+  const _GlyphTile({required this.tone, required this.icon});
+  final IslandTone tone;
   final IconData icon;
 
   @override
   Widget build(BuildContext context) => Container(
         width: _kLeading,
         height: _kLeading,
-        decoration: BoxDecoration(color: _p.fill, shape: BoxShape.circle),
-        child: Icon(icon, size: AppIconSize.sm, color: _p.label),
+        decoration:
+            BoxDecoration(color: islandToneDisc(tone), shape: BoxShape.circle),
+        child: Icon(icon, size: AppIconSize.sm, color: islandToneColor(tone)),
+      );
+}
+
+/// The compact pill's leading disc (sync status, info).
+class _ToneDisc extends StatelessWidget {
+  const _ToneDisc({required this.tone, required this.icon});
+  final IslandTone tone;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: _kCompactDisc,
+        height: _kCompactDisc,
+        decoration:
+            BoxDecoration(color: islandToneDisc(tone), shape: BoxShape.circle),
+        child: Icon(icon, size: AppIconSize.dense, color: islandToneColor(tone)),
       );
 }
 
@@ -522,8 +586,9 @@ class _DrainRingState extends State<_DrainRing>
       width: _kLeading,
       height: _kLeading,
       child: CustomPaint(
+        // Neutral glyph, mint ring: the ring is the time left, in the accent.
         painter: _RingPainter(
-            progress: _c, track: _p.fill, color: _p.label),
+            progress: _c, track: _p.fill, color: _p.primary),
         child: Icon(AppIcons.undo, size: AppIconSize.sm, color: _p.label),
       ),
     );
@@ -568,7 +633,7 @@ class _Spinner extends StatelessWidget {
         height: AppIconSize.sm,
         child: CircularProgressIndicator(
           strokeWidth: 2,
-          color: _p.label,
+          color: _p.info,
           backgroundColor: _p.fill,
         ),
       );

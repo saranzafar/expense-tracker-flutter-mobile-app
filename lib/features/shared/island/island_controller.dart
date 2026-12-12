@@ -89,12 +89,20 @@ class IslandController extends Notifier<IslandState> {
   bool showUndo(String label, VoidCallback onUndo) =>
       show(IslandUndo(label: label, onUndo: onUndo));
 
+  /// [tone] defaults to mint, or money green when [subtitlePositive] (money
+  /// coming to you). Pass [IslandTone.income] when an income was saved.
   bool showSaved(String title,
-          {String? subtitle, bool subtitlePositive = false}) =>
+          {String? subtitle,
+          bool subtitlePositive = false,
+          IslandTone? tone,
+          IconData? icon}) =>
       show(IslandSaved(
           title: title,
           subtitle: subtitle,
-          subtitlePositive: subtitlePositive));
+          subtitlePositive: subtitlePositive,
+          tone: tone ??
+              (subtitlePositive ? IslandTone.income : IslandTone.success),
+          icon: icon));
 
   bool showLive(
           {required String avatar,
@@ -102,8 +110,21 @@ class IslandController extends Notifier<IslandState> {
           required String subtitle}) =>
       show(IslandLive(avatar: avatar, title: title, subtitle: subtitle));
 
-  bool showInfo(IconData icon, String text) =>
-      show(IslandInfo(icon: icon, text: text));
+  bool showInfo(IconData icon, String text,
+          {IslandTone tone = IslandTone.info}) =>
+      show(IslandInfo(icon: icon, text: text, tone: tone));
+
+  /// A failure the user should know about: soft red.
+  bool showError(IconData icon, String text) =>
+      showInfo(icon, text, tone: IslandTone.error);
+
+  /// Something to be aware of (disconnected, nothing found): soft amber.
+  bool showWarning(IconData icon, String text) =>
+      showInfo(icon, text, tone: IslandTone.warning);
+
+  /// A quiet confirmation with no good or bad news (copied, deleted).
+  bool showNeutral(IconData icon, String text) =>
+      showInfo(icon, text, tone: IslandTone.neutral);
 
   /// Runs the pending undo, once, and hides it. Returns false if there was
   /// nothing to undo (it already expired or was replaced).

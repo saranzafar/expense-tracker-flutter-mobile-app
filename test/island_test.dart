@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xpense_traker/core/icons.dart';
 import 'package:xpense_traker/core/theme.dart';
+import 'package:xpense_traker/features/shared/island/dynamic_island.dart'
+    show islandToneColor, islandToneDisc;
 import 'package:xpense_traker/features/shared/island/island.dart';
 
 /// Pumps an app with the island mounted above the navigator, the way the
@@ -32,6 +36,21 @@ Future<ProviderContainer> pumpIsland(
   ));
   return container;
 }
+
+double _lum(Color c) {
+  double ch(double v) =>
+      v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+  return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+}
+
+double _contrast(Color a, Color b) {
+  final x = _lum(a), y = _lum(b);
+  return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+}
+
+/// The icon [icon] as painted: its colour is the tone's.
+Color? _iconColor(WidgetTester t, IconData icon) =>
+    t.widget<Icon>(find.byIcon(icon)).color;
 
 IslandController ctrl(ProviderContainer c) => c.read(islandProvider.notifier);
 
@@ -372,5 +391,130 @@ void main() {
     island.holdUndo = false;
     await tester.pump(IslandState.undoWindow);
     expect(c.read(islandProvider), isA<IslandIdle>());
+  });
+
+  group('IslandTone (colour by meaning)', () {
+    final pill = AppPalette.of(Brightness.dark);
+
+    test('every tone glyph is ≥ 3:1 on the pill and on its own disc', () {
+      for (final tone in IslandTone.values) {
+        final glyph = islandToneColor(tone);
+        expect(_contrast(glyph, pill.canvas), greaterThanOrEqualTo(3.0),
+            reason: '$tone on the pill');
+        expect(_contrast(glyph, islandToneDisc(tone)), greaterThanOrEqualTo(3.0),
+            reason: '$tone on its disc');
+      }
+    });
+
+    test('text on the pill stays ≥ 4.5:1 whatever the tone', () {
+      // Message text never takes a tone colour; the money subtitle uses
+      // positive. The disc is a small tint, so it cannot lower these.
+      for (final fg in [pill.label, pill.labelSecondary, pill.positive]) {
+        expect(_contrast(fg, pill.canvas), greaterThanOrEqualTo(4.5));
+      }
+    });
+
+    test('the disc is a hint of the tone, never a saturated fill', () {
+      for (final tone in IslandTone.values) {
+        // A disc this light stays within ~2.2:1 of the pill.
+        expect(_contrast(islandToneDisc(tone), pill.canvas),
+            lessThan(2.2), reason: '$tone');
+      }
+    });
+
+    test('every tone has its own colour', () {
+      final colors = {for (final t in IslandTone.values) islandToneColor(t)};
+      expect(colors, hasLength(IslandTone.values.length));
+    });
+
+    test('defaults: saved is mint, money to you is income, info is violet', () {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final i = ctrl(c);
+      i.showSaved('A');
+      expect((c.read(islandProvider) as IslandSaved).tone, IslandTone.success);
+      i.showSaved('B', subtitle: 'x', subtitlePositive: true);
+      expect((c.read(islandProvider) as IslandSaved).tone, IslandTone.income);
+      i.dismiss();
+      i.showInfo(AppIcons.copy, 'x');
+      expect((c.read(islandProvider) as IslandInfo).tone, IslandTone.info);
+      i.showError(AppIcons.error, 'x');
+      expect((c.read(islandProvider) as IslandInfo).tone, IslandTone.error);
+      i.dismiss();
+      i.showWarning(AppIcons.cloudOff, 'x');
+      expect((c.read(islandProvider) as IslandInfo).tone, IslandTone.warning);
+      i.dismiss();
+      i.setOffline(1);
+      expect(c.read(islandProvider).tone, IslandTone.warning);
+      i.setProblem(1);
+      expect(c.read(islandProvider).tone, IslandTone.error);
+    });
+
+    testWidgets('saved paints a mint check; income paints the money green',
+        (tester) async {
+      final c = await pumpIsland(tester);
+      ctrl(c).showSaved('Saved', subtitle: 'Rs 1 Dining');
+      await tester.pumpAndSettle();
+      expect(_iconColor(tester, AppIcons.check), pill.primary);
+
+      ctrl(c).showSaved('Saved',
+          subtitle: 'Rs 5,000 Salary',
+          tone: IslandTone.income,
+          icon: AppIcons.income);
+      await tester.pumpAndSettle();
+      expect(_iconColor(tester, AppIcons.income), pill.positive);
+      ctrl(c).dismiss();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('info is violet, error is soft red, offline is amber',
+        (tester) async {
+      final c = await pumpIsland(tester);
+      ctrl(c).showInfo(AppIcons.copy, 'Code copied');
+      await tester.pumpAndSettle();
+      expect(_iconColor(tester, AppIcons.copy), pill.info);
+
+      ctrl(c).dismiss();
+      ctrl(c).showError(AppIcons.errorOutline, 'Backup failed');
+      await tester.pumpAndSettle();
+      expect(_iconColor(tester, AppIcons.errorOutline), pill.negative);
+
+      ctrl(c).dismiss();
+      ctrl(c).setOffline(2);
+      await tester.pumpAndSettle();
+      expect(_iconColor(tester, AppIcons.cloudOff), pill.warning);
+      ctrl(c).setOnline();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('undo keeps a neutral glyph inside a mint ring',
+        (tester) async {
+      final c = await pumpIsland(tester);
+      ctrl(c).showUndo('Record deleted', () {});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(_iconColor(tester, AppIcons.undo), pill.label);
+      final ring = tester
+          .widgetList<CustomPaint>(find.descendant(
+              of: find.byType(DynamicIsland), matching: find.byType(CustomPaint)))
+          .map((p) => p.painter)
+          .whereType<CustomPainter>()
+          .firstWhere((p) => p.runtimeType.toString() == '_RingPainter');
+      expect((ring as dynamic).color, pill.primary);
+      ctrl(c).dismiss();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a transient with a tone still never hides the offline state',
+        (tester) async {
+      final c = await pumpIsland(tester);
+      ctrl(c).setOffline(1);
+      ctrl(c).showSaved('Saved', tone: IslandTone.income);
+      await tester.pump();
+      await tester.pump(IslandState.savedMax);
+      expect(c.read(islandProvider), isA<IslandOffline>());
+      ctrl(c).setOnline();
+      await tester.pumpAndSettle();
+    });
   });
 }
