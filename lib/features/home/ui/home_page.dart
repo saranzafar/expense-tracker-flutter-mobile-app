@@ -14,6 +14,7 @@ import '../../../data/screen_common.dart';
 import '../../../data/settings_repo.dart';
 import '../../account/data/account_providers.dart';
 import '../../backup/data/google_auth.dart';
+import '../../backup/ui/reconnect_drive_card.dart';
 import '../../groups/data/group_providers.dart';
 import '../../search/ui/global_search_page.dart';
 import '../../search/ui/search_expand.dart';
@@ -75,6 +76,7 @@ class HomePage extends ConsumerWidget {
               stagger(0, const BalanceHero()),
               const SizedBox(height: AppSpacing.md),
               stagger(1, const HomeTiles()),
+              const ReconnectDriveCard(),
               const ReminderPromptCard(),
               stagger(2, const UpNextSection()),
               stagger(3, const MonthDonutSection()),

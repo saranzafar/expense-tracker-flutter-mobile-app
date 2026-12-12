@@ -203,7 +203,6 @@ void main() {
           'zzz_future': [
             {'id': 1},
           ],
-          'trash_v99': 'not even rows',
         })),
         safetyDir: dir,
       );

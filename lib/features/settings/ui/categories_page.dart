@@ -7,8 +7,8 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/tap_target.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
-import '../../../data/recycle_bin.dart';
 import '../../shared/app_dialogs.dart';
+import '../../shared/bin_restore.dart';
 import '../../shared/app_list_row.dart';
 import '../../shared/category_glyph.dart';
 import '../../shared/empty_state.dart';
@@ -51,7 +51,8 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
     final binId = await db.deleteCategory(cat.id);
     if (binId != null) {
       island.showUndo(
-          'Moved to bin · ${cat.name}', () => db.restoreFromBin(binId));
+          'Moved to bin · ${cat.name}',
+          () => restoreBinnedWithFeedback(db, island, binId));
     }
   }
 

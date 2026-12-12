@@ -79,9 +79,10 @@ class ReminderPrefs {
       promptDismissed: json['promptDismissed'] is bool
           ? json['promptDismissed'] as bool
           : null,
-      widgetBalance: json['widgetBalance'] is bool
-          ? json['widgetBalance'] as bool
-          : null,
+      // Never restored as on: the widget shows the balance on a lock screen,
+      // so each device opts in itself (the default stays off). A backup that
+      // says off still turns it off.
+      widgetBalance: json['widgetBalance'] == false ? false : null,
     );
   }
 

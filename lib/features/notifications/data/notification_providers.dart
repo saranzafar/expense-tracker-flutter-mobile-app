@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/currency.dart';
 import '../../../data/database.dart';
+import '../../../data/features.dart';
 import '../../../data/people.dart';
 import '../../../data/providers.dart';
 import '../../../data/screen_common.dart';
@@ -122,7 +123,7 @@ class ReminderCoordinator {
         ),
       );
     }
-    if (prefs.loanAlerts) {
+    if (prefs.loanAlerts && _ref.read(featureAvailabilityProvider).loans) {
       final ledger = await db.watchPeopleLedger().first;
       plan.addAll(
         planLoanAlerts(
@@ -188,6 +189,10 @@ final reminderAutoSyncProvider = Provider<void>((ref) {
   ref.listen<ReminderPrefs>(reminderPrefsProvider, (prev, next) {
     if (prev == null || prev == next) return;
     kick(const Duration(seconds: 1), widget: true);
+  });
+  ref.listen<FeatureFlags>(featuresProvider, (prev, next) {
+    if (prev == null || prev == next) return;
+    kick(const Duration(seconds: 1));
   });
   ref.listen<bool>(balanceHiddenProvider, (_, _) {
     kick(const Duration(seconds: 1), widget: true);

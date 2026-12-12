@@ -129,10 +129,15 @@ DecodedBackup decodeBackup(Uint8List bytes) {
   }
   final tables = <String, TableRows>{};
   rawTables.forEach((name, rows) {
-    if (name is! String || rows is! List) return;
+    if (name is! String) return;
+    // A damaged table must fail the whole restore: skipping it would empty the
+    // table on this phone and still report success.
+    if (rows is! List) {
+      throw BackupFormatException('Table "$name" is damaged');
+    }
     final out = <Map<String, Object?>>[];
     for (final r in rows) {
-      if (r is! Map) return; // not a table of rows: leave it out entirely
+      if (r is! Map) throw BackupFormatException('Table "$name" is damaged');
       out.add({
         for (final e in r.entries) '${e.key}': _decodeValue(e.value),
       });

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xpense_traker/core/theme.dart';
+import 'package:xpense_traker/data/features.dart';
 import 'package:xpense_traker/features/notifications/data/notification_providers.dart';
 import 'package:xpense_traker/features/notifications/data/reminder_prefs.dart';
 import 'package:xpense_traker/features/notifications/ui/reminder_prompt_card.dart';
@@ -97,6 +98,20 @@ void main() {
         expect(buttons.height, greaterThanOrEqualTo(48));
       });
     }
+  });
+
+  group('Loans off', () {
+    testWidgets('the Loan alerts row is hidden', (t) async {
+      await t.pumpWidget(host(const RemindersSection()));
+      expect(find.text('Loan alerts'), findsOneWidget);
+      await containerOf(
+        t,
+        RemindersSection,
+      ).read(featuresProvider.notifier).set(AppFeature.loans, false);
+      await t.pumpAndSettle();
+      expect(find.text('Loan alerts'), findsNothing);
+      expect(find.text('Daily reminder'), findsOneWidget);
+    });
   });
 
   group('Settings section', () {

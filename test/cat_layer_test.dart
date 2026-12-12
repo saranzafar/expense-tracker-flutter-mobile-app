@@ -37,6 +37,7 @@ class FakeCatOn extends CatEnabledNotifier {
   final bool v;
   @override
   bool build() => v;
+  void flip(bool next) => state = next;
 }
 
 Widget harness(
@@ -52,7 +53,9 @@ Widget harness(
       catAssetsProvider.overrideWithValue(assets),
       catSeedProvider.overrideWithValue(7),
       clockProvider.overrideWithValue(() => DateTime(2026, 12, 12, 14)),
-      dashboardStatsProvider.overrideWith((ref) => const Stream<DashboardStats>.empty()),
+      dashboardStatsProvider.overrideWith(
+        (ref) => const Stream<DashboardStats>.empty(),
+      ),
     ],
     child: MaterialApp(
       themeMode: mode,
@@ -79,7 +82,8 @@ Future<FakeCatAssets> makeAssets(WidgetTester tester) async {
   return FakeCatAssets(img!);
 }
 
-CatLayerState layerState(WidgetTester t) => t.state<CatLayerState>(find.byType(CatLayer));
+CatLayerState layerState(WidgetTester t) =>
+    t.state<CatLayerState>(find.byType(CatLayer));
 
 /// Let the layer load its manifest and atlases and finish its fade-in.
 Future<void> settle(WidgetTester t) async {
@@ -89,41 +93,91 @@ Future<void> settle(WidgetTester t) async {
 }
 
 void main() {
-  testWidgets('off: paints nothing, has no ticker, no timer and decodes nothing', (t) async {
-    final assets = await makeAssets(t);
-    await t.pumpWidget(harness(assets, enabled: false));
-    await settle(t);
-    expect(find.descendant(of: find.byType(CatLayer), matching: find.byType(CustomPaint)),
-        findsNothing);
-    final s = layerState(t);
-    expect(s.debugTickerActive, isFalse);
-    expect(s.debugTimerActive, isFalse);
-    expect(s.debugActor, isNull);
-    expect(s.debugAtlasCount, 0);
-    expect(assets.atlasLoads, 0);
-    expect(t.binding.transientCallbackCount, 0);
-  });
+  testWidgets(
+    'toggling the cat off, on, off reuses the ticker without throwing',
+    (t) async {
+      final assets = await makeAssets(t);
+      await t.pumpWidget(harness(assets));
+      await settle(t);
+      final c = ProviderScope.containerOf(t.element(find.byType(CatLayer)));
+      final n = c.read(catEnabledProvider.notifier) as FakeCatOn;
+      final s = layerState(t);
 
-  testWidgets('on and idle: the ticker stops, a plain timer waits for the next thought', (t) async {
-    final assets = await makeAssets(t);
-    await t.pumpWidget(harness(assets));
-    await settle(t);
-    final s = layerState(t);
-    expect(s.debugActor, isNotNull);
-    expect(s.debugAlpha, 1);
-    expect(s.debugTickerActive, isFalse, reason: 'idle-still: no frames requested');
-    expect(t.binding.transientCallbackCount, 0);
-    expect(s.debugTimerActive, isTrue);
-    // After its think delay it does something, then goes still again.
-    await t.pump(const Duration(seconds: 4));
-    await t.pump(const Duration(milliseconds: 100));
-    var guard = 0;
-    while (s.debugTickerActive && guard++ < 4000) {
+      n.flip(false);
+      await settle(t);
+      expect(s.debugActor, isNull);
+      expect(s.debugTickerActive, isFalse);
+
+      n.flip(true);
+      await settle(t);
+      expect(s.debugActor, isNotNull);
+      expect(s.debugAlpha, 1);
+      // The fade-in ran on the reused ticker; a tap makes it run again.
+      var ran = false;
+      for (var i = 0; i < 400 && !ran; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+        ran = s.debugTickerActive;
+      }
+      expect(ran, isTrue, reason: 'ticker runs again after re-enable');
+
+      n.flip(false);
+      await settle(t);
+      expect(s.debugActor, isNull);
+      expect(s.debugTickerActive, isFalse);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'off: paints nothing, has no ticker, no timer and decodes nothing',
+    (t) async {
+      final assets = await makeAssets(t);
+      await t.pumpWidget(harness(assets, enabled: false));
+      await settle(t);
+      expect(
+        find.descendant(
+          of: find.byType(CatLayer),
+          matching: find.byType(CustomPaint),
+        ),
+        findsNothing,
+      );
+      final s = layerState(t);
+      expect(s.debugTickerActive, isFalse);
+      expect(s.debugTimerActive, isFalse);
+      expect(s.debugActor, isNull);
+      expect(s.debugAtlasCount, 0);
+      expect(assets.atlasLoads, 0);
+      expect(t.binding.transientCallbackCount, 0);
+    },
+  );
+
+  testWidgets(
+    'on and idle: the ticker stops, a plain timer waits for the next thought',
+    (t) async {
+      final assets = await makeAssets(t);
+      await t.pumpWidget(harness(assets));
+      await settle(t);
+      final s = layerState(t);
+      expect(s.debugActor, isNotNull);
+      expect(s.debugAlpha, 1);
+      expect(
+        s.debugTickerActive,
+        isFalse,
+        reason: 'idle-still: no frames requested',
+      );
+      expect(t.binding.transientCallbackCount, 0);
+      expect(s.debugTimerActive, isTrue);
+      // After its think delay it does something, then goes still again.
+      await t.pump(const Duration(seconds: 4));
       await t.pump(const Duration(milliseconds: 100));
-    }
-    expect(s.debugTickerActive, isFalse);
-    expect(t.binding.transientCallbackCount, 0);
-  });
+      var guard = 0;
+      while (s.debugTickerActive && guard++ < 4000) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(s.debugTickerActive, isFalse);
+      expect(t.binding.transientCallbackCount, 0);
+    },
+  );
 
   testWidgets('not on Home: hidden, no ticker, no timer', (t) async {
     final assets = await makeAssets(t);
@@ -139,25 +193,32 @@ void main() {
     expect(layerState(t).debugAlpha, 1);
   });
 
-  testWidgets('reduced motion: it appears and sits, with no ticker and no timer', (t) async {
-    t.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    final assets = await makeAssets(t);
-    await t.pumpWidget(harness(assets));
-    await settle(t);
-    final s = layerState(t);
-    expect(s.debugAlpha, 1);
-    expect(s.debugTickerActive, isFalse);
-    expect(s.debugTimerActive, isFalse);
-    expect(s.debugActor!.animating, isFalse);
-  });
+  testWidgets(
+    'reduced motion: it appears and sits, with no ticker and no timer',
+    (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final assets = await makeAssets(t);
+      await t.pumpWidget(harness(assets));
+      await settle(t);
+      final s = layerState(t);
+      expect(s.debugAlpha, 1);
+      expect(s.debugTickerActive, isFalse);
+      expect(s.debugTimerActive, isFalse);
+      expect(s.debugActor!.animating, isFalse);
+    },
+  );
 
-  testWidgets('a scroll hides it and it comes back when the page rests', (t) async {
+  testWidgets('a scroll hides it and it comes back when the page rests', (
+    t,
+  ) async {
     final assets = await makeAssets(t);
     await t.pumpWidget(harness(assets));
     await settle(t);
-    final container = ProviderScope.containerOf(t.element(find.byType(CatLayer)));
+    final container = ProviderScope.containerOf(
+      t.element(find.byType(CatLayer)),
+    );
     container.read(catScrollingProvider.notifier).set(true);
     await settle(t);
     expect(layerState(t).debugAlpha, 0);
@@ -167,71 +228,87 @@ void main() {
     expect(layerState(t).debugAlpha, 1);
   });
 
-  testWidgets('tap-through: only the sprite takes taps, everything else reaches the page', (t) async {
-    final assets = await makeAssets(t);
-    var pageTaps = 0;
-    await t.pumpWidget(harness(
-      assets,
-      under: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => pageTaps++,
-        child: const SizedBox.expand(),
-      ),
-    ));
-    await settle(t);
-    final s = layerState(t);
-    final actor = s.debugActor!;
-    final box = actor.hitRect;
-    expect(box.isEmpty, isFalse);
+  testWidgets(
+    'tap-through: only the sprite takes taps, everything else reaches the page',
+    (t) async {
+      final assets = await makeAssets(t);
+      var pageTaps = 0;
+      await t.pumpWidget(
+        harness(
+          assets,
+          under: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => pageTaps++,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
+      await settle(t);
+      final s = layerState(t);
+      final actor = s.debugActor!;
+      final box = actor.hitRect;
+      expect(box.isEmpty, isFalse);
 
-    // Off the cat: the page gets it, in all four corners and just outside the box.
-    final size = t.view.physicalSize / t.view.devicePixelRatio;
-    for (final p in [
-      const Offset(3, 3),
-      Offset(size.width - 3, 3),
-      Offset(3, size.height - 3),
-      Offset(box.right + 12, box.center.dy),
-      Offset(box.center.dx, box.top - 12),
-    ]) {
+      // Off the cat: the page gets it, in all four corners and just outside the box.
+      final size = t.view.physicalSize / t.view.devicePixelRatio;
+      for (final p in [
+        const Offset(3, 3),
+        Offset(size.width - 3, 3),
+        Offset(3, size.height - 3),
+        Offset(box.right + 12, box.center.dy),
+        Offset(box.center.dx, box.top - 12),
+      ]) {
+        final before = pageTaps;
+        await t.tapAt(p);
+        expect(pageTaps, before + 1, reason: p.toString());
+      }
+      expect(actor.brain.tapCount, 0);
+
+      // On the cat: the cat answers and the page does not.
       final before = pageTaps;
-      await t.tapAt(p);
-      expect(pageTaps, before + 1, reason: p.toString());
-    }
-    expect(actor.brain.tapCount, 0);
-
-    // On the cat: the cat answers and the page does not.
-    final before = pageTaps;
-    await t.tapAt(box.center);
-    await t.pump();
-    expect(pageTaps, before);
-    expect(actor.brain.tapCount, 1);
-  });
+      await t.tapAt(box.center);
+      await t.pump();
+      expect(pageTaps, before);
+      expect(actor.brain.tapCount, 1);
+    },
+  );
 
   testWidgets('amounts register as keep-outs; offstage ones do not', (t) async {
     final assets = await makeAssets(t);
-    await t.pumpWidget(harness(
-      assets,
-      under: const Stack(children: [
-        Positioned(left: 20, top: 40, child: CatPerch.keepOut(child: SizedBox(width: 100, height: 30))),
-        Positioned(
-          left: 20,
-          top: 120,
-          child: Offstage(child: CatPerch.keepOut(child: SizedBox(width: 90, height: 20))),
+    await t.pumpWidget(
+      harness(
+        assets,
+        under: const Stack(
+          children: [
+            Positioned(
+              left: 20,
+              top: 40,
+              child: CatPerch.keepOut(child: SizedBox(width: 100, height: 30)),
+            ),
+            Positioned(
+              left: 20,
+              top: 120,
+              child: Offstage(
+                child: CatPerch.keepOut(child: SizedBox(width: 90, height: 20)),
+              ),
+            ),
+            Positioned(
+              left: 200,
+              top: 80,
+              child: CatPerch(
+                kind: CatPerchKind.balance,
+                placement: CatPlacement.rightOf,
+                child: SizedBox(width: 60, height: 40),
+              ),
+            ),
+          ],
         ),
-        Positioned(
-          left: 200,
-          top: 80,
-          child: CatPerch(
-            kind: CatPerchKind.balance,
-            placement: CatPlacement.rightOf,
-            child: SizedBox(width: 60, height: 40),
-          ),
-        ),
-      ]),
-    ));
+      ),
+    );
     await settle(t);
-    final reg = ProviderScope.containerOf(t.element(find.byType(CatLayer)))
-        .read(perchRegistryProvider);
+    final reg = ProviderScope.containerOf(
+      t.element(find.byType(CatLayer)),
+    ).read(perchRegistryProvider);
     expect(reg.keepOuts(), [const Rect.fromLTWH(20, 40, 100, 30)]);
     final perches = reg.perches();
     expect(perches.length, 1);
@@ -239,16 +316,34 @@ void main() {
     expect(perches.first.$3, const Rect.fromLTWH(200, 80, 60, 40));
   });
 
-  testWidgets('the cat keeps clear of registered amounts on a real layout', (t) async {
+  testWidgets('the cat keeps clear of registered amounts on a real layout', (
+    t,
+  ) async {
     final assets = await makeAssets(t);
-    await t.pumpWidget(harness(
-      assets,
-      under: const Stack(children: [
-        Positioned(left: 30, top: 80, child: CatPerch.keepOut(child: SizedBox(width: 220, height: 44))),
-        Positioned(left: 30, top: 200, child: CatPerch.keepOut(child: SizedBox(width: 120, height: 24))),
-        Positioned(left: 400, top: 300, child: CatPerch.keepOut(child: SizedBox(width: 80, height: 24))),
-      ]),
-    ));
+    await t.pumpWidget(
+      harness(
+        assets,
+        under: const Stack(
+          children: [
+            Positioned(
+              left: 30,
+              top: 80,
+              child: CatPerch.keepOut(child: SizedBox(width: 220, height: 44)),
+            ),
+            Positioned(
+              left: 30,
+              top: 200,
+              child: CatPerch.keepOut(child: SizedBox(width: 120, height: 24)),
+            ),
+            Positioned(
+              left: 400,
+              top: 300,
+              child: CatPerch.keepOut(child: SizedBox(width: 80, height: 24)),
+            ),
+          ],
+        ),
+      ),
+    );
     await settle(t);
     final s = layerState(t);
     final actor = s.debugActor!;

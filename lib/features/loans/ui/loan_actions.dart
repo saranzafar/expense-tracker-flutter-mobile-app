@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/haptics.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
-import '../../../data/recycle_bin.dart';
 import '../../../data/settings_repo.dart';
 import '../../money/ui/money_common.dart';
 import '../../money/ui/payment_drawer.dart';
+import '../../shared/bin_restore.dart';
 import '../../shared/island/island.dart';
 
 /// Loan writes shared by the Money board, the loan detail page and the Person
@@ -107,7 +107,7 @@ Future<void> deleteLoanRepaymentWithUndo(
   island.showUndo(
     'Moved to bin · Repayment ${maskedMoney(payment.amountMinor, currency, hidden)}',
     () => binId != null
-        ? db.restoreFromBin(binId)
+        ? restoreBinnedWithFeedback(db, island, binId)
         : db.restoreLoanPayment(
             payment,
             loanReturned: loan?.returned ?? false,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/haptics.dart';
 import '../../../core/icons.dart';
 import '../../../core/theme.dart';
+import '../../../data/features.dart';
 import '../../shared/app_list_row.dart';
 import '../../shared/category_glyph.dart';
 import '../../shared/grouped_section.dart';
@@ -19,6 +20,9 @@ class RemindersSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(reminderPrefsProvider);
     final allowed = ref.watch(notificationsAllowedProvider).valueOrNull ?? true;
+    final loansOn = ref.watch(
+      featureAvailabilityProvider.select((f) => f.loans),
+    );
     final actions = ReminderActions(ref);
     final p = context.palette;
     final time = TimeOfDay(
@@ -26,7 +30,8 @@ class RemindersSection extends ConsumerWidget {
       minute: prefs.minutesOfDay % 60,
     );
 
-    final blocked = !allowed && (prefs.dailyEnabled || prefs.loanAlerts);
+    final blocked =
+        !allowed && (prefs.dailyEnabled || (loansOn && prefs.loanAlerts));
 
     Future<void> pickTime() async {
       final picked = await showTimePicker(context: context, initialTime: time);
@@ -69,24 +74,25 @@ class RemindersSection extends ConsumerWidget {
             showChevron: true,
             onTap: pickTime,
           ),
-        AppListRow(
-          leading: const CategoryGlyph(icon: AppIcons.loans),
-          title: 'Loan alerts',
-          detail: prefs.loanAlerts
-              ? '3 days before, on the day, then daily while overdue'
-              : 'Off',
-          trailing: Switch(
-            value: prefs.loanAlerts,
-            onChanged: (v) {
+        if (loansOn)
+          AppListRow(
+            leading: const CategoryGlyph(icon: AppIcons.loans),
+            title: 'Loan alerts',
+            detail: prefs.loanAlerts
+                ? '3 days before, on the day, then daily while overdue'
+                : 'Off',
+            trailing: Switch(
+              value: prefs.loanAlerts,
+              onChanged: (v) {
+                AppHaptics.selection();
+                actions.setLoanAlerts(v);
+              },
+            ),
+            onTap: () {
               AppHaptics.selection();
-              actions.setLoanAlerts(v);
+              actions.setLoanAlerts(!prefs.loanAlerts);
             },
           ),
-          onTap: () {
-            AppHaptics.selection();
-            actions.setLoanAlerts(!prefs.loanAlerts);
-          },
-        ),
         AppListRow(
           leading: const CategoryGlyph(icon: AppIcons.wallet),
           title: 'Balance on widget',

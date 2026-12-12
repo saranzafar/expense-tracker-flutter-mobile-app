@@ -45,6 +45,59 @@ abstract class ReminderScheduler {
   Future<NotificationRoute?> launchRoute();
 }
 
+/// Points `tz.local` at the device's zone. [zoneName] is the platform lookup
+/// (FlutterTimezone). When it throws, or names a zone the database lacks,
+/// `tz.local` would stay UTC and every reminder would fire hours off, so this
+/// falls back to a zone with the device's own UTC offset, read from
+/// [DateTime.now]. Needs the tz database initialised.
+@visibleForTesting
+Future<void> resolveLocalTimezone({
+  Future<String> Function()? zoneName,
+  DateTime Function()? clock,
+}) async {
+  try {
+    final name = await (zoneName ?? _platformZoneName)();
+    tz.setLocalLocation(tz.getLocation(name));
+    return;
+  } catch (e) {
+    debugPrint('[notify] timezone lookup failed, using the device offset: $e');
+  }
+  tz.setLocalLocation(locationForDeviceOffset((clock ?? DateTime.now)()));
+}
+
+Future<String> _platformZoneName() async =>
+    (await FlutterTimezone.getLocalTimezone()).identifier;
+
+/// A tz location whose UTC offset matches the device's now and half a year
+/// from now (so daylight saving lines up too). With no such zone, a fixed
+/// offset at today's value.
+@visibleForTesting
+tz.Location locationForDeviceOffset(DateTime now) {
+  final nowOffset = now.timeZoneOffset;
+  final laterOffset = now.add(const Duration(days: 182)).timeZoneOffset;
+  final nowMs = now.toUtc().millisecondsSinceEpoch;
+  final laterMs = nowMs + const Duration(days: 182).inMilliseconds;
+  for (final loc in tz.timeZoneDatabase.locations.values) {
+    if (loc.name == 'UTC' && nowOffset != Duration.zero) continue;
+    if (loc.timeZone(nowMs).offset == nowOffset &&
+        loc.timeZone(laterMs).offset == laterOffset) {
+      return loc;
+    }
+  }
+  return tz.Location(
+    'device-offset',
+    const [],
+    const [],
+    [
+      tz.TimeZone(
+        nowOffset,
+        isDst: false,
+        abbreviation: now.timeZoneName,
+      ),
+    ],
+  );
+}
+
 const _kDailyChannelId = 'daily_reminder';
 const _kLoansChannelId = 'loans_due';
 
@@ -66,8 +119,7 @@ class LocalNotificationScheduler implements ReminderScheduler {
     if (!Platform.isAndroid) return; // the only platform we ship
     try {
       tzdata.initializeTimeZones();
-      final info = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(info.identifier));
+      await resolveLocalTimezone();
     } catch (e) {
       debugPrint('[notify] timezone setup failed: $e');
     }
@@ -195,6 +247,9 @@ class LocalNotificationScheduler implements ReminderScheduler {
     if (!Platform.isAndroid) return;
     try {
       await init();
+      // The phone may have changed zone since launch (travel, a manual
+      // change): resolve it again on every rebuild, not once per process.
+      await resolveLocalTimezone();
       final pending = await _plugin.pendingNotificationRequests();
       for (final p in pending) {
         if (_ours(p.id)) await _plugin.cancel(id: p.id);

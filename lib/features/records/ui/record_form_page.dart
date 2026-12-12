@@ -21,7 +21,6 @@ import '../../../core/widgets/sliding_segment.dart';
 import '../../../data/database.dart';
 import '../../../data/features.dart';
 import '../../../data/providers.dart';
-import '../../../data/recycle_bin.dart';
 import '../../../data/settings_repo.dart';
 import '../../account/data/account_providers.dart';
 import '../../groups/data/group_providers.dart';
@@ -29,6 +28,7 @@ import '../../groups/data/split_prefs.dart';
 import '../../groups/ui/group_detail_page.dart';
 import '../../groups/ui/split_editor_sheet.dart';
 import '../../shared/app_dialogs.dart';
+import '../../shared/bin_restore.dart';
 import '../../shared/family_drawer.dart';
 import '../../shared/island/island.dart';
 import '../../shared/pill_chip.dart';
@@ -711,7 +711,11 @@ class RecordFormModel extends ChangeNotifier {
       if (binId != null) {
         container.read(islandProvider.notifier).showUndo(
               'Moved to bin',
-              () => db.restoreFromBin(binId),
+              () => restoreBinnedWithFeedback(
+                db,
+                container.read(islandProvider.notifier),
+                binId,
+              ),
             );
       }
     } on GroupMirrorLockedException {

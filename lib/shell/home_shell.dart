@@ -499,6 +499,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
       case NotificationRoute.addIncome:
         openAddRecordSheet(context, initialType: RecordType.income);
       case NotificationRoute.loans:
+        // A stale notification must not open a feature that is switched off.
+        if (!ref.read(featureAvailabilityProvider).loans) return;
         ref.read(shellNavProvider.notifier).goToTab(ShellTab.loans);
     }
   }

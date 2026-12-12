@@ -60,7 +60,8 @@ class _Repaint extends ChangeNotifier {
 class CatLayerState extends ConsumerState<CatLayer>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   /// Decoded atlases kept at once (about 6 to 12 MB each at 2048 px wide).
-  static const _atlasCap = 6;
+  // One performance needs at most sit, walk, turn and its own clip.
+  static const _atlasCap = 4;
 
   /// After this long away the cat misses you.
   static const _absenceHours = 6.0;
@@ -118,6 +119,8 @@ class CatLayerState extends ConsumerState<CatLayer>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _teardown();
+    _ticker?.dispose();
+    _ticker = null;
     _repaint.dispose();
     super.dispose();
   }
@@ -261,8 +264,9 @@ class CatLayerState extends ConsumerState<CatLayer>
   void _teardown() {
     _thinkTimer?.cancel();
     _thinkTimer = null;
-    _ticker?.dispose();
-    _ticker = null;
+    // Stop, never dispose: SingleTickerProviderStateMixin allows one
+    // createTicker per State, so toggling the cat off and on must reuse it.
+    _ticker?.stop();
     _dropAtlases();
     _actor = null;
     _brain = null;

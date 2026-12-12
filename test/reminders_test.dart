@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xpense_traker/data/features.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xpense_traker/core/currency.dart';
@@ -350,6 +351,28 @@ void main() {
       ),
     );
 
+    test('Loans switched off: no loan alerts; toggling reschedules', () async {
+      SharedPreferences.setMockInitialValues({});
+      await addLoan('l1', DateTime(2026, 12, 20));
+      final c = make();
+      c.read(reminderAutoSyncProvider);
+      await c.read(reminderCoordinatorProvider).reschedule();
+      expect(
+        sched.plan.where((n) => n.channel == ReminderChannel.loans),
+        isNotEmpty,
+      );
+      await c.read(featuresProvider.notifier).set(AppFeature.loans, false);
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      expect(
+        sched.plan.where((n) => n.channel == ReminderChannel.loans),
+        isEmpty,
+      );
+      expect(
+        sched.plan.where((n) => n.channel == ReminderChannel.daily),
+        isNotEmpty,
+      );
+    });
+
     test(
       'daily plus loan alerts are scheduled, settling cancels the loan',
       () async {
@@ -575,7 +598,7 @@ void main() {
         minutesOfDay: 8 * 60,
         loanAlerts: false,
         promptDismissed: true,
-        widgetBalance: true,
+        widgetBalance: false,
       );
       expect(ReminderPrefs.defaults.mergedWith(p.toJson()), p);
       final junk = ReminderPrefs.defaults.mergedWith({
@@ -584,6 +607,15 @@ void main() {
         'loans': null,
       });
       expect(junk, ReminderPrefs.defaults);
+    });
+
+    test('a backup never restores the widget balance as on', () {
+      final on = ReminderPrefs.defaults.mergedWith({'widgetBalance': true});
+      expect(on.widgetBalance, isFalse);
+      final off = ReminderPrefs.defaults
+          .copyWith(widgetBalance: true)
+          .mergedWith({'widgetBalance': false});
+      expect(off.widgetBalance, isFalse);
     });
 
     test('restore applies a backup block through the notifier', () async {

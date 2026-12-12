@@ -10,12 +10,12 @@ import '../../../core/theme.dart';
 import '../../../core/widgets/swipe_action_row.dart';
 import '../../../data/database.dart';
 import '../../../data/providers.dart';
-import '../../../data/recycle_bin.dart';
 import '../../../data/screen_common.dart';
 import '../../../data/settings_repo.dart';
 import '../../money/ui/money_common.dart';
 import '../../money/ui/payment_drawer.dart';
 import '../../shared/app_dialogs.dart';
+import '../../shared/bin_restore.dart';
 import '../../shared/app_list_row.dart';
 import '../../shared/category_glyph.dart';
 import '../../shared/empty_state.dart';
@@ -398,7 +398,7 @@ class ProjectDetailPage extends ConsumerWidget {
     if (binId != null) {
       island.showUndo(
         'Moved to bin · ${initialProject.name}',
-        () => db.restoreFromBin(binId),
+        () => restoreBinnedWithFeedback(db, island, binId),
       );
     }
   }
@@ -515,7 +515,7 @@ class _PaymentRow extends ConsumerWidget {
     final hidden = ref.read(balanceHiddenProvider);
     island.showUndo(
       'Moved to bin · Payment ${maskedMoney(payment.amountMinor, currency, hidden)}',
-      () => db.restoreFromBin(binId),
+      () => restoreBinnedWithFeedback(db, island, binId),
     );
   }
 }

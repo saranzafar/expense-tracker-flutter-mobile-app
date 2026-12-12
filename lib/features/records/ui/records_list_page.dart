@@ -16,7 +16,6 @@ import '../../../core/widgets/swipe_action_row.dart';
 import '../../../data/activity_filter.dart';
 import '../../../data/database.dart';
 import '../../../data/filters.dart';
-import '../../../data/recycle_bin.dart';
 import '../../../data/providers.dart';
 import '../../../data/screen_common.dart';
 import '../../../data/settings_repo.dart';
@@ -26,6 +25,7 @@ import '../../search/data/search_providers.dart';
 import '../../search/ui/searchable_app_bar.dart';
 import '../../reports/data/report_loaders.dart';
 import '../../reports/ui/report_sheet.dart';
+import '../../shared/bin_restore.dart';
 import '../../shared/category_filter_sheet.dart';
 import '../../shared/empty_state.dart';
 import '../../shared/filters/filter_drawer.dart';
@@ -368,7 +368,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
       // bin, so the item stays recoverable after the pill is gone.
       island.showUndo(
         'Moved to bin · ${_nameOf(r)}',
-        () => db.restoreFromBin(binId),
+        () => restoreBinnedWithFeedback(db, island, binId),
       );
     } on GroupMirrorLockedException {
       // Became a mirror between the swipe and the delete (a sync landed).
