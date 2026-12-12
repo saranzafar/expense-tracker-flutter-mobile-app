@@ -17,6 +17,7 @@ import '../../backup/data/google_auth.dart';
 import '../../groups/data/group_providers.dart';
 import '../../search/ui/global_search_page.dart';
 import '../../search/ui/search_expand.dart';
+import '../../notifications/ui/reminder_prompt_card.dart';
 import '../../settings/ui/settings_page.dart';
 import '../../shared/large_title_scaffold.dart';
 import '../../shared/monogram_avatar.dart';
@@ -74,6 +75,7 @@ class HomePage extends ConsumerWidget {
               stagger(0, const BalanceHero()),
               const SizedBox(height: AppSpacing.md),
               stagger(1, const HomeTiles()),
+              const ReminderPromptCard(),
               stagger(2, const UpNextSection()),
               stagger(3, const MonthDonutSection()),
               stagger(4, const RecentActivitySection()),

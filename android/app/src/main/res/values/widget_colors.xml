@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widget palette: the chosen "Graphite + mint" pair. Widgets are
+     RemoteViews and cannot read Flutter's theme, so the values live here.
+     Kept in their own file so palette changes elsewhere cannot collide. -->
+<resources>
+    <color name="widget_surface">#1A1A1D</color>
+    <color name="widget_fill">#2A2A2E</color>
+    <color name="widget_accent">#41DFAD</color>
+    <color name="widget_on_accent">#0B0B0D</color>
+    <color name="widget_label">#ECECEF</color>
+    <color name="widget_label_secondary">#A6A6AD</color>
+</resources>
