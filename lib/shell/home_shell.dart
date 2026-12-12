@@ -14,6 +14,7 @@ import '../core/motion.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
 import '../data/providers.dart';
+import '../data/recycle_bin.dart';
 import '../data/settings_repo.dart';
 import '../features/account/data/account_providers.dart';
 import '../features/backup/data/backup_repo.dart';
@@ -230,7 +231,13 @@ class _HomeShellState extends ConsumerState<HomeShell>
       if (!mounted) return;
       ref.read(backupRepoProvider).autoBackupIfDue();
       _sync(force: true);
+      _purgeBin();
     });
+  }
+
+  /// Drops recycle-bin entries past retention (launch and resume).
+  void _purgeBin() {
+    purgeBinNow(ref).catchError((Object e) => debugPrint('[bin] purge: $e'));
   }
 
   @override
@@ -348,6 +355,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
       _sync(force: true);
       // The window is rolling, so every open pushes it forward a day.
       ref.read(reminderCoordinatorProvider).reschedule();
+      _purgeBin();
     }
     // Back up recent changes when the app goes to the background, with a
     // shorter throttle than the launch trigger so edits made during a session

@@ -48,6 +48,7 @@ class DevSeed {
       await db.delete(db.projectPayments).go();
       await db.delete(db.projects).go();
       await db.delete(db.categories).go();
+      await db.delete(db.trash).go();
     });
   }
 
