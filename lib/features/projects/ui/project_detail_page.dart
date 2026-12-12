@@ -23,6 +23,7 @@ import '../../shared/island/island.dart';
 import '../../shared/large_title_scaffold.dart';
 import '../../shared/loading.dart';
 import '../../shared/money.dart';
+import '../../shared/receipt/receipt_actions.dart';
 import '../data/project_providers.dart';
 import 'project_form_page.dart';
 import 'project_widgets.dart';
@@ -260,6 +261,13 @@ class ProjectDetailPage extends ConsumerWidget {
                 payment: pay,
                 project: project,
                 number: payments.length - i,
+                onShare: () => shareProjectStatement(
+                  context,
+                  ref,
+                  project: project,
+                  payments: payments,
+                  focusPaymentId: pay.id,
+                ),
               );
             },
           ),
@@ -289,6 +297,17 @@ class ProjectDetailPage extends ConsumerWidget {
       title: project.name,
       bottomPadding: AppSpacing.xxxl,
       actions: [
+        if (payments != null)
+          CircleIconButton(
+            icon: AppIcons.share,
+            tooltip: 'Share statement',
+            onPressed: () => shareProjectStatement(
+              context,
+              ref,
+              project: project,
+              payments: payments,
+            ),
+          ),
         CircleIconButton(
           icon: AppIcons.edit,
           tooltip: 'Edit project',
@@ -435,17 +454,25 @@ class _PaymentRow extends ConsumerWidget {
     required this.payment,
     required this.project,
     required this.number,
+    required this.onShare,
   });
 
   final ProjectPaymentRow payment;
   final ProjectRow project;
   final int number;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final note = payment.note?.trim();
     return SwipeActionRow(
+      startAction: SwipeAction(
+        icon: AppIcons.share,
+        label: 'Share',
+        collapsesRow: false,
+        onCommit: onShare,
+      ),
       endAction: SwipeAction(
         icon: AppIcons.delete,
         label: 'Delete',
@@ -458,6 +485,7 @@ class _PaymentRow extends ConsumerWidget {
           leading: CategoryGlyph(icon: AppIcons.income),
           title: note == null || note.isEmpty ? 'Payment $number' : note,
           detail: formatDate(payment.paidAt),
+          onLongPress: onShare,
           trailing: AppMoneyText(
             minor: payment.amountMinor,
             tone: MoneyTone.positive,
