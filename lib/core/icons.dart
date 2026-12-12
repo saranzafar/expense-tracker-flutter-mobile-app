@@ -110,6 +110,8 @@ abstract final class AppIcons {
   static const qrScanner = Icons.qr_code_scanner_rounded;
   static const copy = Icons.content_copy_rounded;
   static const share = Icons.share_rounded;
+  static const report = Icons.assessment_rounded;
+  static const pdf = Icons.picture_as_pdf_rounded;
   static const swap = Icons.swap_horiz_rounded;
   static const arrowForward = Icons.arrow_forward_rounded;
   static const leave = Icons.logout_rounded;
