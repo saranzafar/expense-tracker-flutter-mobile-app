@@ -14,6 +14,7 @@ import 'data/providers.dart';
 import 'data/settings_repo.dart';
 import 'features/backup/data/backup_prefs.dart';
 import 'features/notifications/data/reminder_prefs.dart';
+import 'features/cat/data/cat_prefs.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +30,14 @@ void main() async {
   final backupPrefs = await backupRepo.read();
   final reminderPrefs = await ReminderPrefsRepo().read();
   final features = await FeaturesRepo().read();
+  final catRepo = CatPrefsRepo();
+  final catEnabled = await catRepo.readEnabled();
+  final catSeed = await catRepo.readOrCreateSeed();
+  final catLastSeen = await catRepo.readLastSeen();
+  final catAbsenceHours = catLastSeen == null
+      ? 0.0
+      : DateTime.now().difference(catLastSeen).inMinutes / 60;
+  await catRepo.writeLastSeen(DateTime.now());
   // Compiled before the first frame so the chrome never pops from flat blur to
   // refracted glass on launch. Failure is non-fatal; the blur path stands in.
   await LiquidGlassProgram.ensureLoaded();
@@ -66,19 +75,33 @@ void main() async {
         ),
         themeModeProvider.overrideWith(() => _PrefilledThemeMode(themeMode)),
         currencyProvider.overrideWith(() => _PrefilledCurrency(currency)),
-        displayNameProvider
-            .overrideWith(() => _PrefilledDisplayName(displayName)),
-        balanceHiddenProvider
-            .overrideWith(() => _PrefilledBalanceHidden(balanceHidden)),
-        backupPrefsProvider
-            .overrideWith(() => _PrefilledBackupPrefs(backupPrefs)),
-        reminderPrefsProvider
-            .overrideWith(() => _PrefilledReminderPrefs(reminderPrefs)),
+        displayNameProvider.overrideWith(
+          () => _PrefilledDisplayName(displayName),
+        ),
+        balanceHiddenProvider.overrideWith(
+          () => _PrefilledBalanceHidden(balanceHidden),
+        ),
+        backupPrefsProvider.overrideWith(
+          () => _PrefilledBackupPrefs(backupPrefs),
+        ),
+        reminderPrefsProvider.overrideWith(
+          () => _PrefilledReminderPrefs(reminderPrefs),
+        ),
         featuresProvider.overrideWith(() => _PrefilledFeatures(features)),
+        catEnabledProvider.overrideWith(() => _PrefilledCatEnabled(catEnabled)),
+        catSeedProvider.overrideWithValue(catSeed),
+        catAbsenceHoursProvider.overrideWithValue(catAbsenceHours),
       ],
       child: const XpenseApp(),
     ),
   );
+}
+
+class _PrefilledCatEnabled extends CatEnabledNotifier {
+  _PrefilledCatEnabled(this.initial);
+  final bool initial;
+  @override
+  bool build() => initial;
 }
 
 class _PrefilledDisplayName extends DisplayNameNotifier {

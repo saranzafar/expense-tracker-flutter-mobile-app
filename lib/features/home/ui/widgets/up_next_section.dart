@@ -7,6 +7,9 @@ import '../../../../core/theme.dart';
 import '../../../../core/widgets/tap_target.dart';
 import '../../../../data/screen_common.dart';
 import '../../../../data/up_next.dart';
+import '../../../cat/data/cat_emotions.dart' show CatPerchKind;
+import '../../../cat/data/cat_world.dart' show CatPlacement;
+import '../../../cat/ui/cat_perch.dart';
 import '../../../shared/app_list_row.dart';
 import '../../../shared/category_glyph.dart';
 import '../../../shared/family_drawer.dart';
@@ -149,9 +152,14 @@ class UpNextRow extends ConsumerWidget {
       title: _title(item),
       detail: _detail(item, now),
       detailColor: item.overdue ? p.negative : null,
-      trailing: AppMoneyText(
-        minor: item.amountMinor,
-        tone: toYou ? MoneyTone.positive : MoneyTone.negative,
+      // A gap in the row, left of the amount, where the cat can sit.
+      trailing: CatPerch(
+        kind: CatPerchKind.upNext,
+        placement: CatPlacement.leftOf,
+        child: AppMoneyText(
+          minor: item.amountMinor,
+          tone: toYou ? MoneyTone.positive : MoneyTone.negative,
+        ),
       ),
       onTap: () => openUpNextTarget(context, ref, item),
     );

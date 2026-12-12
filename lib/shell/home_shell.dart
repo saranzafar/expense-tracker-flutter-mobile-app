@@ -20,6 +20,8 @@ import '../data/settings_repo.dart';
 import '../features/account/data/account_providers.dart';
 import '../features/backup/data/backup_repo.dart';
 import '../features/backup/data/google_auth.dart';
+import '../features/cat/ui/cat_layer.dart';
+import '../features/cat/ui/cat_perch.dart' show CatScrollGate;
 import '../features/groups/data/group_providers.dart';
 import '../features/groups/ui/groups_page.dart';
 import '../features/home/ui/home_page.dart';
@@ -419,7 +421,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   // ── Tabs ──────────────────────────────────────────────────────────────────
 
   static Widget _pageFor(ShellTab tab) => switch (tab) {
-        ShellTab.home => const HomePage(),
+        ShellTab.home => const CatScrollGate(child: HomePage()),
         ShellTab.records => const RecordsListPage(),
         ShellTab.groups => const GroupsPage(),
         ShellTab.money ||
@@ -619,6 +621,14 @@ class _HomeShellState extends ConsumerState<HomeShell>
                     child: _pageFor(t),
                   ),
                 ),
+            // The cat sits above the tabs and below the tray, sheets and island.
+            CatLayer(
+              active: current == ShellTab.home,
+              bottomReserved: kDockHeight +
+                  AppSpacing.md +
+                  MediaQuery.paddingOf(context).bottom +
+                  AppSpacing.sm,
+            ),
             AddTray(
               open: _trayOpen,
               showSplit: trayOptions.split,

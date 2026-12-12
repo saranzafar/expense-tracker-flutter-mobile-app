@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/motion.dart';
 import '../../core/theme.dart';
+import '../cat/ui/cat_perch.dart';
 import 'grouped_section.dart';
 
 /// A bento tile: a label, one value and a one-line note (Home's 2×2 grid, the
@@ -84,7 +85,7 @@ class StatTile extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Text(value!),
+                  child: CatPerch.keepOut(child: Text(value!)),
                 ),
           ),
           if (note != null) ...[

@@ -116,6 +116,9 @@ flutter:
   assets:
     - assets/illustrations/
     - assets/branding/
+    - assets/cat/manifest.json
+    - assets/cat/light/
+    - assets/cat/dark/
 
   # Edge refraction for the glass chrome. Compiled by the engine; requires
   # Impeller at runtime, and core/glass.dart falls back to the plain blur if
