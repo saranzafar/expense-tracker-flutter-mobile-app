@@ -30,6 +30,8 @@ where the signed APKs are attached.
 - Deleting shows "Moved to bin" with Undo, and Undo still works after the app is closed. Deleting a project now has an Undo too
 - Loans and Projects are ordered by urgency: overdue, due within 14 days, later, undated, then settled and delivered. Activity's Category and Sort chips moved into the Filters drawer
 - Home: Income and Spent are one card with a "+" or "−" on each amount. Up next shows 2 rows ("see all" for the rest)
+- The cat shows only on Home and rests for 20 to 90 seconds between moves. It keeps clear of text, section headers, the eye button, the currency chip and the donut legend
+- Main call-to-action buttons (reminder card, reconnect Drive, empty states, Groups) are mint
 
 ### Fixed
 - The Google account chooser appearing on every launch
