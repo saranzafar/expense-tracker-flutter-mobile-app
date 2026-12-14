@@ -5,6 +5,7 @@ import '../../core/haptics.dart';
 import '../../core/icons.dart';
 import '../../core/motion.dart';
 import '../../core/theme.dart';
+import '../cat/ui/cat_perch.dart';
 import 'grouped_section.dart';
 
 /// The app's one empty state.
@@ -75,21 +76,27 @@ class EmptyState extends StatelessWidget {
       children: [
         glyph,
         SizedBox(height: compact ? AppSpacing.lg : AppSpacing.xl),
-        Text(title,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: (compact ? AppTextStyles.rowTitle : AppTextStyles.title)
-                .copyWith(color: p.label)),
+        CatPerch.keepOut(
+          child: Text(title,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: (compact ? AppTextStyles.rowTitle : AppTextStyles.title)
+                  .copyWith(color: p.label)),
+        ),
         if (message != null) ...[
           const SizedBox(height: AppSpacing.tight),
-          Text(message!,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary)),
+          CatPerch.keepOut(
+            child: Text(message!,
+                textAlign: TextAlign.center,
+                style:
+                    AppTextStyles.rowDetail.copyWith(color: p.labelSecondary)),
+          ),
         ],
         if (actionLabel != null && onAction != null) ...[
           SizedBox(height: compact ? AppSpacing.lg : AppSpacing.xl),
-          FilledButton(
+          CatPerch.keepOut(
+            child: FilledButton(
             // Primary call to action: the theme's mint primary.
             style: FilledButton.styleFrom(
               backgroundColor: p.primary,
@@ -105,10 +112,12 @@ class EmptyState extends StatelessWidget {
             },
             child: Text(actionLabel!),
           ),
+          ),
         ],
         if (secondaryLabel != null && onSecondary != null) ...[
           const SizedBox(height: AppSpacing.sm),
-          TextButton(
+          CatPerch.keepOut(
+            child: TextButton(
             style: TextButton.styleFrom(
               foregroundColor: p.label,
               textStyle: AppTextStyles.button,
@@ -119,6 +128,7 @@ class EmptyState extends StatelessWidget {
               onSecondary!();
             },
             child: Text(secondaryLabel!),
+          ),
           ),
         ],
       ],

@@ -11,6 +11,8 @@ import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show ChangeNotifier;
+
 import 'cat_emotions.dart' show CatPerchKind;
 import 'cat_manifest.dart';
 
@@ -248,7 +250,7 @@ class CatNav {
 ///
 /// Entries hold a rect getter rather than a rect: Home scrolls, so a rect
 /// captured at build time is stale by the time the cat wants to walk.
-class PerchRegistry {
+class PerchRegistry extends ChangeNotifier {
   /// The one registry the app uses; widgets register here and the layer reads it.
   static final PerchRegistry shared = PerchRegistry();
 
@@ -256,19 +258,28 @@ class PerchRegistry {
   final Map<Object, (CatPerchKind, CatPlacement, Rect? Function())> _perches =
       {};
 
-  void addKeepOut(Object owner, Rect? Function() rect) =>
-      _keepOuts[owner] = rect;
+  /// Registering, removing or [markLayoutChanged] tell listeners (the cat
+  /// layer, which re-checks its spot after a short debounce).
+  void addKeepOut(Object owner, Rect? Function() rect) {
+    _keepOuts[owner] = rect;
+    notifyListeners();
+  }
+
+  void markLayoutChanged() => notifyListeners();
 
   void addPerch(
     Object owner,
     CatPerchKind kind,
     CatPlacement placement,
     Rect? Function() rect,
-  ) => _perches[owner] = (kind, placement, rect);
+  ) {
+    _perches[owner] = (kind, placement, rect);
+    notifyListeners();
+  }
 
   void remove(Object owner) {
-    _keepOuts.remove(owner);
-    _perches.remove(owner);
+    final k = _keepOuts.remove(owner), p = _perches.remove(owner);
+    if (k != null || p != null) notifyListeners();
   }
 
   int get length => _keepOuts.length + _perches.length;

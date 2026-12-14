@@ -84,12 +84,17 @@ class BalanceHero extends ConsumerWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          'Available balance',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.rowDetail.copyWith(
-                            color: p.labelSecondary,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: CatPerch.keepOut(
+                            child: Text(
+                              'Available balance',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.rowDetail.copyWith(
+                                color: p.labelSecondary,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -154,17 +159,22 @@ class BalanceHero extends ConsumerWidget {
                       // Two lines, not an ellipsis: at large text scales the
                       // caption wraps instead of running into "Updated…".
                       Expanded(
-                        child: Text(
-                          'Cash after loans & groups',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.caption.copyWith(
-                            color: p.labelSecondary,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: CatPerch.keepOut(
+                            child: Text(
+                              'Cash after loans & groups',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.caption.copyWith(
+                                color: p.labelSecondary,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                      const _UpdatedAt(),
+                      const CatPerch.keepOut(child: _UpdatedAt()),
                     ],
                   ),
                 ),

@@ -66,6 +66,8 @@ class _CatPerchState extends State<CatPerch> {
   /// laid out, or inside an offstage tab (the shell keeps visited tabs alive).
   Rect? _rect() {
     if (!mounted) return null;
+    // A page being popped (or covered) keeps its keep-outs until it is gone.
+    if (ModalRoute.of(context)?.isCurrent == false) return null;
     final ro = context.findRenderObject();
     if (ro is! RenderBox || !ro.attached || !ro.hasSize) return null;
     for (RenderObject? p = ro; p != null; p = p.parent) {
@@ -93,6 +95,7 @@ class CatScrollGate extends ConsumerStatefulWidget {
 
 class _CatScrollGateState extends ConsumerState<CatScrollGate> {
   Timer? _settle;
+  double? _extent;
 
   @override
   void dispose() {
@@ -117,10 +120,25 @@ class _CatScrollGateState extends ConsumerState<CatScrollGate> {
     return false;
   }
 
+  // Content grew or shrank (a card appeared, a list loaded): the perches moved.
+  bool _onMetrics(ScrollMetricsNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    final e = n.metrics.maxScrollExtent;
+    final last = _extent;
+    _extent = e;
+    if (last != null && (e - last).abs() > 1) {
+      PerchRegistry.shared.markLayoutChanged();
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) =>
-      NotificationListener<ScrollNotification>(
-        onNotification: _onScroll,
-        child: widget.child,
+      NotificationListener<ScrollMetricsNotification>(
+        onNotification: _onMetrics,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: widget.child,
+        ),
       );
 }
