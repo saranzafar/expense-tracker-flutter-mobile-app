@@ -3,11 +3,12 @@
 All notable changes to Xpense Tracker. Each version links to its GitHub release,
 where the signed APKs are attached.
 
-## 2.1.0 — unreleased
+## [v2.1.0](https://github.com/saranzafar/expense-tracker-flutter-mobile-app/releases/tag/v2.1.0)
 
 > Installs straight over v2.0.0. The database upgrades itself on first launch
-> (schema 9, which adds the recycle bin). A backup made by 2.1 cannot be
-> restored on 2.0.x, so update every device before you restore across them.
+> (schema 9, which adds the recycle bin). A Google Drive backup made by 2.1
+> still restores on 2.0.x; a backup file exported from 2.1 needs 2.1 or newer,
+> so update every device before you move files between them.
 
 ### Added
 - **Mint colour.** Primary buttons, selected chips, toggles, progress and the "+" in the dock are mint. Category tiles carry a colour per category (eight hues, none of them green), the Home balance card has a faint mint tint, and charts use a mint ramp. The old lime is gone
