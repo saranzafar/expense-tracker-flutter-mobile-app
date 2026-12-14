@@ -14,9 +14,12 @@ import '../../../data/screen_common.dart';
 import '../../../data/settings_repo.dart';
 import '../../account/data/account_providers.dart';
 import '../../backup/data/google_auth.dart';
+import '../../backup/ui/reconnect_drive_card.dart';
+import '../../cat/ui/cat_perch.dart';
 import '../../groups/data/group_providers.dart';
 import '../../search/ui/global_search_page.dart';
 import '../../search/ui/search_expand.dart';
+import '../../notifications/ui/reminder_prompt_card.dart';
 import '../../settings/ui/settings_page.dart';
 import '../../shared/large_title_scaffold.dart';
 import '../../shared/monogram_avatar.dart';
@@ -58,7 +61,10 @@ class HomePage extends ConsumerWidget {
       compactTitle: 'Home',
       showBack: false,
       subtitle: const _HeaderSubtitle(),
-      actions: const [_SearchButton(), _AvatarButton()],
+      actions: const [
+        CatPerch.keepOut(child: _SearchButton()),
+        CatPerch.keepOut(child: _AvatarButton()),
+      ],
       onRefresh: () async {
         ref.invalidate(dashboardStatsProvider);
         ref.invalidate(recentRecordsProvider);
@@ -74,6 +80,8 @@ class HomePage extends ConsumerWidget {
               stagger(0, const BalanceHero()),
               const SizedBox(height: AppSpacing.md),
               stagger(1, const HomeTiles()),
+              const ReconnectDriveCard(),
+              const ReminderPromptCard(),
               stagger(2, const UpNextSection()),
               stagger(3, const MonthDonutSection()),
               stagger(4, const RecentActivitySection()),

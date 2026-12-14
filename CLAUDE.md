@@ -8,14 +8,17 @@ Working guide for this repository. Read this before changing code.
 (expense / income / loan given / loan taken), loans, projects with payment
 timelines, an optional Google Drive backup, and optional shared Groups.
 Everything personal works with no account and no network. Signing in (Google
-or a 6-digit email code, via Supabase) only unlocks Groups; Drive backup has
-its own opt-in. Neither ever turns the other on.
+or a 6-digit email code, via Supabase) unlocks Groups. The Supabase session is
+the app's only persisted identity. Drive backup is a separate permission the
+user grants once, with the "Also back up to Google Drive" box on the Google
+sign-in step or with Connect on the Backup page. Neither turns the other on
+silently.
 
 - Dart package name: `xpense_traker` (typo is intentional at this point — it is
   baked into the Android `applicationId` `com.example.xpense_traker`, which is
   the install identity of every shipped release and the package name registered
   on the OAuth clients. **Do not rename it.**)
-- Version lives in `pubspec.yaml` (`version: 2.0.0+8`). The UI never hardcodes
+- Version lives in `pubspec.yaml` (`version: 2.1.0+9`). The UI never hardcodes
   it — `appVersionProvider` reads it via `package_info_plus` at runtime.
 - **Signing identity changed at v1.0.3.** The original release keystore was lost
   in a laptop migration, so v1.0.3 onward is signed with a new key and cannot
@@ -57,6 +60,9 @@ lib/
     theme.dart       # AppColors / AppRadii / AppSpacing / AppTextStyles / AppPalette + context extension
     motion.dart      # AppMotion tokens, AppSprings, SpringCurve, FadeIn, XSwitcher, PressScale
                      # (AnimatedMoney is still defined but unused: use RollingMoney)
+    due_order.dart   # DueTier, dueTierOf, sortByDue (shared by Up next, Loans, Projects)
+    report_model.dart · report_pdf.dart   # ReportModel (plain data, isolate-safe) and the pdf builder
+    category_hues.dart    # category name → one of 8 hues (FNV-1a)
     glass.dart       # GlassTuning, GlassSurface, GlassAppBar, LiquidGlassProgram
     routes.dart · hero.dart · icons.dart · haptics.dart   # AppRoute, HeroScope, AppIconSize, haptics
     currency.dart    # CurrencyOption, kCurrencies (10), formatMoney, parseMoneyMinor
@@ -72,6 +78,10 @@ lib/
   data/
     database.dart    # drift tables, migrations, all queries  ← the single source of truth
     database.g.dart  # GENERATED — never edit by hand
+    db_dump.dart     # generic table dump / replace over allTables (backup)
+    recycle_bin.dart # Trash snapshots, restoreFromBin, purgeExpiredBin
+    features.dart    # feature toggles (FeatureFlags, featuresProvider, featureAvailabilityProvider)
+    filters.dart · filter_providers.dart   # per-tab filter models and pure apply functions
     providers.dart   # the core Riverpod providers that read the DB (records, loans, projects, stats, charts)
     insights.dart · up_next.dart · people.dart   # derived screen data: Insights, Home "Up next", Person page
     activity_filter.dart    # one-shot "open Activity pre-filtered" request
@@ -79,17 +89,26 @@ lib/
     settings_repo.dart      # SharedPreferences-backed theme/currency/name/balance-hidden
     onboarding_repo.dart
     dev_seed.dart    # demo data behind Settings → Developer → Load demo data (debug builds only)
-  features/          # about · account · backup · groups · home · insights · loans · money
-                     # · onboarding · people · projects · records · search · settings · shared
+  features/          # about · account · backup · cat · groups · home · insights · loans · money
+                     # · notifications · onboarding · people · projects · records · reports
+                     # · search · settings · shared
   features/<feature>/ui/…   # one folder per feature; `data/` subfolder where it exists
-                            # (account, backup, groups, home, money, projects, records, search)
+                            # (account, backup, cat, groups, home, money, notifications, projects,
+                            # records, reports, search)
+  features/backup/data/     # backup_format · backup_service · sqlite_source · backup_local (file picker
+                            # + share) · drive_client · google_auth · backup_prefs · backup_repo
+  features/cat/             # data/ (CatBrain, emotion table, manifest, world + path planner, actor, prefs,
+                            # assets) and ui/ (CatLayer, CatPerch, CatScrollGate, Settings row)
   features/money/           # the Money tab: Loans and Projects boards (from features/loans, features/projects)
   features/shared/          # widgets reused across features: LargeTitleScaffold, GroupedSection,
                             # AppListRow, CategoryGlyph, MonogramAvatar, StatTile, EmptyState, AppSheet,
-                            # AppRollingMoney / AppMoneyText (money.dart), family_drawer.dart
+                            # AppRollingMoney / AppMoneyText (money.dart), family_drawer.dart,
+                            # filters/ (showFilterDrawer), receipt/ (statement card, data, text, capture, share)
   features/shared/island/   # DynamicIsland, IslandHost, IslandController (islandProvider), IslandState
 supabase/            # migrations and the delete-account Edge Function
 tool/                # build_release.sh · ui_tour.sh (+ ui_tour.py, its uiautomator driver)
+                     # · cat/ (render_cat.js, cat_rig.js, cat_clips.js, cat_page.js)
+assets/cat/          # manifest.json + light/ dark/ WebP atlases (generated by tool/cat)
 shaders/             # liquid_glass.frag
 ```
 
@@ -121,7 +140,7 @@ annotation is used anywhere — the only generated file is `database.g.dart`
   would otherwise be two keys, two cached streams and an `AsyncLoading` flash on
   reorder. Locked by `test/category_filter_test.dart`.
 - Settings notifiers (`themeModeProvider`, `currencyProvider`,
-  `displayNameProvider`, `balanceHiddenProvider`, `backupPrefsProvider`) declare
+  `displayNameProvider`, `balanceHiddenProvider`, `backupPrefsProvider`, `catEnabledProvider` with `catSeedProvider` / `catAbsenceHoursProvider`, the reminder prefs) declare
   a throwaway default in `build()` and are overridden in `main.dart` with values
   already read from disk — that's why there's no loading flash on launch. A new
   persisted setting must be wired in **three** places: the repo, the notifier,
@@ -133,11 +152,12 @@ annotation is used anywhere — the only generated file is `database.g.dart`
   so `goToTab(ShellTab.loans / projects)` lands right), and
   `shellReselectProvider` (re-tap a dock tab → scroll to top). Switch tabs
   with `shellNavProvider.notifier.goToTab`.
+- **Feature toggles (`lib/data/features.dart`).** `featuresProvider` (`FeatureFlags`: groups, split, loans, projects, insights; stored as `feature_<name>` bools, default on, wired in the repo, the notifier and `main.dart`, and in the backup settings JSON under `features`) is the user's choice. `featureAvailabilityProvider` is what the app reads: Groups also needs Supabase in the build; Split is effective only while Groups is (its stored choice survives). Toggles hide surfaces only: data is never deleted and `watchStats` / `availableBalance` keep counting hidden loans, projects and groups. Gated: dock tabs (`shellTabsProvider`; Money goes when both Loans and Projects are off), the "+" tray, the Groups badge, Up next, Home tiles and the donut, global search sections, Money (one half = no segment), the record form (no Lent/Borrowed for new records, no Split step), Settings → Features. `ShellNavController` keeps the user on the same tab when the list changes (Home when theirs is gone). The cat and the reminder prefs are separate settings, not `FeatureFlags`.
 - Screen providers that need "today" read `clockProvider`
   (`data/screen_common.dart`), never `DateTime.now()`, so tests can pin the
   date.
 
-## Data model (drift, `schemaVersion = 8`)
+## Data model (drift, `schemaVersion = 9`)
 
 | Table | Notes |
 | --- | --- |
@@ -148,6 +168,7 @@ annotation is used anywhere — the only generated file is `database.g.dart`
 | `Groups` · `GroupMembers` · `GroupExpenses` · `ExpenseShares` · `Settlements` | Local copy of the Supabase group rows (`supabase/migrations`). Server ids/columns; `updatedAt` is the server stamp once synced. `Groups.myMemberId` is **local-only** (never overwritten by a pull) so the balance survives sign-out and account switches. Expenses/settlements are soft-deleted (`deletedAt` tombstones). Shares are always replaced as a whole set. |
 | `PendingOps` | The outbox: one row per queued RPC (`kind`, `payloadJson` = the RPC's named params, `entityId`, `groupId`, `userId`, `attempts`, `lastError`). `lastError` is set **only** on a permanent rejection (the op is parked, not retried). |
 | `SyncState` | `groupId → lastPulledAt` pull cursor. |
+| `Trash` | The recycle bin (v9). One JSON snapshot per deleted thing: `id`, `kind` (`record · loan · project · projectPayment · loanPayment · category`), `title`, `amountMinor` (nullable), `deletedAt`, `payloadJson`. The live tables never hold a deleted row, so every balance, search, chart and invariant is unchanged. |
 | `LoanPayments` | Instalments against a loan (`loanId` → `Records.id`). Works both directions: money coming back on what you lent, money you pay off on what you borrowed. |
 
 **Loan instalments are NOT mirrored into `Records`** — the one place they
@@ -230,8 +251,10 @@ the expense id.
 who pays whom from the suggested transfers, then the amount and a
 `HoldToConfirm`, then `recordSettlement`. **No payment method is stored.**
 Settlements have no note or method column, locally or on the server, and
-schemaVersion is frozen at 8, so the drawer shows no method chips rather than
+there is nowhere to store it, so the drawer shows no method chips rather than
 imply something was recorded (see `docs/decisions.md`).
+
+**Statements and sharing (`features/shared/receipt/`).** Loan detail, project detail and each instalment row open `showReceiptPreview`, a FamilyDrawer with the statement card, a note that real amounts are shown even when "Hide amounts" is on, and Share image / Share text. `ReceiptData.loan` / `ReceiptData.project` (pure, `receipt_data.dart`) own all the arithmetic; `receiptText` and `ReceiptCard` only render it, so image and text cannot disagree. Passing `focusPaymentId` cuts the statement at that instalment. Remaining uses `loanOutstanding`. The card is always `AppPalette.of(Brightness.light)` at a fixed `kReceiptWidth` (360) and ignores the user's text scale; the accent rule and mark read `palette.brand`. The image is rendered offscreen in the root overlay (`captureReceiptPng`) at pixelRatio 3, written to the temp dir as `statement-<ref>.png`, and shared with `receiptText` as the caption. **Wording rule: never "successful", never a transaction id** (fake payment slips are a known fraud tool). The reference is 8 characters of the row's uuid. The loan's description is included; instalment notes never are. Names take their own direction via `Bidi.detectRtlDirectionality`; amounts sit under an LTR `Directionality`. Locked by `test/receipt_test.dart` and `test/receipt_card_test.dart`.
 
 **Group money is not in the ledger twice.** Settlements are *not* `Records`
 (same reason as loan instalments). `watchStats` has a third stream, the group
@@ -290,7 +313,7 @@ multiple accounts" means switching between the user's own remembered
 sign-ins on one Supabase client. `AccountsRepo` keeps each account's id,
 email, name, sign-in method and **refresh token** in `flutter_secure_storage`
 (Android Keystore) under `accounts.v1`, never in SharedPreferences or the
-Drive backup. Switching is `auth.setSession(refreshToken)`. Supabase rotates
+Drive backup. Switching is `auth.setSession(refreshToken)`. Secure-storage files are excluded from Auto Backup and device transfer (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`; locked by `backup_rules_test`): Keystore keys never travel, so a restored copy could never be decrypted. If `accounts.v1` still cannot be read or parsed, the repo treats it as empty, deletes the key, and the live session re-adds itself on the next auth event. Supabase rotates
 refresh tokens, so `onAuthEvent` must see every auth event (it is fed from
 `authSessionProvider`): a stale token replayed later is rejected and can
 revoke the session family. A rejected token marks the account
@@ -310,13 +333,17 @@ when its income record goes), `deleteProject`, and
 (`restoreDeletedRecord` in `features/records/data/activity_data.dart`)
 re-inserts both sides with their original ids. Touch one side, check the other.
 
-Migration rules: bump `schemaVersion`, add a `if (from < N)` block, regenerate
+**Recycle bin (`lib/data/recycle_bin.dart`).** `deleteRecord`, `deleteProject`, `deleteProjectPayment`, `deleteLoanPayment` and `deleteCategory` write one `Trash` snapshot in the same transaction and return its id (null when nothing was deleted). Pass `bin: false` only when undoing an add (a duplicate, a fresh payment). A loan's `LoanPayments` are deleted and snapshotted with it (no orphans). A project snapshot holds the project, its payments and their income records. `restoreFromBin(id)` puts back identical rows (ids, createdAt, occurredAt, flags) in one transaction and removes the entry. A child whose parent is still in the bin is **blocked** with a message; a payment whose project is gone for good restores as plain income, a repayment of a vanished loan is refused. Category restore re-links only rows that are still uncategorised. Group expenses, settlements and mirrors never enter the bin (the server has no undelete; mirrors throw `GroupMirrorLockedException` as before). Retention is `kBinRetention` (30 days); `purgeExpiredBin(now)` runs on launch and resume from `home_shell.dart` via `clockProvider`, with no transaction (it must not hold the connection beside the first queries), and also drops instalments whose loan no longer exists. The island's undo is "Moved to bin" + Undo and calls `restoreFromBin`, so it survives closing the app. `deleteRecordForUndo` / `restoreDeletedRecord` / `deleteProjectPaymentForUndo` / `restoreProjectPayment` remain as the in-memory path (tests) and do not write the bin. `AppDatabase.binClock` pins the stamp in tests. Locked by `recycle_bin_test`, `migration_v9_test`, `recycle_bin_page_test`.
+
+Migration rules (v9 added `Trash`; the v8 freeze was lifted by the owner): bump `schemaVersion`, add a `if (from < N)` block, regenerate
 (`build.yaml` disables the unused riverpod codegen builder, which otherwise
 fails the whole run on modern Dart syntax).
 The v5 step backfills income records for pre-existing project payments — new
 migrations should be similarly data-safe, because users restore old backups and
-`restoreFromDrive` refuses any backup whose `schemaVersion` is *newer* than the
-installed app.
+restore must keep working across versions: the JSON backup is tolerant of
+unknown and missing fields, and the old-style SQLite mirror is only honest while
+schema changes are additive (`backup_drive_test` guards that). A 2.0.x app still
+refuses a v9 SQLite file.
 
 `watchStats()` loads all records and folds them in Dart rather than doing SQL
 aggregates. Fine at personal-ledger scale; revisit if that ever changes.
@@ -331,7 +358,7 @@ for tests:
   because a mirror is my share, which is money I spent.
 - `up_next.dart` — `upNextProvider`: overdue loans, loans due within 14
   days, group members who owe me (app-currency groups only), then unpaid
-  projects, most urgent first. Home shows 3.
+  projects, most urgent first. Home shows 2 (`kUpNextHomeLimit`), then "see all". Home is: hero, one Income/Spent card, Loans + Groups tiles, Up next, then the donut and recent activity below the fold.
 - `people.dart` — `peopleLedgerProvider`, `personSummaryProvider`,
   `peopleIndexProvider`, `groupsBadgeCountProvider`. **A person is a name.**
   A loan counterparty and a group member are the same person when
@@ -348,32 +375,13 @@ for tests:
 
 `features/backup/data/` — three layers:
 
-- `google_auth.dart` — `GoogleIdentity`, one `google_sign_in` **v7** layer for
-  both Drive backup and Supabase. v7 splits identity (`authenticate()` → ID
-  token) from authorization (`authorizationClient` → Drive scope headers), so
-  `DriveClient` takes a header provider, not an account. Silent sign-in
-  (`attemptLightweightAuthentication`) is only ever called when the user has
-  opted in (`backupPrefs.enabled`). Keep it that way; the app must stay usable
-  with no Google account.
-- **v7 on Android requires `serverClientId`** (`GOOGLE_SERVER_CLIENT_ID`
-  dart-define). A build without it cannot connect Drive backup at all — v6 did
-  not need it. Every release build must pass `--dart-define-from-file`; see
-  [SETUP.md § 5](SETUP.md).
-- `drive_client.dart` — single file `xpense-backup.sqlite` in the Drive
-  **appDataFolder** (invisible in the user's Drive UI). Metadata (schema
-  version, timestamp, record count, app version, **and app settings**) rides in
-  the file's `description` field as JSON.
-- `backup_repo.dart` — orchestration. Snapshots via `VACUUM INTO` (consistent
-  copy without closing the live DB), and on restore deletes the stale
-  `-wal`/`-shm` siblings before swapping the file in — skipping that lets SQLite
-  replay a stale write-ahead log over restored data and corrupt it. Restore ends
-  with `ref.invalidate(databaseProvider)` so no app restart is needed.
-- Auto-backup is triggered from `home_shell.dart` in four places: post-first-frame,
-  when silent sign-in lands (`googleAuthProvider` listener — this one fixes the
-  original launch race), on reconnect, and debounced 2 min after any data change
-  (`dataChangeProvider`), plus on app pause. `autoBackupIfDue` throttles by
-  `minInterval` and **refuses to overwrite a cloud copy newer than this device's
-  last upload** (`remoteNewer`), prompting a restore instead.
+- `google_auth.dart` — `GoogleIdentity`, one `google_sign_in` **v7** layer. **Nothing Google runs at launch.** `attemptLightweightAuthentication` is not used anywhere: on Android it is not silent (it falls through to the account chooser), which put a Google prompt on every cold start. `test/no_launch_auth_test.dart` fails the build if it comes back or if main/app/shell call any interactive Google method. The account Drive runs as is remembered in `BackupPrefs.googleEmail` (SharedPreferences, three-place wired like every setting). `googleAuthProvider` is a `GoogleLink?` built from prefs alone; it never touches Google. `driveStatusProvider` is `off / connected / needsReconnect`. Drive tokens come from `authorizationClient.authorizationForScopes` at backup time with `promptIfNecessary: false`; with no usable grant the call flags "Reconnect" (`driveReconnectFlagProvider`) and throws `DriveAuthRequired`, never UI. Every Google call catches `GoogleSignInException` and `PlatformException`, logs, and turns cancel into null. `AccountRepo.signInWithGoogle(alsoDrive:)` does authenticate, then `authorizeScopes`, then `signInWithIdToken`; a refused or failed Drive grant never fails the Groups sign-in. `GoogleAuthNotifier` rebuilds when prefs change, so read every `ref` you need before awaiting a prefs write (see `link()`).
+- **v7 on Android requires `serverClientId`** (`GOOGLE_SERVER_CLIENT_ID` dart-define). A build without it cannot connect Drive backup at all — v6 did not need it. Every release build must pass `--dart-define-from-file`; see [SETUP.md § 5](SETUP.md).
+- `drive_client.dart` — three files in the Drive **appDataFolder**: `xpense-backup.json` (latest), `xpense-backup.prev.json` (previous) and the legacy `xpense-backup.sqlite` mirror. `shouldRotate` moves latest to previous when it is a day old or was written by a different app or schema version (rotating on every upload would make "previous" a two-minute-old copy). The first upload after v2.0.0 copies the old SQLite file to the previous slot before overwriting it. The mirror's metadata says `schemaVersion: 7` (`kLegacySchemaTag`) so v1.0.x and v2.0.0 accept it. That is honest only while schema changes are additive; `test/backup_drive_test.dart` fails if a migration drops or renames a column that exists in the v7 or v8 fixtures. Metadata (schema version, timestamp, record count, app version, **and app settings**, now including `features` and `reminders`) rides in the file's `description` field as JSON.
+- `backup_service.dart` / `db_dump.dart` / `backup_format.dart` — the portable format. **`formatVersion`, `minReaderVersion`, rows keyed by column name, dates and bools as the integers SQLite stores.** The dump is generic over `allTables`, so a new table (`Trash` was one) is carried with no code change; `sync_state` is the one exclusion (a stale pull cursor would hide changes, and dropping it makes the next pull a full one). Import accepts JSON, v8/v9 `.sqlite` and v7 `.sqlite` (sniffed by the `SQLite format 3` header, read by column intersection). It refuses a file **only** when `minReaderVersion` is above `kReaderFormatVersion`; schema version is never compared. Order: parse, validate every row, write the safety copy (`xpense-pre-restore.sqlite` in the documents directory), then one transaction deletes and inserts. Any failure before or inside leaves the data as it was. Unknown tables and columns are ignored, absent nullable columns default, an absent required column with no default refuses the whole file. Restore is in place (no DB file swap) and ends with `markTablesUpdated` and `ref.invalidate(databaseProvider)`. Nothing in the app points at the safety copy yet.
+- Local file: `backup_local.dart` uses `file_picker` (`saveFile`, `pickFiles`; Android's Storage Access Framework, **no storage permission**) and `share_plus`. The Backup page has Export, Share and Restore from a file, with `confirmDestructive` before a restore. The file is **unencrypted** and holds the whole ledger, group member names and the outbox.
+- A backup carries every table automatically; if a table must not travel, add it to `kDumpExcludedTables` and say why.
+- Auto-backup is triggered from `home_shell.dart` in four places: post-first-frame, when the Drive link appears (`googleAuthProvider` listener), on reconnect, and debounced 2 min after any data change (`dataChangeProvider`), plus on app pause. It runs only when `backupPrefs.enabled`. `autoBackupIfDue` throttles by `minInterval` and **refuses to overwrite a cloud copy newer than this device's last upload** (`remoteNewer`), prompting a restore instead.
 
 ## Search
 
@@ -409,6 +417,41 @@ and on Money (a field under the segment, filtering the visible half).
   Both the full-screen route (`SearchExpandRoute`, pushed from Home) and the
   Activity app-bar field use it, which is what makes them read as one gesture.
 
+## Filters and reports (2.1)
+
+Every filterable tab has one value class holding its whole filter (`ActivityFilters`, `LoansFilter`, `ProjectsFilter`, `GroupsFilter`, `GroupFeedFilter`, in `data/filters.dart`) with `==`/`hashCode` over every field. Collection fields are stored sorted (`categoryKey`). The drawer is `showFilterDrawer` (`features/shared/filters`): it edits a draft and the list only reacts on Apply. Loans, Projects and Groups keep their filter in a `StateProvider` (session lifetime, not persisted: a filter that survives a restart reads as missing data); Activity keeps it in page state. Amount, date and direction filter in SQL (`watchRecords`); loan status and person filter in Dart (`splitLoans`) because `personKey` is Dart-side. The Loans amount filter is on principal. The Projects date filter is on `startDate`.
+
+**Due order** is `core/due_order.dart`: overdue, due within `kDueSoonDays` (14) soonest first, later, undated, done last; stable. Up next, Loans and Projects share it. Activity stays chronological unless "Due date" is picked.
+
+**Reports** are `ReportModel` (strings and ints only, so it crosses an isolate) built by pure functions in `features/reports/data/report_builders.dart` from the same rows and totals the screen uses, so the numbers equal the on-screen totals. A report is a one-shot snapshot, not live. The PDF is built in `core/report_pdf.dart` inside `Isolate.run`; fonts are read on the main isolate (`loadReportFonts`) and passed in. Urdu: a pure-Arabic string is one RTL paragraph in bundled Noto Naskh Arabic with Inter as fallback; a mixed string is split into script runs laid out in a Row (dart_pdf does not shape mixed runs). Never use Naskh as a fallback font for Latin text, it corrupts shaping. The PDF's layout constants are points, not dp, which is why it lives in `core/`. Row count in the PDF is the filter total, not the page size. Locked by `filters_test`, `due_order_test`, `reports_test`.
+
+## Reminders, loan alerts and widgets
+
+`features/notifications/`. Local only: **no Firebase, no push, no account**. `flutter_local_notifications` 22.x (23.x needs AGP 9; this repo is on AGP 8.11.1), `timezone`, `flutter_timezone`, `home_widget`.
+
+- **Inexact alarms only.** `zonedSchedule` with `AndroidScheduleMode.inexactAllowWhileIdle`. The manifest declares no exact-alarm permission of either kind and must not: a finance app is not an alarm or calendar app, and Play rejects the declaration. Delivery can lag a few minutes. The manifest does declare `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`.
+- **POST_NOTIFICATIONS is requested in context**, by `ReminderActions` (Home card "Turn on", or a Settings switch), never at launch. Prefs say what the user wants; the OS permission is checked at schedule time (`notificationsAllowed`), so a restored backup with reminders "on" stays silent until this device allows it.
+- **Planning is pure** (`reminder_plan.dart`): `planDailyReminders` (rolling 14 days, skips today when a record was created today), `loanAlertPlan(loan, now)` (-3 days, due day, then daily overdue capped at 7, 09:00 local), `planLoanAlerts` (text; no amount when `balanceHiddenProvider`, but the name is still shown). Copy is `reminder_copy.dart`: 30 lines, picked by `epochDay * 7 % 30`, so consecutive days always differ. Time comes from `clockProvider`.
+- **The schedule is rebuilt, not patched.** `ReminderCoordinator.reschedule` replaces everything in our id ranges (daily 1000..1014, loans 2000000+). `reminderAutoSyncProvider` (watched by `HomeShell`) triggers it on start, resume, prefs / currency / Hide amounts change and, debounced 3s, on any data change. That is how settling a loan or logging an entry cancels its notification without a background task.
+- **`ReminderScheduler` / `WidgetBridge` are the seams.** Only `LocalNotificationScheduler` and `HomeWidgetBridge` touch plugins, and both are no-ops off Android. Tests use fakes.
+- **Taps** become a `NotificationRoute` (`addExpense`, `addIncome`, `loans`) in `pendingNotificationRouteProvider`, a one-shot consumed by `HomeShell` with `ref.watch` (a cold start sets it before the shell exists). Notification buttons use `showsUserInterface: true`, so there is no background isolate and no second database connection. Widget buttons deep-link `xpense://add/expense|income`.
+- **Widgets are native XML** (`android/app/src/main/res/layout/widget_*.xml`, providers `QuickAddWidgetProvider`, `BalanceWidgetProvider`), coloured from `res/values/widget_colors.xml`. The balance widget shows whatever string Dart last wrote under `balance_text`: a mask unless the user opted in (`widgetBalance`, off by default) and Hide amounts is off.
+- **R8**: `res/raw/keep.xml` keeps `ic_stat_xpense`. The plugin looks the icon up by name, so without it release builds silently show no notifications. Core library desugaring is on (plugin requirement).
+- Prefs (`ReminderPrefs`) follow the three-place rule and ride in the backup settings block under `reminders`. Locked by `reminders_test` and `reminders_ui_test`.
+
+## The cat
+
+`lib/features/cat/`. A pre-rendered 3D black cat on Home. Pure Dart brain and actor, one overlay widget.
+
+- **Assets are generated, not drawn.** `node tool/cat/render_cat.js` lifts three.js out of `docs/superpowers/specs/2026-12-12-cat-concept.html`, builds the model in `cat_rig.js`, animates the 11 clips in `cat_clips.js` and renders each frame in headless Chrome (SwiftShader) at 256 px into `assets/cat/{light,dark}/<clip>.webp` plus `assets/cat/manifest.json` (frame counts, fps, hub poses, per-frame tight bounds, anchor). Needs Google Chrome and `cwebp` (`brew install webp`). Change the look by editing the rig and re-running; commit the atlases.
+- **Clips face right**; Flutter mirrors for left. Each clip is an optional intro (plays once, backwards to leave) plus a loop. Two hub poses, standing and sitting, chain the clips.
+- **CatBrain** (`data/cat_brain.dart`): five moods (affection, energy, curiosity, annoyance, trust) drifting to a per-install baseline; a softmax over the 62 emotions in `cat_emotions.dart`; a refusal gate on taps (more refusals the more it is poked; the first touch after a long absence is always welcome); never the same emotion three times in a row; its own Mulberry32 RNG so a seed replays exactly. It never shows text. Decay reads `clockProvider` time, never `DateTime.now()`. `classifyStatsChange` turns a rise in this month's income or expense (from `dashboardStatsProvider`) into income, recordSaved or bigExpense.
+- **Emotions are composed.** An emotion is a clip plus modifiers (playback rate, hold time, preferred perch, back turned, `CatFx`). Adding a mood is a table row, not a render.
+- **Keep-outs and perches.** Every `AppRollingMoney` / `AppMoneyText` and every `StatTile` value registers its rect with `PerchRegistry.shared` through `CatPerch.keepOut` (a shared registry, not a provider, so widgets built without a `ProviderScope` still work). The cat's footprint never overlaps one, at a perch or on the way: `CatNav` is A* on a grid over grown obstacles, then string-pulled. Row titles and details, section headers and their actions, `StatTile` labels and notes, the hero's eye button and currency chip, and the donut legend register too, so the cat never covers text or a control. Rects inside an offstage tab, or on a page that is no longer the current route, are ignored. Whole Home cards (reminder, reconnect Drive), `EmptyState` text and buttons, and the large title, subtitle and header buttons are keep-outs too. The painter's `hitTest` returns false inside any keep-out (a control always gets its tap) and under reduced motion. When the layout changes under a resting cat (metrics, scroll extent, a keep-out registering; debounced 300 ms) `_revalidate` moves it, and `settle` returning false keeps it hidden. The brain survives the on/off toggle and the launch absence is spent once. Locked by `test/cat_actor_test.dart` and `test/cat_layer_guard_test.dart`.
+- **Cost model.** One `drawAtlas` per frame inside a `RepaintBoundary`. The cat appears, paints and hit-tests only while Home is the showing tab, and leaving Home hides it instantly. Between performances it rests 20 to 90 s (`restSeconds`) on a held seated frame, and loops are short bursts of at most 5 s. One `Ticker` runs only while something changes: it stops when the cat holds a pose, is hidden (not Home, a drawer or page above, the keyboard, scrolling, app paused) or under reduced motion, and does not exist when the toggle is off. `test/cat_layer_test.dart` pins ticker duty under 25% over 10 minutes. Up to five atlases are decoded at once (`CatLayerState._atlasCap`) and evicted least recently used, never one the current pose or a pending exit needs (`CatActor.activeClips`).
+- **Layering.** `CatLayer` is in `HomeShell`'s body stack above the tabs and below the "+" tray; sheets, drawers and the island sit above the whole shell. Hit-testing is the sprite's current-frame bounds only; everything else taps through. Excluded from semantics: it is decorative.
+- **Settings.** `catEnabledProvider` (repo, notifier, `main.dart` override; default on in a real install, off in tests). The three prefs keys (`cat_enabled`, `cat_seed`, `cat_last_seen_ms`) are not in the Drive backup, so a restored backup starts a new cat. Locked by `cat_brain_test`, `cat_actor_test`, `cat_layer_test`.
+
 ## Design system
 
 Everything visual is token-driven. Adding a raw colour, duration or icon
@@ -418,42 +461,19 @@ catch it. The scan also fails on `Color(0x…)` literals, on any
 `Linear/Radial/SweepGradient`, and on `AppBrand.` / `AppColors.green` in
 feature code.
 
-**Colour — `lib/core/theme.dart` (r3: monochrome plus two meanings).** The
-app is ink on neutral surfaces. Colour appears only when it means something,
-because a colour that decorates can no longer warn. `DarkTuning` /
-`LightTuning` hold the r3 table as plain constants, `AppPalette.of(brightness)`
-reads them, and `AppColorsX` (`context.ink`, `context.hairline`, …) is a
-facade over it so older call sites keep working. New code should prefer
-`context.palette`.
+**Colour — `lib/core/theme.dart` (r4: graphite plus mint).** Graphite neutrals, one mint accent, two money meanings. `DarkTuning` / `LightTuning` hold the table, `AppPalette.of(brightness)` reads it, and `AppColorsX` (`context.ink`, `context.hairline`, …) is a facade over it so older call sites keep working. New code should prefer `context.palette`.
 
-- Surfaces: `canvas` (page) → `card` (grouped sections, hero, tiles) →
-  `raised` (sheets, drawers); `fill` for chips, icon tiles, segmented tracks
-  and secondary buttons; `avatarFill` for monograms (no colour per person or
-  per category).
-- Text: `label` / `labelSecondary` / `labelTertiary`. `label` is also the
-  primary button fill (`onLabel` = card colour on it), the selected state, the
-  toggle and the chart emphasis. `labelTertiary` is for hints, chevrons and
-  disabled; it is below AA by design, so text that carries information uses
-  `labelSecondary` (`context.inkMuted`), not `context.inkSubtle`.
-- Meanings: `positive` is money coming **to** the user (income, you're owed,
-  you lent, returned). `negative` is you owe, overdue, destructive. Ordinary
-  expenses are **ink with a "−"**, never red: spending is the normal case, and
-  red has to keep its alarm value. Sync status, links and selection are ink,
-  never green, because green already means money.
-- `brand` (the lime `#A4F133`, glyph `onBrand` `#1B2600`) is the dock "+"
-  and the onboarding mark only. As text on white it is ~1.4:1, and as a UI
-  colour it competes with `positive`.
-- Dark text is `#ECECEF`, **not** pure white — white on near-black is ~19.7:1
-  and physically uncomfortable for sustained use. Depth in dark comes from the
-  surface step (canvas `#0B0B0D` → card `#1A1A1D`), not shadows, which barely
-  read. Light mode is a grey canvas (`#F2F2F4`) under white cards, so card
-  and page separate by tone rather than by a border; cards get a 0.5px
-  `hairline` ring and, in light only, one 1px soft shadow (`softShadow`).
-- No gradients in content. Depth is a card on the canvas plus a hairline; the
-  glass rim in `core/glass.dart` is the only gradient in the app.
-- `test/palette_contrast_test.dart` asserts the r3 targets in both themes:
-  label ≥ 7:1 on canvas, card and fill; labelSecondary ≥ 4.5:1 on canvas and
-  card; positive and negative ≥ 4.5:1 on card and fill; onBrand ≥ 7:1 on brand.
+- Surfaces and text are as in r3: `canvas` (page) → `card` (grouped sections, hero, tiles) → `raised` (sheets, drawers); `fill` for chips, icon tiles, segmented tracks and secondary buttons; `avatarFill` for monograms. `label` / `labelSecondary` / `labelTertiary` for text. `labelTertiary` is for hints, chevrons and disabled, below AA by design; text that carries information uses `labelSecondary` (`context.inkMuted`).
+- Accent: `primary` (#41DFAD light / #49E4B3 dark) is a FILL: primary buttons, selected chips, toggles, FAB, the dock "+" (`brand`). `onPrimary` (#002116) is the text on it. `accentText` (#006C50 / #41DFAD) is the accent as text, an icon or a thin mark (progress, focus ring, selection ring). Never use `primary` as text on a card: it is ~1.6:1 on white. `primaryContainer` / `onPrimaryContainer` is the quiet accent surface (done chips). `heroTint` is the Home hero card.
+- Controls that stay ink by design: the dock's selected tab, segmented-control selection, the date range chip, `HoldToConfirm` fill, unread badges.
+- Meanings: `positive` is money coming **to** the user (income, you're owed, you lent, returned). `negative` is you owe, overdue, destructive. Ordinary expenses are **ink with a "−"**, never red, so red keeps its alarm value. Income always carries a "+" and an arrow. The mint is 15° from the income green, so no mint control sits beside an amount without the sign and arrow.
+- Categories: `core/category_hues.dart` maps a name to one of `palette.categoryHues` (8, none green) with FNV-1a over the normalised name; the same name always gets the same hue, with no schema change. `CategoryGlyph` draws the glyph in the hue on `palette.categoryTint(hue)`. Loans, groups and any `icon:` / `color:` use stay on the neutral tile. Two names can share a hue; the glyph shape still differs.
+- Charts: `palette.chartRamp` (5 steps; index 0 is the emphasis in both themes). `info` (soft violet) and `warning` (soft amber) are the island's tones, also AA as text on card and fill.
+- The lime `#A4F133` is gone. `AppBrand` (mint) is still off-limits in feature code (`design_guard_test`); read `palette.brand` / `palette.primary`. `assets/branding/*.png` (launcher icon, splash) may still be the lime artwork until regenerated; those are images, not tokens.
+- Dark text is `#ECECEF`, **not** pure white. Depth in dark comes from the surface step (canvas `#0B0B0D` → card `#1A1A1D`), not shadows. Light mode is a grey canvas (`#F2F2F4`) under white cards, with a 0.5px `hairline` ring and, in light only, one 1px soft shadow (`softShadow`).
+- No gradients in content. Depth is a card on the canvas plus a hairline; the glass rim in `core/glass.dart` is the only gradient in the app.
+- The android widgets (`res/values/widget_colors.xml`) duplicate mint and graphite as constants because RemoteViews cannot read Flutter's theme; `design_guard_test` does not scan them.
+- `test/palette_contrast_test.dart` asserts every pair above in both themes (label ≥ 7:1 on canvas, card and fill; labelSecondary ≥ 4.5:1; positive, negative, accentText, info and warning ≥ 4.5:1 on card and fill; onPrimary on primary), plus accent and category hues staying 25°+ from `negative`.
 
 **Type — Inter, bundled.** Inter 4.1 static 400/500/600/700 TTFs live in
 `assets/fonts/inter` with their OFL licence, declared in `pubspec.yaml` and set
@@ -506,7 +526,7 @@ enforces the family.
 
 **Shell — `lib/shell/home_shell.dart`.** The dock is Home · Activity · (+) ·
 Groups · Money (`shellTabsProvider`; Groups is left out when Supabase is not
-configured). `ShellTab` also keeps `loans` / `projects` as destinations that
+configured or the Groups toggle is off, Money when Loans and Projects are both off). `ShellTab` also keeps `loans` / `projects` as destinations that
 land on the matching half of Money. Tabs are **not** a `PageView` any more:
 each is built on first visit, then kept in a stack and cross-faded
 (`_TabLayer`: offstage, no tickers, no semantics when hidden). Horizontal tab
@@ -523,7 +543,7 @@ the navigator, and `islandProvider` (`IslandController`) drives it:
 sync status (`setSyncing` / `setSynced` / `setOffline`) that the shell
 feeds from drain and connectivity. Transient and ambient are separate slots
 and the higher priority shows, so a "Saved" never erases the offline state
-under it. A lower-priority message is dropped, not queued, and a replaced
+under it. Every message has an `IslandTone` (neutral, success, income, info, warning, error) that colours a glyph on a 20% tinted disc; the pill stays dark. `showSaved` defaults to success (income when `subtitlePositive` or `tone: income`), `showInfo` to info; use `showError`, `showWarning`, `showNeutral` for the others. Offline is warning, a sync problem is error, undo is a neutral glyph in a mint ring. `island_test` locks each tone glyph at ≥ 3:1 on the pill. A lower-priority message is dropped, not queued, and a replaced
 undo is gone. Tapping the status when ops are parked goes to Groups, where
 `showSyncProblemsDrawer` lists them with Retry and Discard. **No
 `SnackBar`s** in feature code. An error the user must read and act on is a
@@ -663,7 +683,13 @@ heavy work is running):
   `loan_payments_test`, `project_completion_test`, `record_search_test`,
   `category_filter_test` (also locks family-key equality), `group_mirror_test`,
   `group_balance_test`, `group_currency_and_user_test`, `group_sync_test`,
-  `migration_v8_test` (v7 → v8 upgrade), `screen_data_test` (Insights, month
+  `migration_v8_test` (v7 → v8 upgrade, now expecting `user_version` 9), `migration_v9_test`, `recycle_bin_test`,
+  `features_test` (every toggle × Supabase availability combination, tab remap, tray, Money with one half),
+  `filters_test`, `due_order_test`, `reports_test`, `money_filters_test`, `receipt_test`, `reminders_test`,
+  `cat_brain_test`, `cat_actor_test`,
+  `backup_portability_test` (round trip, tolerance, corrupt input, safety copy, v7/v8/newer SQLite, golden v1 JSON in `test/fixtures`),
+  `backup_drive_test` (rotation against a fake Drive, legacy mirror tag, additive-schema guard),
+  `google_identity_test`, `no_launch_auth_test` (source scan; fakes live in `test/support/`), `screen_data_test` (Insights, month
   so far, Up next, Activity filter), `person_test` (name matching and the
   Person net), `undo_restore_test` (loan / project undo puts back the original
   rows and timestamps).
@@ -672,7 +698,8 @@ heavy work is running):
 - Accounts: `account_repo_test` (fake Supabase client), `accounts_store_test`
   (remembered accounts, token rotation, switching, against a fake GoTrue),
   `sign_in_drawer_test`, `code_boxes_test` (6-digit code field).
-- Screens: `shell_test` (dock, "+" tray, re-tap to top, badge),
+- Screens: `recycle_bin_page_test`, `receipt_card_test`, `reminders_ui_test`, `cat_layer_test`, `backup_page_test`,
+  `account_google_signin_test`, `shell_test` (dock, "+" tray, re-tap to top, badge),
   `home_insights_test`, `activity_test`, `add_drawer_test` and
   `split_form_test` (the record drawer and its split step),
   `money_page_test`, `groups_ui_test`, `group_screens_test`,
@@ -683,7 +710,7 @@ heavy work is running):
   48dp targets).
 - Design-system guards: `design_guard_test` (source scan outside `core/` for
   raw spacing, radii, durations, `MaterialPageRoute`, `Color(0x…)` literals,
-  gradients and the brand lime), `palette_contrast_test`, `glass_contrast_test`,
+  gradients and the brand mint), `palette_contrast_test` (r4), `glass_contrast_test`,
   `icon_convention_test`, `hero_tag_test`.
 - `integration/group_sync_integration_test.dart` (two real users) and
   `integration/account_switch_integration_test.dart` (switching between two

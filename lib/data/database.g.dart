@@ -4463,7 +4463,8 @@ class PendingOpRow extends DataClass implements Insertable<PendingOpRow> {
   final int id;
 
   /// `createGroup`, `addPlaceholder`, `claimPlaceholder`, `leaveGroup`,
-  /// `upsertExpense`, `deleteExpense`, `upsertSettlement`, `deleteSettlement`.
+  /// `upsertExpense`, `deleteExpense`, `upsertSettlement`, `deleteSettlement`,
+  /// `setSimplify`.
   final String kind;
 
   /// The RPC arguments, as the PostgREST named-param map.
@@ -4970,6 +4971,355 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
   }
 }
 
+class $TrashTable extends Trash with TableInfo<$TrashTable, TrashRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TrashTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => _uuid.v4());
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+      'title', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _amountMinorMeta =
+      const VerificationMeta('amountMinor');
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+      'amount_minor', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _deletedAtMeta =
+      const VerificationMeta('deletedAt');
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+      'deleted_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      clientDefault: () => DateTime.now());
+  static const VerificationMeta _payloadJsonMeta =
+      const VerificationMeta('payloadJson');
+  @override
+  late final GeneratedColumn<String> payloadJson = GeneratedColumn<String>(
+      'payload_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, kind, title, amountMinor, deletedAt, payloadJson];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'trash';
+  @override
+  VerificationContext validateIntegrity(Insertable<TrashRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+          _amountMinorMeta,
+          amountMinor.isAcceptableOrUnknown(
+              data['amount_minor']!, _amountMinorMeta));
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(_deletedAtMeta,
+          deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
+    }
+    if (data.containsKey('payload_json')) {
+      context.handle(
+          _payloadJsonMeta,
+          payloadJson.isAcceptableOrUnknown(
+              data['payload_json']!, _payloadJsonMeta));
+    } else if (isInserting) {
+      context.missing(_payloadJsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TrashRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TrashRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      amountMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}amount_minor']),
+      deletedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at'])!,
+      payloadJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}payload_json'])!,
+    );
+  }
+
+  @override
+  $TrashTable createAlias(String alias) {
+    return $TrashTable(attachedDatabase, alias);
+  }
+}
+
+class TrashRow extends DataClass implements Insertable<TrashRow> {
+  final String id;
+  final String kind;
+  final String title;
+  final int? amountMinor;
+  final DateTime deletedAt;
+  final String payloadJson;
+  const TrashRow(
+      {required this.id,
+      required this.kind,
+      required this.title,
+      this.amountMinor,
+      required this.deletedAt,
+      required this.payloadJson});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['kind'] = Variable<String>(kind);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || amountMinor != null) {
+      map['amount_minor'] = Variable<int>(amountMinor);
+    }
+    map['deleted_at'] = Variable<DateTime>(deletedAt);
+    map['payload_json'] = Variable<String>(payloadJson);
+    return map;
+  }
+
+  TrashCompanion toCompanion(bool nullToAbsent) {
+    return TrashCompanion(
+      id: Value(id),
+      kind: Value(kind),
+      title: Value(title),
+      amountMinor: amountMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(amountMinor),
+      deletedAt: Value(deletedAt),
+      payloadJson: Value(payloadJson),
+    );
+  }
+
+  factory TrashRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TrashRow(
+      id: serializer.fromJson<String>(json['id']),
+      kind: serializer.fromJson<String>(json['kind']),
+      title: serializer.fromJson<String>(json['title']),
+      amountMinor: serializer.fromJson<int?>(json['amountMinor']),
+      deletedAt: serializer.fromJson<DateTime>(json['deletedAt']),
+      payloadJson: serializer.fromJson<String>(json['payloadJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'kind': serializer.toJson<String>(kind),
+      'title': serializer.toJson<String>(title),
+      'amountMinor': serializer.toJson<int?>(amountMinor),
+      'deletedAt': serializer.toJson<DateTime>(deletedAt),
+      'payloadJson': serializer.toJson<String>(payloadJson),
+    };
+  }
+
+  TrashRow copyWith(
+          {String? id,
+          String? kind,
+          String? title,
+          Value<int?> amountMinor = const Value.absent(),
+          DateTime? deletedAt,
+          String? payloadJson}) =>
+      TrashRow(
+        id: id ?? this.id,
+        kind: kind ?? this.kind,
+        title: title ?? this.title,
+        amountMinor: amountMinor.present ? amountMinor.value : this.amountMinor,
+        deletedAt: deletedAt ?? this.deletedAt,
+        payloadJson: payloadJson ?? this.payloadJson,
+      );
+  TrashRow copyWithCompanion(TrashCompanion data) {
+    return TrashRow(
+      id: data.id.present ? data.id.value : this.id,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      title: data.title.present ? data.title.value : this.title,
+      amountMinor:
+          data.amountMinor.present ? data.amountMinor.value : this.amountMinor,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      payloadJson:
+          data.payloadJson.present ? data.payloadJson.value : this.payloadJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrashRow(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('payloadJson: $payloadJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, kind, title, amountMinor, deletedAt, payloadJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TrashRow &&
+          other.id == this.id &&
+          other.kind == this.kind &&
+          other.title == this.title &&
+          other.amountMinor == this.amountMinor &&
+          other.deletedAt == this.deletedAt &&
+          other.payloadJson == this.payloadJson);
+}
+
+class TrashCompanion extends UpdateCompanion<TrashRow> {
+  final Value<String> id;
+  final Value<String> kind;
+  final Value<String> title;
+  final Value<int?> amountMinor;
+  final Value<DateTime> deletedAt;
+  final Value<String> payloadJson;
+  final Value<int> rowid;
+  const TrashCompanion({
+    this.id = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.title = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.payloadJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TrashCompanion.insert({
+    this.id = const Value.absent(),
+    required String kind,
+    required String title,
+    this.amountMinor = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    required String payloadJson,
+    this.rowid = const Value.absent(),
+  })  : kind = Value(kind),
+        title = Value(title),
+        payloadJson = Value(payloadJson);
+  static Insertable<TrashRow> custom({
+    Expression<String>? id,
+    Expression<String>? kind,
+    Expression<String>? title,
+    Expression<int>? amountMinor,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? payloadJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (kind != null) 'kind': kind,
+      if (title != null) 'title': title,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (payloadJson != null) 'payload_json': payloadJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TrashCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? kind,
+      Value<String>? title,
+      Value<int?>? amountMinor,
+      Value<DateTime>? deletedAt,
+      Value<String>? payloadJson,
+      Value<int>? rowid}) {
+    return TrashCompanion(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      title: title ?? this.title,
+      amountMinor: amountMinor ?? this.amountMinor,
+      deletedAt: deletedAt ?? this.deletedAt,
+      payloadJson: payloadJson ?? this.payloadJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (payloadJson.present) {
+      map['payload_json'] = Variable<String>(payloadJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrashCompanion(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4986,6 +5336,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SettlementsTable settlements = $SettlementsTable(this);
   late final $PendingOpsTable pendingOps = $PendingOpsTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
+  late final $TrashTable trash = $TrashTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5002,7 +5353,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         expenseShares,
         settlements,
         pendingOps,
-        syncState
+        syncState,
+        trash
       ];
 }
 
@@ -7482,6 +7834,185 @@ typedef $$SyncStateTableProcessedTableManager = ProcessedTableManager<
     ),
     SyncStateRow,
     PrefetchHooks Function()>;
+typedef $$TrashTableCreateCompanionBuilder = TrashCompanion Function({
+  Value<String> id,
+  required String kind,
+  required String title,
+  Value<int?> amountMinor,
+  Value<DateTime> deletedAt,
+  required String payloadJson,
+  Value<int> rowid,
+});
+typedef $$TrashTableUpdateCompanionBuilder = TrashCompanion Function({
+  Value<String> id,
+  Value<String> kind,
+  Value<String> title,
+  Value<int?> amountMinor,
+  Value<DateTime> deletedAt,
+  Value<String> payloadJson,
+  Value<int> rowid,
+});
+
+class $$TrashTableFilterComposer extends Composer<_$AppDatabase, $TrashTable> {
+  $$TrashTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnFilters(column));
+}
+
+class $$TrashTableOrderingComposer
+    extends Composer<_$AppDatabase, $TrashTable> {
+  $$TrashTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnOrderings(column));
+}
+
+class $$TrashTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TrashTable> {
+  $$TrashTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => column);
+}
+
+class $$TrashTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $TrashTable,
+    TrashRow,
+    $$TrashTableFilterComposer,
+    $$TrashTableOrderingComposer,
+    $$TrashTableAnnotationComposer,
+    $$TrashTableCreateCompanionBuilder,
+    $$TrashTableUpdateCompanionBuilder,
+    (TrashRow, BaseReferences<_$AppDatabase, $TrashTable, TrashRow>),
+    TrashRow,
+    PrefetchHooks Function()> {
+  $$TrashTableTableManager(_$AppDatabase db, $TrashTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TrashTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TrashTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TrashTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<String> title = const Value.absent(),
+            Value<int?> amountMinor = const Value.absent(),
+            Value<DateTime> deletedAt = const Value.absent(),
+            Value<String> payloadJson = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              TrashCompanion(
+            id: id,
+            kind: kind,
+            title: title,
+            amountMinor: amountMinor,
+            deletedAt: deletedAt,
+            payloadJson: payloadJson,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            required String kind,
+            required String title,
+            Value<int?> amountMinor = const Value.absent(),
+            Value<DateTime> deletedAt = const Value.absent(),
+            required String payloadJson,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              TrashCompanion.insert(
+            id: id,
+            kind: kind,
+            title: title,
+            amountMinor: amountMinor,
+            deletedAt: deletedAt,
+            payloadJson: payloadJson,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$TrashTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $TrashTable,
+    TrashRow,
+    $$TrashTableFilterComposer,
+    $$TrashTableOrderingComposer,
+    $$TrashTableAnnotationComposer,
+    $$TrashTableCreateCompanionBuilder,
+    $$TrashTableUpdateCompanionBuilder,
+    (TrashRow, BaseReferences<_$AppDatabase, $TrashTable, TrashRow>),
+    TrashRow,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7510,4 +8041,6 @@ class $AppDatabaseManager {
       $$PendingOpsTableTableManager(_db, _db.pendingOps);
   $$SyncStateTableTableManager get syncState =>
       $$SyncStateTableTableManager(_db, _db.syncState);
+  $$TrashTableTableManager get trash =>
+      $$TrashTableTableManager(_db, _db.trash);
 }

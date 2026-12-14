@@ -1,6 +1,6 @@
 # Privacy Policy — Xpense Tracker
 
-_Last updated: 2026-12-06 · App version 2.0.0_
+_Last updated: 2026-12-12 · App version 2.1.0_
 
 Xpense Tracker is an offline-first personal finance app. This page says what
 leaves your device, when, and how to get it deleted.
@@ -11,6 +11,8 @@ leaves your device, when, and how to get it deleted.
   unless you turn on Drive backup, and then only to your own Google Drive.
 - If you use **Groups**, the group data you create is stored on a server so the
   other members can see it.
+- Items you delete are kept in an on-device recycle bin for 30 days.
+- Reminders and widgets are made on your phone. Nothing about them is sent anywhere.
 - There is no analytics, advertising or tracking in the app.
 - You can delete your account inside the app: **Settings → Delete account**.
 
@@ -20,6 +22,25 @@ Records (expenses, income, loans), categories, projects and payments, loan
 instalments, settings and the cached copy of your groups live in a SQLite
 database and preferences on your phone. The app works fully with no account and
 no network. We do not receive this data.
+
+**Recycle bin.** Items you delete (records, loans, projects, payments,
+repayments, categories) are kept in an on-device recycle bin for 30 days, so you
+can restore them. They can include counterparty names, amounts and notes. They
+are removed when the 30 days pass or when you choose Empty bin. While they are in
+the bin they are included in your optional Drive backup and in any backup file
+you export.
+
+**Reminders and widgets.** Xpense can show daily-reminder and loan-due
+notifications and home-screen widgets. These are created on your phone from your
+own data, and nothing about them is sent anywhere. Android asks for notification
+permission only when you turn a reminder on. A loan notification can show a
+person's name on the lock screen.
+
+**Sharing and export.** Reports (PDF), statements (image or text) and backup
+files are created on your phone and leave it only when you pick an app in the
+Android share sheet or choose where to save. Backup files are not encrypted and
+contain your whole ledger, group member names and queued group changes, so share
+them only with people and places you trust.
 
 If you sign in, the app remembers each account you have signed in with on this
 phone so you can switch between them. For each one it keeps the account id,
@@ -32,17 +53,20 @@ also remove a signed-out account by long-pressing it in Settings → Accounts.
 
 ## Google Drive backup (optional)
 
-If you connect Drive backup, the app uploads one file, `xpense-backup.sqlite`,
-to the **app data folder** of your own Google Drive. That folder is private to
+If you connect Drive backup, the app uploads its backup files
+(`xpense-backup.json`, the previous copy `xpense-backup.prev.json`, and a
+legacy `xpense-backup.sqlite` for older app versions) to the **app data folder** of your own Google Drive. That folder is private to
 this app and invisible in the Drive interface. The backup contains your records
-and settings. It goes to your Google account, not to us. You can disconnect at
+and settings. It goes to your Google account, not to us. Drive backup is optional and may be offered while you sign in with Google;
+the app remembers on the device the email address of the Google account Drive
+runs as, and does not send it anywhere. You can disconnect at
 any time under Settings → Backup. Delete the backup from your Google account
 settings (Manage third-party apps) if you want it gone.
 
 ## Account and Groups (optional)
 
 Signing in is only needed for Groups. You sign in with Google or with a 6-digit
-code sent to your email. Signing in does not enable Drive backup.
+code sent to your email. Signing in with Google can offer to turn on Drive backup at the same time; it is a separate, optional box.
 
 When you use Groups, this is stored on our server (a Supabase project hosted in
 **Singapore (ap-southeast-1)**):

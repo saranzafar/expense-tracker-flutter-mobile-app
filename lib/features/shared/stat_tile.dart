@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/motion.dart';
 import '../../core/theme.dart';
+import '../cat/ui/cat_perch.dart';
 import 'grouped_section.dart';
 
 /// A bento tile: a label, one value and a one-line note (Home's 2×2 grid, the
@@ -22,6 +23,7 @@ class StatTile extends StatelessWidget {
     this.badge,
     this.onTap,
     this.semanticLabel,
+    this.bare = false,
   }) : assert(value != null || valueWidget != null,
             'a stat tile needs a value');
 
@@ -37,6 +39,10 @@ class StatTile extends StatelessWidget {
   final VoidCallback? onTap;
   final String? semanticLabel;
 
+  /// No card of its own: the tile is one half of a card drawn by the parent
+  /// (Home's merged Income / Spent tile).
+  final bool bare;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -47,7 +53,7 @@ class StatTile extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(1) > _wrapNoteAboveScale ? 2 : 1;
 
     final tile = Container(
-      decoration: groupedCardDecoration(p),
+      decoration: bare ? null : groupedCardDecoration(p),
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.cozy, AppSpacing.md, AppSpacing.md, AppSpacing.md),
       child: Column(
@@ -58,11 +64,19 @@ class StatTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+                // Labels and notes are keep-outs too: the cat sits beside
+                // text, never on it.
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: CatPerch.keepOut(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.rowDetail
+                          .copyWith(color: p.labelSecondary),
+                    ),
+                  ),
                 ),
               ),
               if (badge != null) ...[
@@ -79,16 +93,19 @@ class StatTile extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Text(value!),
+                  child: CatPerch.keepOut(child: Text(value!)),
                 ),
           ),
           if (note != null) ...[
             const SizedBox(height: AppSpacing.xxs),
-            Text(
-              note!,
-              maxLines: noteLines,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.caption.copyWith(color: noteColor ?? p.labelSecondary),
+            CatPerch.keepOut(
+              child: Text(
+                note!,
+                maxLines: noteLines,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.caption
+                    .copyWith(color: noteColor ?? p.labelSecondary),
+              ),
             ),
           ],
         ],

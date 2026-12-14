@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import '../../../../core/currency.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets/rolling_money.dart' show kHiddenAmountMask;
+import '../../../cat/ui/cat_perch.dart';
+import '../../../../data/features.dart';
 import '../../../../data/insights.dart';
 import '../../../../data/settings_repo.dart';
 import '../../../shared/grouped_section.dart';
@@ -25,6 +27,9 @@ class MonthDonutSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(featureAvailabilityProvider.select((f) => f.insights))) {
+      return const SizedBox.shrink();
+    }
     final m = ref.watch(monthSoFarProvider).valueOrNull;
     if (m == null || m.totalMinor <= 0) return const SizedBox.shrink();
     final currency = ref.watch(currencyProvider);
@@ -33,7 +38,7 @@ class MonthDonutSection extends ConsumerWidget {
 
     // Colours are read here, before any fl_chart object exists: the chart
     // builders must never touch `context` (the known _dependents crash).
-    final shades = [p.label, p.labelSecondary, p.labelTertiary];
+    final shades = [p.chartRamp[0], p.chartRamp[1], p.chartRamp[2]];
     final otherShade = p.hairline;
     final slices = <(String, int, Color)>[
       for (var i = 0; i < m.top.length; i++)
@@ -94,11 +99,14 @@ class MonthDonutSection extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            amount(m.totalMinor),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.title.copyWith(color: p.label),
+                          CatPerch.keepOut(
+                            child: Text(
+                              amount(m.totalMinor),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  AppTextStyles.title.copyWith(color: p.label),
+                            ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           for (final s in slices)
@@ -118,19 +126,29 @@ class MonthDonutSection extends ConsumerWidget {
                                   ),
                                   const SizedBox(width: AppSpacing.tight),
                                   Expanded(
-                                    child: Text(
-                                      s.$1,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.rowDetail
-                                          .copyWith(color: p.labelSecondary),
+                                    child: Align(
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: CatPerch.keepOut(
+                                        child: Text(
+                                          s.$1,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTextStyles.rowDetail
+                                              .copyWith(
+                                                color: p.labelSecondary,
+                                              ),
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                  Text(
-                                    amount(s.$2),
-                                    maxLines: 1,
-                                    style: AppTextStyles.rowDetail
-                                        .copyWith(color: p.label),
+                                  CatPerch.keepOut(
+                                    child: Text(
+                                      amount(s.$2),
+                                      maxLines: 1,
+                                      style: AppTextStyles.rowDetail
+                                          .copyWith(color: p.label),
+                                    ),
                                   ),
                                 ],
                               ),

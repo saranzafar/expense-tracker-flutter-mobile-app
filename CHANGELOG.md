@@ -3,6 +3,44 @@
 All notable changes to Xpense Tracker. Each version links to its GitHub release,
 where the signed APKs are attached.
 
+## [v2.1.0](https://github.com/saranzafar/expense-tracker-flutter-mobile-app/releases/tag/v2.1.0)
+
+> Installs straight over v2.0.0. The database upgrades itself on first launch
+> (schema 9, which adds the recycle bin). A Google Drive backup made by 2.1
+> still restores on 2.0.x; a backup file exported from 2.1 needs 2.1 or newer,
+> so update every device before you move files between them.
+
+### Added
+- **Mint colour.** Primary buttons, selected chips, toggles, progress and the "+" in the dock are mint. Category tiles carry a colour per category (eight hues, none of them green), the Home balance card has a faint mint tint, and charts use a mint ramp. The old lime is gone
+- **Coloured Dynamic Island.** Messages now show a coloured icon on a soft tinted disc: mint for saved, green for income, soft violet for info, soft amber for offline and warnings, soft red for errors. The pill itself stays dark and calm
+- **One sign-in for Groups and Drive.** "Continue with Google" has an "Also back up to Google Drive" box, ticked by default. Untick it and Drive stays off
+- **Backup to a file.** Export to a file, Share backup and Restore from a file. The file is JSON, needs no storage permission, and is not encrypted. Backups from v2.0.0 and v1.0.x restore too
+- **Drive keeps the previous backup** next to the newest one; the restore sheet offers "Use the previous one". A safety copy of your data is taken before every restore. Backup shows "Connected as <email>", or "Reconnect Google Drive" when Google no longer vouches for it
+- **Recycle bin** (Settings > Recycle bin). Deleted records, loans, projects, payments, repayments and categories stay for 30 days and can be restored with the same dates. "Empty bin" removes them for good
+- **Features** (Settings > Features). Switch Groups, Split, Loans, Projects and Insights on or off. Hiding one hides its tab, rows, tiles and search results. Your data is kept and still counts in your balance
+- **One Filters drawer** on Activity, Loans, Projects, Groups and each group's feed, with an active-count badge and Reset. Filter Activity by amount range and loan type; sort by Smallest or Due date. Loans filter by direction, status, person, date and amount; Projects by status, still-to-receive, category and start date; Groups by name and balance
+- **Reports and PDF.** Each of those tabs has a Report with totals, top categories, top people and (Activity) the change from the previous period. Export it as a PDF; Urdu and Arabic names render correctly
+- **Statements to share.** Share a statement from a loan, a project or any single instalment as an image or text. It shows the direction, name, total, each instalment, paid, remaining and due date, with a short reference. Swipe an instalment right, or long-press it, to share the statement as of that instalment
+- **Reminders.** A daily nudge at a time you choose (default 20:00), skipped on a day you already logged something. Loan alerts arrive 3 days before a loan is due, on the day, then daily while overdue (at most 7), and stop when the loan is settled or deleted. Notification buttons open the add form as Expense or Income. Set it up in Settings > Reminders. Android asks for notification permission only when you turn a reminder on
+- **Home-screen widgets.** Quick add (Expense and Income buttons) and Balance (shows dots unless you turn the balance on, and never while Hide amounts is on)
+- **A cat on Home.** It walks to your balance, sits beside the digits, grooms, naps and reacts to what you log. Tap it and it often says no. Turn it off in Settings > Companion
+
+### Changed
+- Google no longer asks you to sign in when the app opens. The app remembers which Google account Drive runs as and only asks when you tap
+- Restoring a backup from a newer version is no longer refused. Unknown data is skipped and missing data gets defaults
+- Deleting shows "Moved to bin" with Undo, and Undo still works after the app is closed. Deleting a project now has an Undo too
+- Loans and Projects are ordered by urgency: overdue, due within 14 days, later, undated, then settled and delivered. Activity's Category and Sort chips moved into the Filters drawer
+- Home: Income and Spent are one card with a "+" or "−" on each amount. Up next shows 2 rows ("see all" for the rest)
+- The cat shows only on Home and rests for 20 to 90 seconds between moves. It keeps clear of text, section headers, the eye button, the currency chip and the donut legend
+- Main call-to-action buttons (reminder card, reconnect Drive, empty states, Groups) are mint
+
+### Fixed
+- Remembered accounts could be lost after reinstalling or restoring a phone
+- The Google account chooser appearing on every launch
+- A corrupt or truncated backup can no longer wipe local data, and a Drive upload can no longer overwrite the only good backup
+- Deleting a loan no longer leaves its repayments behind. Deleting a category can now be undone
+- Filtering Loans no longer flashes a skeleton
+
 ## [v2.0.0](https://github.com/saranzafar/expense-tracker-flutter-mobile-app/releases/tag/v2.0.0)
 
 > Installs straight over v1.0.5 — no uninstall, nothing to back up first. The

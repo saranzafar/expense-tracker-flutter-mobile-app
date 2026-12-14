@@ -15,6 +15,7 @@ import '../../../data/settings_repo.dart';
 import '../../money/ui/money_common.dart';
 import '../../money/ui/payment_drawer.dart';
 import '../../shared/app_dialogs.dart';
+import '../../shared/bin_restore.dart';
 import '../../shared/app_list_row.dart';
 import '../../shared/category_glyph.dart';
 import '../../shared/empty_state.dart';
@@ -23,6 +24,7 @@ import '../../shared/island/island.dart';
 import '../../shared/large_title_scaffold.dart';
 import '../../shared/loading.dart';
 import '../../shared/money.dart';
+import '../../shared/receipt/receipt_actions.dart';
 import '../data/project_providers.dart';
 import 'project_form_page.dart';
 import 'project_widgets.dart';
@@ -260,6 +262,13 @@ class ProjectDetailPage extends ConsumerWidget {
                 payment: pay,
                 project: project,
                 number: payments.length - i,
+                onShare: () => shareProjectStatement(
+                  context,
+                  ref,
+                  project: project,
+                  payments: payments,
+                  focusPaymentId: pay.id,
+                ),
               );
             },
           ),
@@ -289,6 +298,17 @@ class ProjectDetailPage extends ConsumerWidget {
       title: project.name,
       bottomPadding: AppSpacing.xxxl,
       actions: [
+        if (payments != null)
+          CircleIconButton(
+            icon: AppIcons.share,
+            tooltip: 'Share statement',
+            onPressed: () => shareProjectStatement(
+              context,
+              ref,
+              project: project,
+              payments: payments,
+            ),
+          ),
         CircleIconButton(
           icon: AppIcons.edit,
           tooltip: 'Edit project',
@@ -340,10 +360,10 @@ class ProjectDetailPage extends ConsumerWidget {
     );
     final label = 'Payment $money · ${project.name}';
     if (added == null) {
-      island.showSaved(label);
+      island.showSaved(label, tone: IslandTone.income, icon: AppIcons.income);
     } else {
       // deleteProjectPayment removes the mirrored income record too.
-      island.showUndo(label, () => db.deleteProjectPayment(added.id));
+      island.showUndo(label, () => db.deleteProjectPayment(added.id, bin: false));
     }
   }
 
@@ -367,12 +387,20 @@ class ProjectDetailPage extends ConsumerWidget {
       context,
       title: 'Delete project?',
       message:
-          'This deletes the project, all its payments and the income '
-          'records they created.',
+          'The project, its payments and the income records they created '
+          'move to the recycle bin for 30 days.',
     );
     if (!ok) return;
-    await ref.read(databaseProvider).deleteProject(initialProject.id);
+    final db = ref.read(databaseProvider);
+    final island = ref.read(islandProvider.notifier);
+    final binId = await db.deleteProject(initialProject.id);
     if (context.mounted) Navigator.of(context).pop();
+    if (binId != null) {
+      island.showUndo(
+        'Moved to bin · ${initialProject.name}',
+        () => restoreBinnedWithFeedback(db, island, binId),
+      );
+    }
   }
 }
 
@@ -435,17 +463,25 @@ class _PaymentRow extends ConsumerWidget {
     required this.payment,
     required this.project,
     required this.number,
+    required this.onShare,
   });
 
   final ProjectPaymentRow payment;
   final ProjectRow project;
   final int number;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final note = payment.note?.trim();
     return SwipeActionRow(
+      startAction: SwipeAction(
+        icon: AppIcons.share,
+        label: 'Share',
+        collapsesRow: false,
+        onCommit: onShare,
+      ),
       endAction: SwipeAction(
         icon: AppIcons.delete,
         label: 'Delete',
@@ -458,6 +494,7 @@ class _PaymentRow extends ConsumerWidget {
           leading: CategoryGlyph(icon: AppIcons.income),
           title: note == null || note.isEmpty ? 'Payment $number' : note,
           detail: formatDate(payment.paidAt),
+          onLongPress: onShare,
           trailing: AppMoneyText(
             minor: payment.amountMinor,
             tone: MoneyTone.positive,
@@ -473,12 +510,12 @@ class _PaymentRow extends ConsumerWidget {
     final db = ref.read(databaseProvider);
     final island = ref.read(islandProvider.notifier);
     final currency = ref.read(currencyProvider);
-    final deleted = await db.deleteProjectPaymentForUndo(payment.id);
-    if (deleted == null) return;
+    final binId = await db.deleteProjectPayment(payment.id);
+    if (binId == null) return;
     final hidden = ref.read(balanceHiddenProvider);
     island.showUndo(
-      'Payment ${maskedMoney(payment.amountMinor, currency, hidden)} deleted',
-      () => db.restoreProjectPayment(deleted),
+      'Moved to bin · Payment ${maskedMoney(payment.amountMinor, currency, hidden)}',
+      () => restoreBinnedWithFeedback(db, island, binId),
     );
   }
 }

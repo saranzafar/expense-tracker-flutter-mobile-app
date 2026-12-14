@@ -61,7 +61,8 @@ class SpendBars extends StatelessWidget {
     final p = context.palette;
     // Colours and styles are resolved here, before the chart data is built:
     // fl_chart builders must never read `context` (the _dependents crash).
-    final ink = p.label;
+    // The accent marks the emphasised bars; the rest stay neutral grey.
+    final ink = p.chartRamp[1];
     final faint = p.labelTertiary;
     final empty = p.hairline;
     final axisStyle = AppTextStyles.caption.copyWith(color: p.labelSecondary);

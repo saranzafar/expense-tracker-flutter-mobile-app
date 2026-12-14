@@ -50,7 +50,7 @@ Future<void> _open(WidgetRef ref, String url) async {
   if (!ok) {
     ref
         .read(islandProvider.notifier)
-        .showInfo(AppIcons.errorOutline, 'Couldn’t open the link');
+        .showError(AppIcons.errorOutline, 'Couldn’t open the link');
   }
 }
 

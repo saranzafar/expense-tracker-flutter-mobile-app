@@ -1,5 +1,28 @@
 import 'package:flutter/widgets.dart';
 
+/// What a message means, which sets the colour of its glyph disc. The pill
+/// itself stays dark in every tone: colour is a small accent on the disc, not
+/// a fill, so a message reads as calm rather than alarming.
+enum IslandTone {
+  /// Plain ink. Deleted, undo, "copied".
+  neutral,
+
+  /// Mint. Saved, connected, synced.
+  success,
+
+  /// Money green. An income or money-to-you event was saved.
+  income,
+
+  /// Soft violet. Information that needs no action.
+  info,
+
+  /// Soft amber. Offline, disconnected, something to know about.
+  warning,
+
+  /// Soft red. Something failed, or a sync op was refused.
+  error,
+}
+
 /// What the Dynamic Island is showing. Highest [priority] wins.
 ///
 /// Two kinds share the island:
@@ -24,6 +47,9 @@ sealed class IslandState {
   /// Spoken by the live region. Kept on the state so tests and the widget
   /// agree on one string.
   String get semanticsLabel;
+
+  /// The tone of the leading disc.
+  IslandTone get tone => IslandTone.neutral;
 
   /// Ambient states are the sync status line; everything else is transient.
   bool get isAmbient => false;
@@ -76,15 +102,30 @@ final class IslandUndo extends IslandState {
   Duration get autoDismiss => IslandState.undoWindow;
   @override
   String get semanticsLabel => '$label. Undo available';
+  // Plain ink glyph; the drain ring around it is mint.
+  @override
+  IslandTone get tone => IslandTone.neutral;
   @override
   bool get expanded => true;
 }
 
 /// Something was saved. "Saved · Rs 4,800 Dining".
 final class IslandSaved extends IslandState {
-  const IslandSaved(
-      {required this.title, this.subtitle, this.subtitlePositive = false});
+  const IslandSaved({
+    required this.title,
+    this.subtitle,
+    this.subtitlePositive = false,
+    this.tone = IslandTone.success,
+    this.icon,
+  });
   final String title;
+
+  /// Mint for a save; [IslandTone.income] for money to you.
+  @override
+  final IslandTone tone;
+
+  /// The disc glyph. `null` picks one from [tone].
+  final IconData? icon;
   final String? subtitle;
 
   /// The subtitle is money coming to you ("you lent Rs 4,114"): green.
@@ -130,6 +171,8 @@ final class IslandSyncing extends IslandState {
   @override
   bool get isAmbient => true;
   @override
+  IslandTone get tone => IslandTone.info;
+  @override
   String get semanticsLabel => count > 0 ? 'Syncing $count' : 'Syncing';
 }
 
@@ -144,6 +187,8 @@ final class IslandSynced extends IslandState {
   bool get isAmbient => true;
   @override
   String get semanticsLabel => 'Synced';
+  @override
+  IslandTone get tone => IslandTone.success;
 }
 
 /// The server permanently refused [failed] queued operations (they are
@@ -158,6 +203,8 @@ final class IslandSyncProblem extends IslandState {
   Duration get autoDismiss => IslandState.problemHold;
   @override
   bool get isAmbient => true;
+  @override
+  IslandTone get tone => IslandTone.error;
   @override
   String get semanticsLabel =>
       'Sync problem. $failed change${failed == 1 ? '' : 's'} couldn’t sync';
@@ -174,14 +221,19 @@ final class IslandOffline extends IslandState {
   @override
   bool get isAmbient => true;
   @override
+  IslandTone get tone => IslandTone.warning;
+  @override
   String get semanticsLabel =>
       queued > 0 ? 'Offline. $queued queued' : 'Offline';
 }
 
-/// A short neutral notice ("Code copied").
+/// A short notice ("Code copied"). Soft violet unless told otherwise.
 final class IslandInfo extends IslandState {
-  const IslandInfo({required this.icon, required this.text});
+  const IslandInfo(
+      {required this.icon, required this.text, this.tone = IslandTone.info});
   final IconData icon;
+  @override
+  final IslandTone tone;
   final String text;
   @override
   int get priority => 10;

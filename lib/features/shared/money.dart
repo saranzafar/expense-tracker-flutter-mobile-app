@@ -5,6 +5,7 @@ import '../../core/currency.dart';
 import '../../core/widgets/money_text.dart';
 import '../../core/widgets/rolling_money.dart';
 import '../../data/settings_repo.dart';
+import '../cat/ui/cat_perch.dart';
 
 export '../../core/widgets/money_text.dart' show MoneyTone;
 
@@ -31,14 +32,17 @@ class AppRollingMoney extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return RollingMoney(
-      minor: minor,
-      currency: currency ?? ref.watch(currencyProvider),
-      hidden: ref.watch(balanceHiddenProvider),
-      style: style,
-      color: color,
-      showPlus: showPlus,
-      semanticsPrefix: semanticsPrefix,
+    // Every figure keeps the cat off it (see CatPerch).
+    return CatPerch.keepOut(
+      child: RollingMoney(
+        minor: minor,
+        currency: currency ?? ref.watch(currencyProvider),
+        hidden: ref.watch(balanceHiddenProvider),
+        style: style,
+        color: color,
+        showPlus: showPlus,
+        semanticsPrefix: semanticsPrefix,
+      ),
     );
   }
 }
@@ -64,14 +68,16 @@ class AppMoneyText extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return MoneyText(
-      minor: minor,
-      tone: tone,
-      currency: currency ?? ref.watch(currencyProvider),
-      hidden: ref.watch(balanceHiddenProvider),
-      showSign: showSign,
-      style: style,
-      textAlign: textAlign,
+    return CatPerch.keepOut(
+      child: MoneyText(
+        minor: minor,
+        tone: tone,
+        currency: currency ?? ref.watch(currencyProvider),
+        hidden: ref.watch(balanceHiddenProvider),
+        showSign: showSign,
+        style: style,
+        textAlign: textAlign,
+      ),
     );
   }
 }

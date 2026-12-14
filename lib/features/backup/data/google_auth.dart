@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
@@ -31,9 +33,14 @@ class DriveAuthRequired implements Exception {
 /// * Drive backup takes **auth headers** ([driveHeaders]) for the appData scope.
 ///
 /// In google_sign_in v7 the two are separate steps: identity yields an ID token
-/// only, and scopes/access tokens come from `authorizationClient`. Neither
-/// consumer implies the other, so signing in for Groups does not grant Drive
-/// and connecting backup does not create a Supabase session.
+/// only, and scopes/access tokens come from `authorizationClient`.
+///
+/// **Nothing here runs at launch.** `attemptLightweightAuthentication` is not
+/// used anywhere: on Android it is not silent (it falls through to the account
+/// chooser), which is what put a Google prompt on every cold start. Every call
+/// that can show UI is behind a tap; [driveHeaders] with `interactive: false`
+/// only asks Play Services whether a token already exists, and never shows UI.
+/// `test/no_launch_auth_test.dart` fails the build if that call comes back.
 class GoogleIdentity {
   GoogleIdentity([GoogleSignIn? instance])
       : _gs = instance ?? GoogleSignIn.instance;
@@ -55,29 +62,29 @@ class GoogleIdentity {
         throw e;
       });
 
-  /// Interactive sign-in. Throws [GoogleSignInFailure] with a readable message;
-  /// returns null if the user cancelled.
+  /// Test hook: forget that `initialize` ran.
+  @visibleForTesting
+  static void resetForTest() => _init = null;
+
+  /// Interactive sign-in (shows the account chooser). Returns null if the user
+  /// cancelled. Every other failure, including the native ones that surface as
+  /// a [PlatformException], becomes a [GoogleSignInFailure] with text that is
+  /// safe to show, and is logged.
   Future<GoogleSignInAccount?> signIn() async {
     try {
       await ensureInitialized();
       return await _gs.authenticate();
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) return null;
-      debugPrint('[google_auth] ${e.code}: ${e.description}');
+      debugPrint('[google_auth] signIn ${e.code}: ${e.description}');
       throw GoogleSignInFailure(_translate(e));
+    } on PlatformException catch (e) {
+      if (_isCancel(e)) return null;
+      debugPrint('[google_auth] signIn platform ${e.code}: ${e.message}');
+      throw GoogleSignInFailure(_platformText(e));
     } catch (e) {
-      debugPrint('[google_auth] unexpected: $e');
-      throw GoogleSignInFailure(e.toString());
-    }
-  }
-
-  /// Silent sign-in; null when there is nothing to restore. Never prompts.
-  Future<GoogleSignInAccount?> silent() async {
-    try {
-      await ensureInitialized();
-      return await _gs.attemptLightweightAuthentication();
-    } catch (_) {
-      return null; // offline, revoked, or no previous account
+      debugPrint('[google_auth] signIn unexpected: $e');
+      throw GoogleSignInFailure("Google sign-in failed. Try again.");
     }
   }
 
@@ -85,27 +92,77 @@ class GoogleIdentity {
   String? idToken(GoogleSignInAccount account) =>
       account.authentication.idToken;
 
-  /// Drive auth headers for [account].
+  /// Asks for the Drive appData scope, showing Google's consent UI if needed.
+  /// Call from a tap handler only. True when granted, false when cancelled.
+  Future<bool> authorizeDrive() async {
+    final headers = await driveHeaders(interactive: true);
+    return headers != null;
+  }
+
+  /// Drive auth headers for the signed-in Google account.
   ///
-  /// With [interactive] false this only returns headers when the scope is
-  /// already granted, and returns null otherwise. With true it may show the
-  /// consent UI, so call it from a tap handler.
-  Future<Map<String, String>?> driveHeaders(
-    GoogleSignInAccount account, {
-    bool interactive = false,
-  }) async {
+  /// With [interactive] false this asks Play Services for an existing grant and
+  /// returns null when there is none (revoked, never granted, or Google needs
+  /// the user). It never shows UI and never throws for auth reasons, so a
+  /// background backup can call it. A network failure rethrows as
+  /// [SocketException] so the caller can tell "offline" from "reconnect".
+  ///
+  /// With [interactive] true it may show the consent UI: tap handlers only.
+  /// Returns null if the user cancelled.
+  Future<Map<String, String>?> driveHeaders({bool interactive = false}) async {
     try {
-      return await account.authorizationClient
+      await ensureInitialized();
+      return await _gs.authorizationClient
           .authorizationHeaders(driveScopes, promptIfNecessary: interactive);
     } on GoogleSignInException catch (e) {
+      debugPrint(
+          '[google_auth] drive(interactive=$interactive) ${e.code}: ${e.description}');
       if (e.code == GoogleSignInExceptionCode.canceled) return null;
+      if (_looksOffline(e.description)) {
+        throw SocketException(e.description ?? 'offline');
+      }
+      if (!interactive) return null;
       throw GoogleSignInFailure(_translate(e));
+    } on PlatformException catch (e) {
+      debugPrint('[google_auth] drive platform ${e.code}: ${e.message}');
+      if (_isCancel(e)) return null;
+      if (_looksOffline(e.message)) throw SocketException(e.message ?? 'offline');
+      if (!interactive) return null;
+      throw GoogleSignInFailure(_platformText(e));
+    } on SocketException {
+      rethrow;
+    } catch (e) {
+      debugPrint('[google_auth] drive unexpected: $e');
+      if (!interactive) return null;
+      throw GoogleSignInFailure('Google Drive access failed. Try again.');
     }
   }
 
   Future<void> signOut() async {
-    await ensureInitialized();
-    await _gs.signOut();
+    try {
+      await ensureInitialized();
+      await _gs.signOut();
+    } catch (e) {
+      // Disconnecting must always succeed locally.
+      debugPrint('[google_auth] signOut failed: $e');
+    }
+  }
+
+  static bool _isCancel(PlatformException e) {
+    final c = e.code.toLowerCase();
+    return c.contains('cancel');
+  }
+
+  static bool _looksOffline(String? text) {
+    final d = text?.toLowerCase() ?? '';
+    return d.contains('network') || d.contains('unable to resolve host');
+  }
+
+  String _platformText(PlatformException e) {
+    if (_looksOffline(e.message)) {
+      return 'Network error. Check your internet connection.';
+    }
+    return 'Google sign-in failed. Try again.';
   }
 
   String _translate(GoogleSignInException e) {
@@ -128,7 +185,7 @@ class GoogleIdentity {
       default:
         final d = e.description;
         // Network failures surface as unknownError with platform text.
-        if (d != null && d.toLowerCase().contains('network')) {
+        if (_looksOffline(d)) {
           return 'Network error. Check your internet connection.';
         }
         return 'Sign-in failed${d == null ? '' : ': $d'}';
@@ -139,62 +196,120 @@ class GoogleIdentity {
 final googleIdentityProvider =
     Provider<GoogleIdentity>((_) => GoogleIdentity());
 
-/// The Google account Drive backup runs as. Null unless the user opted in to
-/// backup: silent sign-in happens ONLY when `backupPrefs.enabled`.
-class GoogleAuthNotifier extends Notifier<GoogleSignInAccount?> {
+/// The Google account Drive backup runs as. Remembered, not re-asked.
+@immutable
+class GoogleLink {
+  const GoogleLink({required this.email, this.displayName});
+  final String email;
+  final String? displayName;
+
   @override
-  GoogleSignInAccount? build() {
-    // Offline-first: never attempt a silent sign-in unless the user opted in.
-    final enabled = ref.watch(backupPrefsProvider.select((p) => p.enabled));
-    if (enabled) {
-      // ignore: discarded_futures
-      _silent();
-    }
-    return null;
+  bool operator ==(Object other) =>
+      other is GoogleLink &&
+      other.email == email &&
+      other.displayName == displayName;
+
+  @override
+  int get hashCode => Object.hash(email, displayName);
+}
+
+/// How Drive backup stands. [needsReconnect] is the one-tap state: backup was
+/// on, but Google no longer vouches for it (access revoked, or a backup set up
+/// before the account was remembered).
+enum DriveStatus { off, connected, needsReconnect }
+
+/// True once a background Drive call found no usable grant. In memory only: the
+/// next successful call clears it, and a relaunch simply finds out again.
+final driveReconnectFlagProvider = StateProvider<bool>((_) => false);
+
+final driveStatusProvider = Provider<DriveStatus>((ref) {
+  final prefs = ref.watch(backupPrefsProvider);
+  if (prefs.googleEmail == null) {
+    // Backup was on before the account was remembered (pre-2.1): one tap.
+    return prefs.enabled ? DriveStatus.needsReconnect : DriveStatus.off;
+  }
+  return ref.watch(driveReconnectFlagProvider)
+      ? DriveStatus.needsReconnect
+      : DriveStatus.connected;
+});
+
+/// Drive's link to Google. Non-null when the account is remembered, which is
+/// decided from preferences alone: building this never touches Google. It is
+/// independent of the auto-backup switch (`enabled`), which can be off while
+/// the account stays connected.
+class GoogleAuthNotifier extends Notifier<GoogleLink?> {
+  @override
+  GoogleLink? build() {
+    final email = ref.watch(backupPrefsProvider.select((p) => p.googleEmail));
+    if (email == null) return null;
+    return GoogleLink(email: email, displayName: _name);
   }
 
-  Future<void> _silent() async {
-    final acc = await ref.read(googleIdentityProvider).silent();
-    if (acc != null) {
-      state = acc;
+  String? _name;
+
+  /// Remembers a Drive grant that already happened, e.g. in the sign-in drawer.
+  Future<void> link(String email, {String? displayName}) async {
+    _name = displayName;
+    // Everything is read up front: saving the email rebuilds this notifier, and
+    // a `ref.read` after that point is refused.
+    final prefs = ref.read(backupPrefsProvider.notifier);
+    final flag = ref.read(driveReconnectFlagProvider.notifier);
+    final names = ref.read(displayNameProvider.notifier);
+    await prefs.setDriveConnected(email);
+    flag.state = false;
+    if (displayName != null) {
       // ignore: discarded_futures
-      ref.read(displayNameProvider.notifier).setFromGoogle(acc.displayName);
+      names.setFromGoogle(displayName);
     }
   }
 
-  /// Interactive: signs in, then asks for the Drive scope in the same gesture.
-  /// Returns null if the user cancelled either step.
-  Future<GoogleSignInAccount?> signIn() async {
+  /// Interactive: connects (or reconnects) Drive. Tap handlers only.
+  ///
+  /// With the account already remembered this is scope-only (Google's consent,
+  /// no account chooser from us). Otherwise it signs in first. Returns the link,
+  /// or null if the user cancelled.
+  Future<GoogleLink?> connect() async {
     final identity = ref.read(googleIdentityProvider);
-    final acc = await identity.signIn();
-    if (acc == null) return null;
-    final headers = await identity.driveHeaders(acc, interactive: true);
-    if (headers == null) return null;
-    state = acc;
-    // ignore: discarded_futures
-    ref.read(displayNameProvider.notifier).setFromGoogle(acc.displayName);
-    return acc;
+    var email = ref.read(backupPrefsProvider).googleEmail;
+    String? name;
+    if (email == null) {
+      final acc = await identity.signIn();
+      if (acc == null) return null;
+      email = acc.email;
+      name = acc.displayName;
+    }
+    if (!await identity.authorizeDrive()) return null;
+    await link(email, displayName: name);
+    return state;
   }
 
-  /// Headers for a Drive call. Silent: throws [DriveAuthRequired] rather than
-  /// popping consent UI from a background backup.
+  /// Headers for a Drive call. Never shows UI: with no usable grant it flags
+  /// "Reconnect" and throws [DriveAuthRequired].
   Future<Map<String, String>> driveHeaders() async {
-    final acc = state;
-    if (acc == null) throw const DriveAuthRequired();
-    final h = await ref.read(googleIdentityProvider).driveHeaders(acc);
-    if (h == null) throw const DriveAuthRequired();
+    if (state == null) throw const DriveAuthRequired();
+    final h = await ref.read(googleIdentityProvider).driveHeaders();
+    if (h == null) {
+      ref.read(driveReconnectFlagProvider.notifier).state = true;
+      throw const DriveAuthRequired();
+    }
+    final flag = ref.read(driveReconnectFlagProvider.notifier);
+    if (flag.state) flag.state = false;
     return h;
   }
 
-  Future<void> signOut() async {
+  /// Disconnects Drive: backup off, account forgotten. Never throws.
+  Future<void> disconnect() async {
+    final identity = ref.read(googleIdentityProvider);
+    final flag = ref.read(driveReconnectFlagProvider.notifier);
+    final prefs = ref.read(backupPrefsProvider.notifier);
     try {
-      await ref.read(googleIdentityProvider).signOut();
+      await identity.signOut();
     } finally {
-      state = null;
+      flag.state = false;
+      await prefs.clearDrive();
     }
   }
 }
 
 final googleAuthProvider =
-    NotifierProvider<GoogleAuthNotifier, GoogleSignInAccount?>(
-        GoogleAuthNotifier.new);
+    NotifierProvider<GoogleAuthNotifier, GoogleLink?>(GoogleAuthNotifier.new);

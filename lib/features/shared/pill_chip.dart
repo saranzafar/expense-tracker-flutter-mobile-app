@@ -66,14 +66,14 @@ class PillChip extends StatelessWidget {
       curve: AppMotion.enter,
       padding: EdgeInsets.symmetric(horizontal: spec.h, vertical: spec.v),
       decoration: BoxDecoration(
-        color: selected ? p.label : p.fill,
+        color: selected ? p.primary : p.fill,
         borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: AnimatedDefaultTextStyle(
         duration: AppMotion.fast,
         // One weight for both states so selecting never re-flows the row.
         style: spec.text.copyWith(
-          color: selected ? p.card : p.label,
+          color: selected ? p.onPrimary : p.label,
           fontWeight: FontWeight.w600,
         ),
         child: Text(label),

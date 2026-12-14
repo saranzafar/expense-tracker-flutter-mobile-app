@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xpense Tracker · v2 feedback PRD · interactive companion</title>
+<style>
+:root{--lime:#A4F133;--onlime:#1B2600;--font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--pg:#F6F6F8;--pgc:#fff;--pgl:#1C1C1E;--pgl2:#6C6C72;--pgh:rgba(28,28,30,.12);--pga:#4452D6;
+--canvas:#F2F2F4;--card:#fff;--raised:#fff;--fill:#EDEDF0;--avatar:#E3E3E8;--label:#1C1C1E;--l2:#6C6C72;--l3:#AEAEB2;--hair:rgba(28,28,30,.08);--pos:#1A7340;--neg:#C23A2B;--shadow:0 1px 2px rgba(28,28,30,.05);--seg:#fff;
+--accent:#4452D6;--accent-d:#A3ABFF;--onaccent:#fff;--tint:10%;--htint:14%;
+--h-food:#A64A08;--h-transport:#1A64A6;--h-home:#6D4FC2;--h-shopping:#B8327A;--h-health:#0F766E;--h-fun:#0C6E8A;--h-bills:#475A8C;--h-other:#6B6B3A;}
+html[data-theme=dark]{--pg:#0B0B0D;--pgc:#17171A;--pgl:#ECECEF;--pgl2:#9C9CA3;--pgh:rgba(255,255,255,.12);
+--canvas:#0B0B0D;--card:#1A1A1D;--raised:#222226;--fill:#26262A;--avatar:#2E2E33;--label:#ECECEF;--l2:#9C9CA3;--l3:#5C5C63;--hair:rgba(255,255,255,.07);--pos:#5FCB8A;--neg:#FF7B6B;--shadow:none;--seg:#636366;--onaccent:#0B0B0D;--tint:14%;--htint:18%;
+--h-food:#F2A65A;--h-transport:#6DB3F2;--h-home:#B7A0F5;--h-shopping:#F19AC8;--h-health:#5CD3C6;--h-fun:#6FD0EC;--h-bills:#9DB0E6;--h-other:#CFCB86;}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;background:var(--pg);color:var(--pgl);font:15px/1.5 var(--font);transition:background .25s,color .25s}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+i[data-i]{display:inline-flex;width:20px;height:20px;vertical-align:middle;flex:none}
+i[data-i] svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.topbar{position:sticky;top:0;z-index:50;display:flex;gap:12px;align-items:center;padding:10px 20px;background:color-mix(in srgb,var(--pg) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--pgh)}
+.topbar b{font-size:15px}.topbar .sp{flex:1}
+.seg{display:inline-flex;background:color-mix(in srgb,var(--pgl) 8%,transparent);border-radius:10px;padding:3px;gap:2px}
+.seg button{padding:5px 12px;border-radius:8px;font-size:13px;font-weight:600;color:var(--pgl2);transition:background .2s,color .2s}
+.seg button.on{background:var(--pgc);color:var(--pgl);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+header.hero{padding:40px 0 20px}
+header.hero h1{font-size:34px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+header.hero p{color:var(--pgl2);margin:0 0 18px;max-width:760px}
+.road{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.road a{display:inline-flex;gap:8px;align-items:center;padding:8px 14px;border-radius:999px;background:var(--pgc);border:1px solid var(--pgh);text-decoration:none;color:inherit;font-weight:600;font-size:13px;transition:transform .2s,border-color .2s}
+.road a:hover{transform:translateY(-2px);border-color:var(--pga)}
+.road a small{font-weight:500;color:var(--pgl2)}
+.road .ar{color:var(--pgl2)}
+.note{font-size:13px;color:var(--pgl2)}
+section.sec{padding:40px 0;border-top:1px solid var(--pgh)}
+.sec h2{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
+.sec h2 em{font-style:normal;display:inline-block;background:var(--pga);color:#fff;border-radius:8px;padding:0 10px;margin-right:10px;font-size:20px}
+.rel{font-size:13px;color:var(--pgl2);margin-bottom:12px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:800px){.cols{grid-template-columns:1fr}}
+.box{background:var(--pgc);border:1px solid var(--pgh);border-radius:14px;padding:16px 18px}
+.box h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--pgl2)}
+.box p{margin:0}
+.chk{list-style:none;margin:0;padding:0}
+.chk li{display:flex;gap:10px;padding:4px 0;font-size:14px}
+.chk input{margin-top:5px;accent-color:var(--pga)}
+.chk label{cursor:pointer}.chk input:checked+span{color:var(--pgl2);text-decoration:line-through}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chip{font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;border:1px solid var(--pgh)}
+.chip.m{background:color-mix(in srgb,#E08A00 16%,transparent);color:#B36B00;border-color:transparent}
+.chip.c{background:color-mix(in srgb,var(--pga) 16%,transparent);color:var(--pga);border-color:transparent}
+html[data-theme=dark] .chip.m{color:#F5B544}
+.chip.n{color:var(--pgl2)}
+.vtoggle{display:flex;gap:12px;align-items:center;margin:20px 0 12px;flex-wrap:wrap}
+.pair{display:flex;gap:40px;justify-content:center;flex-wrap:wrap;align-items:flex-start}
+.pcol{display:flex;flex-direction:column;align-items:center;gap:10px}
+.pcol>.lbl{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--pgl2)}
+.pcol.hide{display:none}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin-top:14px;font-size:13px}
+.btn{padding:7px 14px;border-radius:10px;background:var(--pgc);border:1px solid var(--pgh);font-weight:600;font-size:13px;transition:transform .15s,border-color .2s}
+.btn:hover{border-color:var(--pga)}.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--pga);color:#fff;border-color:transparent}
+.ctrl .stat{padding:4px 10px;border-radius:8px;background:color-mix(in srgb,var(--pgl) 7%,transparent);font-variant-numeric:tabular-nums}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid transparent;outline:1px solid var(--pgh);transition:transform .2s}
+.sw.on{border-color:var(--pgc);outline:2px solid var(--pgl);transform:scale(1.12)}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th,.t td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--pgh);vertical-align:top}
+.t th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--pgl2)}
+.dec{counter-reset:d;list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.dec li{counter-increment:d;background:var(--pgc);border:1px solid var(--pgh);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.dec li::before{content:counter(d);font-weight:700;background:var(--pga);color:#fff;border-radius:8px;min-width:26px;height:26px;display:grid;place-items:center;font-size:13px}
+.dec .d{flex:1}.dec .d span{display:block;color:var(--pgl2);font-size:13px}
+.dec .seg button{padding:3px 9px;font-size:12px}
+.dec li.over{border-color:#E08A00}
+footer{padding:40px 0 80px;color:var(--pgl2);font-size:13px}
+
+/* ---------- phone ---------- */
+.phone{width:360px;height:740px;border-radius:46px;border:10px solid #101012;background:var(--canvas);position:relative;overflow:hidden;color:var(--label);font-size:13px;line-height:1.3;flex:none;box-shadow:0 20px 50px rgba(0,0,0,.25);transition:background .25s,color .25s;isolation:isolate}
+.phone .sb{position:absolute;top:0;left:0;right:0;height:30px;padding:8px 22px 0;display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;z-index:30;pointer-events:none}
+.phone .page{position:absolute;inset:0;overflow-y:auto;padding:34px 14px 96px;scrollbar-width:none;animation:fadein .25s}
+.phone .page::-webkit-scrollbar{display:none}
+.phone .page.nodock{padding-bottom:24px}
+.off{display:none!important}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.phone h3.lt{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:18px 0 2px}
+.phone .sub{color:var(--l2);font-size:12px}
+.phone .card{background:var(--card);border-radius:20px;border:.5px solid var(--hair);box-shadow:var(--shadow);padding:14px;margin-bottom:10px;transition:background .3s}
+.phone .row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:.5px solid var(--hair)}
+.phone .row:first-child{border-top:0}
+.phone .row .g{flex:1;min-width:0}
+.phone .row .g b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phone .row .g span{font-size:11.5px;color:var(--l2)}
+.phone .amt{font-weight:600;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.mut{color:var(--l2)}
+.av{width:34px;height:34px;border-radius:50%;background:var(--avatar);display:grid;place-items:center;font-weight:600;font-size:12px;flex:none}
+.gl{width:34px;height:34px;border-radius:11px;background:var(--fill);display:grid;place-items:center;flex:none;color:var(--label)}
+.gl.h{background:color-mix(in srgb,var(--hc) var(--tint),var(--card));color:var(--hc)}
+.hf{--hc:var(--h-food)}.ht{--hc:var(--h-transport)}.hh{--hc:var(--h-home)}.hs{--hc:var(--h-shopping)}.hl{--hc:var(--h-health)}.hn{--hc:var(--h-fun)}.hb{--hc:var(--h-bills)}.ho{--hc:var(--h-other)}
+.hero-card{padding:16px}
+.hero-card .big{font-size:34px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:6px 0}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--fill);font-size:11.5px;font-weight:600}
+.after .hero-card{background:color-mix(in srgb,var(--accent) var(--htint),var(--card))}
+.after .pill{background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 .card{margin:0}
+.stat-l{font-size:12px;color:var(--l2)}.stat-v{font-size:17px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;margin:16px 4px 8px;font-size:12.5px;font-weight:600;color:var(--l2)}
+.sec-h a{color:var(--label)}
+.dock{position:absolute;left:12px;right:12px;bottom:12px;height:60px;border-radius:30px;background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filter:blur(16px);border:.5px solid var(--hair);box-shadow:0 4px 18px rgba(0,0,0,.14);display:flex;align-items:center;justify-content:space-around;z-index:20;padding:0 6px}
+.dock .tab{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:10px;font-weight:600;color:var(--l2);flex:1;position:relative;transition:color .2s}
+.dock .tab.on{color:var(--label)}
+.after .dock .tab.on{color:var(--accent)}
+.dock .tab i{width:22px;height:22px}
+.dock .plus{width:48px;height:48px;border-radius:50%;background:var(--lime);color:var(--onlime);display:grid;place-items:center;flex:none;transition:transform .2s}
+.dock .plus:active{transform:scale(.92)}
+.dock .tab[hidden]{display:none}
+.badge{position:absolute;top:-4px;left:50%;margin-left:6px;min-width:15px;height:15px;border-radius:8px;background:var(--label);color:var(--canvas);font-size:9px;display:grid;place-items:center;padding:0 3px}
+.btn-p{display:flex;justify-content:center;align-items:center;gap:6px;width:100%;padding:12px;border-radius:14px;background:var(--label);color:var(--canvas);font-weight:600;font-size:14px;transition:transform .15s,opacity .2s}
+.after .btn-p{background:var(--accent);color:var(--onaccent)}
+.btn-p:active{transform:scale(.98)}.btn-p[disabled]{opacity:.4}
+.btn-s{display:flex;justify-content:center;align-items:center;gap:6px;width:100%;padding:12px;border-radius:14px;background:var(--fill);color:var(--label);font-weight:600;font-size:14px}
+.btn-d{color:var(--neg)}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .28s;z-index:40}
+.scrim.open{opacity:1;pointer-events:auto}
+.drawer{position:absolute;left:8px;right:8px;bottom:8px;background:var(--raised);border-radius:30px;padding:16px 16px 18px;z-index:41;transform:translateY(112%);transition:transform .34s cubic-bezier(.25,1,.5,1);max-height:88%;overflow-y:auto;scrollbar-width:none;box-shadow:0 -6px 30px rgba(0,0,0,.25)}
+.drawer.open{transform:none}
+.drawer h4{margin:2px 0 10px;font-size:18px;font-weight:700}
+.drawer .grab{width:36px;height:4px;border-radius:2px;background:var(--l3);margin:-4px auto 10px;opacity:.6}
+.fchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.fc{padding:6px 12px;border-radius:999px;background:var(--fill);font-size:12.5px;font-weight:600;color:var(--label);transition:background .2s,color .2s}
+.fc.on{background:var(--label);color:var(--canvas)}
+.after .fc.on{background:var(--accent);color:var(--onaccent)}
+.fl{font-size:11.5px;font-weight:600;color:var(--l2);text-transform:uppercase;letter-spacing:.05em;margin-top:8px}
+.inp{width:100%;padding:10px 12px;border-radius:12px;border:0;background:var(--fill);color:var(--label);font:inherit;outline:none}
+.dlg{position:absolute;left:24px;right:24px;top:50%;transform:translateY(-50%) scale(.94);background:var(--raised);border-radius:22px;padding:18px;z-index:45;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s}
+.dlg.open{opacity:1;pointer-events:auto;transform:translateY(-50%)}
+.dlg h4{margin:0 0 6px;font-size:16px}.dlg p{margin:0 0 14px;color:var(--l2);font-size:13px}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end}.dlg .acts button{padding:8px 14px;border-radius:10px;font-weight:600;background:var(--fill)}
+.dlg .acts .dg{background:var(--neg);color:#fff}
+.dlg.err h4{color:var(--neg)}
+.splash{position:absolute;inset:0;background:var(--canvas);display:grid;place-items:center;z-index:60;opacity:0;pointer-events:none;transition:opacity .25s}
+.splash.on{opacity:1;pointer-events:auto}
+.splash div{width:64px;height:64px;border-radius:18px;background:var(--lime);color:var(--onlime);display:grid;place-items:center;font-weight:800;font-size:28px}
+.toast{position:absolute;left:50%;bottom:90px;transform:translate(-50%,20px);background:var(--label);color:var(--canvas);padding:8px 14px;border-radius:999px;font-size:12px;font-weight:600;opacity:0;transition:all .3s;z-index:70;white-space:nowrap;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.goog{background:#fff;color:#202124;border-radius:28px 28px 0 0;position:absolute;left:0;right:0;bottom:0;padding:16px 0 18px;z-index:55;transform:translateY(105%);transition:transform .35s cubic-bezier(.25,1,.5,1);box-shadow:0 -4px 30px rgba(0,0,0,.35)}
+.goog.open{transform:none}
+.goog h5{margin:2px 20px 2px;font-size:16px;font-weight:600}.goog p{margin:0 20px 10px;font-size:12px;color:#5f6368}
+.goog .acc{display:flex;gap:12px;align-items:center;padding:10px 20px;width:100%;text-align:left}
+.goog .acc:hover{background:#f1f3f4}
+.goog .acc .av{background:#1a73e8;color:#fff}.goog .acc small{display:block;color:#5f6368;font-size:12px}
+.guard{position:absolute;inset:0;z-index:54;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .3s}.guard.open{opacity:1;pointer-events:auto}
+.gbtn{display:flex;gap:10px;align-items:center;justify-content:center;width:100%;padding:12px;border-radius:14px;background:#fff;color:#202124;border:1px solid #dadce0;font-weight:600}
+html[data-theme=light] .gbtn{background:#fff}
+.gG{width:20px;height:20px;border-radius:50%;background:conic-gradient(#ea4335 0 25%,#fbbc05 0 50%,#34a853 0 75%,#4285f4 0)}
+.cb{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:13px}
+.cb input{accent-color:var(--accent);width:18px;height:18px;margin-top:1px}
+.after .cb input{accent-color:var(--accent)}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--fill)}
+.tag.ok{background:color-mix(in srgb,var(--pos) 18%,var(--card));color:var(--pos)}
+.tag.bad{background:color-mix(in srgb,var(--neg) 18%,var(--card));color:var(--neg)}
+.tog{width:44px;height:26px;border-radius:13px;background:var(--l3);position:relative;transition:background .25s;flex:none}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .25s cubic-bezier(.25,1,.5,1);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.tog.on{background:var(--accent)}.tog.on::after{transform:translateX(18px)}
+.tog[disabled]{opacity:.35;cursor:not-allowed}
+.seg2{display:flex;background:var(--fill);border-radius:12px;padding:3px;gap:2px;margin:6px 0 10px}
+.seg2 button{flex:1;padding:7px 4px;border-radius:9px;font-weight:600;font-size:12.5px;color:var(--l2);transition:all .2s}
+.seg2 button.on{background:var(--seg);color:var(--label);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+html[data-theme=dark] .seg2 button.on{color:#fff}
+.hl-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:.5px solid var(--hair)}
+.fbtn{display:inline-flex;gap:6px;align-items:center;padding:7px 12px;border-radius:999px;background:var(--fill);font-weight:600;font-size:12.5px}
+.fbtn .n{min-width:18px;height:18px;border-radius:9px;background:var(--label);color:var(--canvas);display:grid;place-items:center;font-size:11px;padding:0 4px}
+.after .fbtn .n{background:var(--accent);color:var(--onaccent)}
+.tierh{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:12px 4px 4px;color:var(--l2);display:flex;gap:6px;align-items:center}
+.tierh.o{color:var(--neg)}
+.lrow{animation:fadein .3s both}
+.empty{text-align:center;color:var(--l2);padding:40px 10px}
+/* island */
+.isl{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:96px;height:28px;border-radius:20px;background:#0c0c0e;color:#ECECEF;z-index:80;display:flex;align-items:center;gap:8px;padding:0 6px;overflow:hidden;transition:width .42s cubic-bezier(.34,1.4,.5,1),height .42s cubic-bezier(.34,1.4,.5,1),border-radius .3s;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.isl.on{width:320px;height:52px;border-radius:26px;padding:0 8px}
+.isl>*{opacity:0;transition:opacity .2s}.isl.on>*{opacity:1;transition-delay:.12s}
+.isl .ig{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;background:rgba(255,255,255,.14);color:#ECECEF;transition:background .25s,color .25s}
+.isl .it{flex:1;min-width:0;font-size:12.5px;line-height:1.2}.isl .it b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.isl .it span{color:#9C9CA3;font-size:11px}
+.isl .ub{font-weight:700;font-size:12.5px;padding:6px 10px;color:#ECECEF;border-radius:12px;background:rgba(255,255,255,.1)}
+.isl .ring{width:30px;height:30px;flex:none}
+.isl .ring circle{fill:none;stroke-width:3;transform:rotate(-90deg);transform-origin:50% 50%}
+.isl[data-tone=positive] .ig{background:rgba(95,203,138,.2);color:#5FCB8A}
+.isl[data-tone=negative] .ig{background:rgba(255,123,107,.2);color:#FF7B6B}
+.isl[data-tone=accent] .ig{background:color-mix(in srgb,var(--accent-d) 22%,transparent);color:var(--accent-d)}
+.isl[data-tone=negative] .ring circle{stroke:#FF7B6B}.isl[data-tone=positive] .ring circle{stroke:#5FCB8A}.isl[data-tone=accent] .ring circle{stroke:var(--accent-d)}.isl[data-tone=neutral] .ring circle{stroke:#ECECEF}
+.ring circle{stroke:#ECECEF}
+/* shade */
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,#1d2330,#0d1018);color:#e8eaed;padding:36px 12px 12px;overflow-y:auto;scrollbar-width:none}
+.shade h6{margin:6px 6px 10px;font-size:12px;font-weight:500;color:#aab}
+.nt{background:#2a2f3b;border-radius:22px;padding:12px 14px;margin-bottom:8px;animation:fadein .3s both}
+.nt .hd{display:flex;gap:6px;align-items:center;font-size:11px;color:#a8adb9;margin-bottom:4px}
+.nt .ic{width:16px;height:16px;border-radius:5px;background:var(--lime);color:var(--onlime);display:grid;place-items:center;font-size:10px;font-weight:800}
+.nt b{display:block;font-size:14px}.nt p{margin:2px 0 8px;font-size:13px;color:#c9cdd6}
+.nt .na{display:flex;gap:8px;border-top:1px solid #3b4150;padding-top:8px}.nt .na button{font-weight:700;font-size:12.5px;color:#A3ABFF;padding:4px 8px;border-radius:10px}
+.nt .na button:hover{background:#363c4a}
+.wall{position:absolute;inset:0;background:linear-gradient(160deg,#3a4a7a,#8a5a8f 55%,#e08a6a)}
+.wall .apps{position:absolute;left:14px;right:14px;top:50px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;color:#fff;font-size:10px;text-align:center}
+.wall .apps div{display:flex;flex-direction:column;gap:4px;align-items:center}.wall .apps span{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.22)}
+.widget{position:absolute;left:14px;right:14px;top:250px;border-radius:26px;background:rgba(245,245,248,.92);color:#1C1C1E;padding:12px;display:grid;gap:10px;backdrop-filter:blur(10px)}
+.widget .wb{display:flex;gap:8px}.widget .wb button{flex:1;padding:12px 4px;border-radius:18px;font-weight:700;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.widget .wb .e{background:#1C1C1E;color:#fff}.widget .wb .i{background:#DDF3C0;color:#1A5A30}.widget .wb .s{background:#E4E6F5;color:#2c3490}
+.widget .wbal{font-size:12px;color:#555;display:flex;justify-content:space-between;align-items:baseline}.widget .wbal b{font-size:20px;color:#1C1C1E}
+.adock{position:absolute;bottom:18px;left:18px;right:18px;display:flex;justify-content:space-around}.adock span{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.28)}
+/* statement */
+.stm{background:#fff;color:#1C1C1E;border-radius:16px;padding:16px;font-size:12px;border:1px solid #e4e4e8;color-scheme:light}
+.stm .h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.stm .h b{letter-spacing:.14em;font-size:11px;color:#6C6C72}
+.stm .dir{font-size:20px;font-weight:800;letter-spacing:-.01em}.stm .who{font-size:15px;font-weight:600;margin:2px 0 10px}
+.stm table{width:100%;border-collapse:collapse}.stm td{padding:4px 0;border-top:1px solid #eee}.stm td:last-child{text-align:right;font-variant-numeric:tabular-nums;direction:ltr;font-weight:600}
+.stm .rem{display:flex;justify-content:space-between;background:#F2F2F4;border-radius:10px;padding:8px 10px;margin-top:8px;font-weight:700;font-size:13px}
+.stm .ft{margin-top:8px;font-size:10px;color:#6C6C72;display:flex;justify-content:space-between;gap:8px}
+.stm .bar{height:6px;border-radius:3px;background:#E3E3E8;margin:8px 0;overflow:hidden}.stm .bar i{display:block;height:100%;background:#1C1C1E;transition:width .5s}
+.stm.rtl .who{direction:rtl;text-align:right;font-family:"Noto Naskh Arabic","Geeza Pro","Segoe UI",serif;font-size:18px}
+/* report + a4 */
+.bar-r{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:12px}
+.bar-r .tr{flex:1;height:10px;border-radius:5px;background:var(--fill);overflow:hidden}.bar-r .tr i{display:block;height:100%;border-radius:5px;background:var(--hc);width:0;transition:width .6s cubic-bezier(.25,1,.5,1)}
+.a4wrap{position:absolute;inset:0;background:var(--canvas);z-index:42;padding:36px 14px 14px;transform:translateX(100%);transition:transform .35s cubic-bezier(.25,1,.5,1);overflow-y:auto}
+.a4wrap.open{transform:none}
+.a4{background:#fff;color:#111;width:100%;aspect-ratio:1/1.414;box-shadow:0 4px 18px rgba(0,0,0,.3);padding:14px;font-size:8px;line-height:1.35;color-scheme:light;overflow:hidden}
+.a4 h5{margin:0;font-size:13px}.a4 table{width:100%;border-collapse:collapse;margin-top:6px}.a4 td,.a4 th{padding:2px 3px;border-bottom:.5px solid #ccc;text-align:left}.a4 td:last-child,.a4 th:last-child{text-align:right}
+.a4 .ft{position:absolute;bottom:6px}
+/* cat */
+.perch{position:relative;height:84px;border-radius:20px;background:var(--card);border:.5px solid var(--hair);overflow:hidden;margin-top:10px}
+.perch .floor{position:absolute;left:0;right:0;bottom:14px;height:2px;background:var(--hair)}
+.perch .lbl{position:absolute;right:8px;top:6px;font-size:9.5px;color:var(--l2);font-weight:600}
+.cat{position:absolute;left:10px;bottom:12px;width:64px;height:44px;cursor:pointer;animation:walk 14s linear infinite}
+.cat.stop{animation-play-state:paused}
+.cat svg{width:100%;height:100%;overflow:visible}
+.cat .tail{transform-origin:6px 28px;animation:tail 1.4s ease-in-out infinite alternate}
+.cat .leg{transform-origin:center top;animation:leg .5s linear infinite alternate}.cat .leg.b{animation-delay:-.25s}
+.cat.stop .leg,.cat.stop .tail{animation-play-state:paused}
+.cat .ear{transform-box:fill-box;transform-origin:50% 100%;transition:transform .3s}
+.cat[data-mood=annoyed] .ear,.cat[data-mood=wary] .ear{transform:rotate(55deg) translateY(3px)}
+.cat[data-mood=happy] .ear{transform:rotate(-8deg) scaleY(1.1)}
+.cat[data-mood=calm] .eye,.cat[data-mood=needy] .eye{transform:scaleY(.25)}
+.cat .eye{transform-box:fill-box;transform-origin:center;transition:transform .2s}
+.cat.refuse{filter:saturate(.6)}
+@keyframes walk{0%{transform:translateX(0) scaleX(1)}48%{transform:translateX(200px) scaleX(1)}50%{transform:translateX(200px) scaleX(-1)}98%{transform:translateX(0) scaleX(-1)}100%{transform:translateX(0) scaleX(1)}}
+@keyframes tail{from{transform:rotate(-14deg)}to{transform:rotate(18deg)}}
+@keyframes leg{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}
+.mood{display:grid;grid-template-columns:72px 1fr 32px;gap:4px 8px;align-items:center;font-size:11.5px;margin-top:8px}
+.mood .tr{height:8px;border-radius:4px;background:var(--fill);overflow:hidden}.mood .tr i{display:block;height:100%;background:var(--accent);transition:width .4s}
+.emo{display:flex;flex-wrap:wrap;gap:5px}
+.emo span{font-size:12px;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--pgl) 7%,transparent);transition:background .25s,color .25s}
+.emo span.hit{background:color-mix(in srgb,var(--pga) 22%,transparent)}
+.emo span.cur{background:var(--pga);color:#fff;transform:scale(1.08)}
+.emo h5{width:100%;margin:8px 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--pgl2)}
+.bubble{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:999px;background:var(--fill);font-weight:700;font-size:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.drawer,.goog{transition:none!important}}
+
+html[data-theme=dark]{--pga:#7C89F7}
+.isl{pointer-events:none}.isl.on{pointer-events:auto}
+.phone .row button.fbtn{flex:none}
+.row[data-id]{transition:transform .3s,opacity .3s}
+</style></head><body>
+<div style="padding:10px 16px;font:600 14px system-ui;background:#0E5E4A;color:#fff;display:flex;gap:16px;flex-wrap:wrap">Updated 2026-12-12: <a style="color:#fff" href="2026-12-12-colour-options.html">Pick a colour palette (10 options) →</a><a style="color:#fff" href="2026-12-12-cat-concept.html">Roaming 3D cat concept →</a></div>
+
+<div class="topbar"><b>Xpense v2 feedback</b><span class="sp"></span>
+<span class="seg" id="gview" title="View for all sections"><button data-v="before">Before</button><button data-v="after">After</button><button data-v="both" class="on">Side by side</button></span>
+<span class="seg" id="themeSeg"><button data-v="light" class="on">Light</button><button data-v="dark">Dark</button></span></div>
+<div class="wrap">
+<header class="hero"><h1>v2 feedback response, 2.0.1 to 2.5</h1>
+<p>Interactive companion to <code>2026-12-12-v2-feedback-prd.md</code>. Each section pairs the current v2.0 behaviour with the proposed fix. Everything is clickable. The mockups are illustrations in the app's r3 look, and the After side uses the proposed r4 tokens. Placeholder art, not shipping assets.</p>
+<div class="road" id="road"></div>
+<p class="note" style="margin-top:14px">Sections follow roadmap order: A, B, C, E, G, D, F, H, E2, I. Phones are 360 by 740 CSS px. Amounts are PKR.</p></header>
+<main id="app"></main>
+<section class="sec" id="sec-work"><h2><em>§6</em>Work split</h2><div class="rel">Manual (you) versus Claude</div><div class="box" id="work" style="padding:6px 8px"></div></section>
+<section class="sec" id="sec-dec"><h2><em>§3</em>Decisions needed</h2><div class="rel">Each one changes scope. Mark Overturn on any you want to reopen (this is local to the page, not saved).</div><ol class="dec" id="decs"></ol></section>
+<footer>Out of scope: real-time 3D cat, fifty notification types, share-on-everything, red expenses or lime text, FCM group pushes.</footer>
+</div>
+
+<!-- ============ A ============ -->
+<template id="A-before"><div class="page nodock" data-p="main">
+<h3 class="lt">Settings</h3><div class="sub">v2.0.0 · today</div>
+<div class="sec-h"><span>ACCOUNT</span></div>
+<div class="card"><div class="row"><div class="gl"><i data-i="people"></i></div><div class="g"><b>Sign in for Groups</b><span data-st="groups">Not signed in</span></div><button class="fbtn" data-act="A.pick" data-ctx="groups">Sign in</button></div>
+<div class="row"><div class="gl"><i data-i="cloud"></i></div><div class="g"><b>Google Drive backup</b><span data-st="drive">Not connected</span></div><button class="fbtn" data-act="A.pick" data-ctx="drive">Connect</button></div></div>
+<p class="sub" style="margin:6px 6px">Two separate Google sign-ins for one person. Each asks for an account again. With backup on, the account sheet also opens on every cold start.</p>
+</div>
+<div class="guard" data-g="1"></div>
+<div class="goog" data-sheet="chooser"><h5>Choose an account</h5><p data-ctxlbl>to continue to Xpense Tracker</p>
+<button class="acc" data-act="A.acct"><span class="av">S</span><span>Saran Zafar<small>saran@gmail.com</small></span></button>
+<button class="acc" data-act="A.acct"><span class="av" style="background:#e37400">W</span><span>Work<small>saran@company.pk</small></span></button>
+<button class="acc" data-act="A.acct"><span class="av" style="background:#9aa0a6">+</span><span>Add another account<small>&nbsp;</small></span></button></div>
+</template>
+
+<template id="A-after"><div class="page nodock" data-p="main">
+<h3 class="lt">Settings</h3><div class="sub">v2.0.1 · today</div>
+<div class="sec-h"><span>ACCOUNT</span></div>
+<div class="card" data-v="out"><div class="row"><div class="gl"><i data-i="user"></i></div><div class="g"><b>Not signed in</b><span>Groups and Drive backup are off</span></div></div>
+<button class="btn-p" data-act="A.open" style="margin-top:6px">Sign in</button></div>
+<div class="card off" data-v="in"><div class="row"><div class="av">S</div><div class="g"><b>saran@gmail.com</b><span>Signed in with Google</span></div></div>
+<div class="row"><div class="gl h hh"><i data-i="people"></i></div><div class="g"><b>Groups</b><span data-st="groups"><span class="tag ok">Groups on</span></span></div></div>
+<div class="row"><div class="gl h ht"><i data-i="cloud"></i></div><div class="g"><b>Drive backup</b><span data-st="drive"></span></div><button class="fbtn off" data-act="A.reconnect" data-rc>Reconnect</button></div>
+<div style="display:flex;gap:8px;margin-top:8px"><button class="btn-s" data-act="A.signout">Sign out</button></div></div>
+<p class="sub" style="margin:6px 6px">One sign-in. Drive is a permission you grant once on top of it. Nothing Google runs at launch.</p>
+</div>
+<div class="scrim" data-sc="a"></div>
+<div class="drawer" data-d="signin"><div class="grab"></div><h4>Sign in to Xpense</h4><p class="sub">One account unlocks Groups. Backup is optional.</p>
+<button class="gbtn" data-act="A.go" style="margin-top:12px"><span class="gG"></span>Continue with Google</button>
+<label class="cb"><input type="checkbox" data-bk> <span><b>Also back up to Drive</b><br><span class="sub">Asks for the Drive app-data permission once. Not your Drive files.</span></span></label>
+<div class="sub" data-busy style="min-height:16px"></div></div>
+</template>
+<template id="A-ctrl">
+<button class="btn pri" data-act="A.kill" data-side="b">Kill &amp; reopen (Before)</button><span class="stat" id="A-cb">Google prompts at launch: 0</span>
+<button class="btn pri" data-act="A.kill" data-side="a">Kill &amp; reopen (After)</button><span class="stat" id="A-ca">Google prompts at launch: 0</span>
+<button class="btn" data-act="A.revoke">After: revoke Drive access in Google account</button>
+</template>
+
+<!-- ============ B ============ -->
+<template id="B-before"><div class="page nodock">
+<h3 class="lt">Backup</h3><div class="sub">Google Drive</div>
+<div class="card" style="margin-top:12px"><div class="row"><div class="gl"><i data-i="cloud"></i></div><div class="g"><b>xpense-backup.sqlite</b><span>11 Dec 21:40 · 1,284 records · schema 8</span></div></div>
+<div style="display:grid;gap:8px;margin-top:8px"><button class="btn-p" data-act="B.b.fail">Restore from Drive</button><button class="btn-s">Back up now</button></div></div>
+<p class="sub" style="margin:6px">One file, overwritten each time. This phone runs v1.0.5 after a downgrade.</p></div>
+<div class="scrim" data-sc="b"></div>
+<div class="dlg err" data-dlg="fail"><h4>Can't restore</h4><p>Backup is from a newer version. Update the app first.</p><div class="acts"><button data-act="B.b.close">OK</button></div></div>
+</template>
+<template id="B-after"><div class="page" data-p="main">
+<h3 class="lt">Backup</h3><div class="sub">Connected as saran@gmail.com</div>
+<div class="card" style="margin-top:12px"><div class="sec-h" style="margin:0 0 4px"><span>GOOGLE DRIVE</span><span class="tag ok">2 copies kept</span></div>
+<div class="row"><div class="g"><b>Latest</b><span>Today 09:12 · 1,284 records · format 2</span></div><button class="fbtn" data-act="B.a.restore" data-n="Latest">Restore</button></div>
+<div class="row"><div class="g"><b>Previous</b><span>Yesterday 21:40 · 1,279 records · schema 8</span></div><button class="fbtn" data-act="B.a.restore" data-n="Previous">Restore</button></div>
+<button class="btn-s" style="margin-top:8px" data-act="B.a.backup">Back up now</button></div>
+<div class="card"><div class="sec-h" style="margin:0 0 4px"><span>FILE</span></div>
+<div class="row"><div class="gl"><i data-i="download"></i></div><div class="g"><b>Export file</b><span>xpense-2026-12-12.json · opens on any version</span></div><button class="fbtn" data-act="B.a.export">Export</button></div>
+<div class="row"><div class="gl"><i data-i="upload"></i></div><div class="g"><b>Import file</b><span>JSON, v8 or v7 SQLite</span></div><button class="fbtn" data-act="B.a.import">Import</button></div></div>
+<p class="sub" style="margin:6px">A safety copy of this device is taken before any restore.</p></div>
+<div class="scrim" data-sc="b"></div>
+<div class="drawer" data-d="files"><div class="grab"></div><h4>Choose a file</h4>
+<button class="row" style="width:100%;text-align:left" data-act="B.a.file" data-f="ok"><div class="gl"><i data-i="file"></i></div><div class="g"><b>xpense-2026-12-12.json</b><span>412 KB · format 2</span></div></button>
+<button class="row" style="width:100%;text-align:left" data-act="B.a.file" data-f="v7"><div class="gl"><i data-i="file"></i></div><div class="g"><b>xpense-backup-v7.sqlite</b><span>1.1 MB · schema 7 (from v1.0.x)</span></div></button>
+<button class="row" style="width:100%;text-align:left" data-act="B.a.file" data-f="future"><div class="gl"><i data-i="file"></i></div><div class="g"><b>from-2.6.json</b><span>fields this version does not know</span></div></button>
+<button class="row" style="width:100%;text-align:left" data-act="B.a.file" data-f="bad"><div class="gl"><i data-i="file"></i></div><div class="g"><b>damaged.json</b><span>truncated</span></div></button></div>
+<div class="dlg" data-dlg="res"><h4 data-t>Restored</h4><p data-m></p><div class="acts"><button data-act="B.a.close">Done</button></div></div>
+</template>
+
+<!-- ============ C ============ -->
+<template id="C-before"><div class="page">
+<div style="display:flex;justify-content:flex-end;gap:8px"><span class="gl" style="border-radius:50%"><i data-i="search"></i></span><span class="av">S</span></div>
+<h3 class="lt" style="margin-top:4px">Good evening, Saran</h3><div class="sub">Sat, 12 Dec · All synced</div>
+<div class="card hero-card" style="margin-top:12px"><div class="sub">Available balance</div><div class="big">Rs 1,193,200</div><span class="pill pos">▲ Rs 100,100 this week</span></div>
+<div class="grid2"><div class="card"><div class="stat-l">Income · Dec</div><div class="stat-v">Rs 222,500</div></div><div class="card"><div class="stat-l">Spent · Dec</div><div class="stat-v">Rs 114,600</div></div></div>
+<div class="grid2"><div class="card"><div class="stat-l">Loans · 4 due</div><div class="stat-v"><span class="pos">+103k</span> / <span class="neg">−117k</span></div></div><div class="card"><div class="stat-l">Groups</div><div class="stat-v pos">+ Rs 2,200</div></div></div>
+<div class="sec-h"><span>Up next</span><a>See all ›</a></div>
+<div class="card"><div class="row"><div class="av">A</div><div class="g"><b>Collect from Ali</b><span>Due in 3 days · you lent</span></div><span class="amt pos">+ Rs 10,000</span></div>
+<div class="row"><div class="av">F</div><div class="g"><b>Repay Father</b><span>Due 14 Dec · you borrowed</span></div><span class="amt neg">− Rs 95,000</span></div>
+<div class="row"><div class="av">UT</div><div class="g"><b>Collect from Usman T.</b><span>Due 18 Dec · you lent</span></div><span class="amt pos">+ Rs 75,000</span></div></div>
+<div class="sec-h"><span>Recent</span></div>
+<div class="card"><div class="row"><div class="gl"><i data-i="food"></i></div><div class="g"><b>Lunch</b><span>Food</span></div><span class="amt">− Rs 850</span></div><div class="row"><div class="gl"><i data-i="car"></i></div><div class="g"><b>Fuel</b><span>Transport</span></div><span class="amt">− Rs 4,200</span></div><div class="row"><div class="gl"><i data-i="bag"></i></div><div class="g"><b>Shoes</b><span>Shopping</span></div><span class="amt">− Rs 7,900</span></div></div>
+</div>
+<div class="dock"><span class="tab on"><i data-i="home"></i>Home</span><span class="tab"><i data-i="list"></i>Activity</span><span class="plus"><i data-i="plus"></i></span><span class="tab"><i data-i="people"></i>Groups</span><span class="tab"><i data-i="wallet"></i>Money</span></div>
+</template>
+<template id="C-after"><div class="page">
+<div style="display:flex;justify-content:flex-end;gap:8px"><span class="gl" style="border-radius:50%"><i data-i="search"></i></span><span class="av" style="background:color-mix(in srgb,var(--accent) 20%,var(--card));color:var(--accent)">S</span></div>
+<h3 class="lt" style="margin-top:4px">Good evening, Saran</h3><div class="sub">Sat, 12 Dec · All synced</div>
+<div class="card hero-card" style="margin-top:12px"><div class="sub">Available balance</div><div class="big">Rs 1,193,200</div><span class="pill pos">▲ Rs 100,100 this week</span></div>
+<div class="card" style="display:grid;grid-template-columns:1fr 1px 1fr;gap:12px"><div><div class="stat-l">Income · Dec</div><div class="stat-v pos">+ Rs 222,500</div></div><div style="background:var(--hair)"></div><div><div class="stat-l">Spent · Dec</div><div class="stat-v">− Rs 114,600</div></div></div>
+<div class="grid2"><div class="card"><div class="stat-l">Loans · 4 due</div><div class="stat-v"><span class="pos">+103k</span> / <span class="neg">−117k</span></div></div><div class="card"><div class="stat-l">Groups · 2</div><div class="stat-v pos">+ Rs 2,200</div></div></div>
+<div class="sec-h"><span>Up next</span><a style="color:var(--accent)">See all ›</a></div>
+<div class="card"><div class="row"><div class="av">A</div><div class="g"><b>Collect from Ali</b><span>Due in 3 days · you lent</span></div><span class="amt pos">+ Rs 10,000</span></div>
+<div class="row"><div class="av">F</div><div class="g"><b>Repay Father</b><span>Due 14 Dec · you borrowed</span></div><span class="amt neg">− Rs 95,000</span></div></div>
+<div class="sec-h"><span>Recent</span></div>
+<div class="card"><div class="row"><div class="gl h hf"><i data-i="food"></i></div><div class="g"><b>Lunch</b><span>Food</span></div><span class="amt">− Rs 850</span></div><div class="row"><div class="gl h ht"><i data-i="car"></i></div><div class="g"><b>Fuel</b><span>Transport</span></div><span class="amt">− Rs 4,200</span></div><div class="row"><div class="gl h hs"><i data-i="bag"></i></div><div class="g"><b>Shoes</b><span>Shopping</span></div><span class="amt">− Rs 7,900</span></div><div class="row"><div class="gl h hl"><i data-i="heart"></i></div><div class="g"><b>Pharmacy</b><span>Health</span></div><span class="amt">− Rs 1,150</span></div></div>
+</div>
+<div class="dock"><span class="tab on"><i data-i="home"></i>Home</span><span class="tab"><i data-i="list"></i>Activity</span><span class="plus"><i data-i="plus"></i></span><span class="tab"><i data-i="people"></i>Groups<span class="badge" style="background:var(--accent);color:var(--onaccent)">2</span></span><span class="tab"><i data-i="wallet"></i>Money</span></div>
+</template>
+<template id="C-ctrl">
+<span class="stat">Accent</span><span id="C-sw" style="display:flex;gap:8px"></span><span class="stat" id="C-acn">Indigo (default)</span>
+<div style="flex-basis:100%;height:0"></div>
+<span class="stat">Island</span>
+<button class="btn" data-act="C.isl" data-k="saved">Saved (expense)</button><button class="btn" data-act="C.isl" data-k="income">Income</button><button class="btn" data-act="C.isl" data-k="loan">Loan saved</button><button class="btn" data-act="C.isl" data-k="undo">Undo (5 s)</button><button class="btn" data-act="C.isl" data-k="error">Error</button>
+<div style="flex-basis:100%;height:0"></div>
+<div class="note" style="max-width:640px;text-align:center">Category hues (tile at 14%/18% over card): <span id="C-hues" style="display:inline-flex;gap:6px;flex-wrap:wrap;vertical-align:middle"></span><br>Coral is dropped from the accent set: it sits too close to the negative red. Lime is available for buttons and fills only, never text on white.</div>
+</template>
+
+<!-- ============ E ============ -->
+<template id="E-before"><div class="page">
+<h3 class="lt">Money</h3>
+<div class="seg2"><button class="on">Loans</button><button>Projects</button></div>
+<div class="row" style="border:0"><span class="tag">filter: all (fixed in code)</span></div>
+<div class="card" id="E-bl"></div>
+</div>
+<div class="dock"><span class="tab"><i data-i="home"></i>Home</span><span class="tab"><i data-i="list"></i>Activity</span><span class="plus"><i data-i="plus"></i></span><span class="tab"><i data-i="people"></i>Groups</span><span class="tab on"><i data-i="wallet"></i>Money</span></div>
+</template>
+<template id="E-after"><div class="page" data-p="main">
+<h3 class="lt" style="margin-bottom:8px">Browse</h3>
+<div class="seg2" id="E-tabs"><button data-act="E.tab" data-t="activity" class="on">Activity</button><button data-act="E.tab" data-t="loans">Loans</button><button data-act="E.tab" data-t="projects">Projects</button><button data-act="E.tab" data-t="groups">Groups</button></div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin:2px 2px 6px"><button class="fbtn" data-act="E.open"><i data-i="filter" style="width:16px;height:16px"></i>Filters <span class="n off" id="E-n">0</span></button><span class="sub" id="E-cnt"></span></div>
+<div id="E-list"></div></div>
+<div class="dock"><span class="tab"><i data-i="home"></i>Home</span><span class="tab"><i data-i="list"></i>Activity</span><span class="plus"><i data-i="plus"></i></span><span class="tab"><i data-i="people"></i>Groups</span><span class="tab"><i data-i="wallet"></i>Money</span></div>
+<div class="scrim" data-sc="e"></div>
+<div class="drawer" data-d="filters"><div class="grab"></div><h4 id="E-ft">Filters</h4><div id="E-fb"></div>
+<div style="display:flex;gap:8px;margin-top:14px"><button class="btn-s" data-act="E.reset" style="flex:1">Reset</button><button class="btn-p" data-act="E.apply" style="flex:2">Show results</button></div></div>
+</template>
+<template id="E-ctrl"><span class="stat">Loans ordering: overdue → due within 14 days → later → undated (the up_next tiers)</span></template>
+
+<!-- ============ G ============ -->
+<template id="G-before"><div class="page" data-p="main">
+<h3 class="lt">Settings</h3>
+<div class="sec-h"><span>PREFERENCES</span></div>
+<div class="card"><div class="row"><div class="g"><b>Currency</b><span>PKR</span></div><span class="mut">›</span></div><div class="row"><div class="g"><b>Theme</b><span>System</span></div><span class="mut">›</span></div><div class="row"><div class="g"><b>Hide amounts</b></div><span class="tog"></span></div></div>
+<p class="sub" style="margin:6px">No way to hide Groups, Loans or Projects. Every user sees every tab.</p></div>
+<div class="dock"><span class="tab"><i data-i="home"></i>Home</span><span class="tab"><i data-i="list"></i>Activity</span><span class="plus"><i data-i="plus"></i></span><span class="tab"><i data-i="people"></i>Groups</span><span class="tab"><i data-i="wallet"></i>Money</span></div>
+</template>
+<template id="G-after"><div class="page" data-p="main">
+<h3 class="lt">Settings</h3>
+<div class="sec-h"><span>FEATURES</span><span class="sub">Hiding never deletes data</span></div>
+<div class="card" id="G-list"></div>
+<div class="sec-h"><span>HOME WOULD SHOW</span></div>
+<div class="card sub" id="G-prev" style="line-height:1.7"></div></div>
+<div class="dock" id="G-dock"></div>
+<div class="scrim" data-sc="g"></div>
+<div class="drawer" data-d="tray"><div class="grab"></div><h4>Add</h4><div id="G-tray" style="display:grid;gap:8px"></div></div>
+</template>
+<template id="G-ctrl"><span class="stat">Toggle Groups off: Split is disabled and the Groups tab disappears. Tap + to see the tray.</span></template>
+
+<!-- ============ D ============ -->
+<template id="D-before"><div class="page nodock" data-p="main">
+<div class="sub">‹ Money</div><h3 class="lt" style="margin-top:6px">Ali Khan</h3><div class="sub">You lent · due 31 Dec</div>
+<div class="card hero-card" style="margin-top:12px"><div class="sub">Outstanding</div><div class="big">Rs 25,000</div><div class="sub">of Rs 50,000 · 2 instalments</div></div>
+<div class="card"><div class="row"><div class="g"><b>10 Nov</b><span>Instalment</span></div><span class="amt pos">Rs 10,000</span></div><div class="row"><div class="g"><b>28 Nov</b><span>Instalment</span></div><span class="amt pos">Rs 15,000</span></div></div>
+<button class="btn-p">Add instalment</button>
+<p class="sub" style="margin:10px 4px">To send a reminder you screenshot the page and crop it by hand. No share button.</p></div>
+</template>
+<template id="D-after"><div class="page nodock" data-p="main">
+<div style="display:flex;justify-content:space-between;align-items:center"><span class="sub">‹ Money</span><button class="fbtn" data-act="D.open"><i data-i="share" style="width:16px;height:16px"></i>Share</button></div>
+<h3 class="lt" style="margin-top:6px">Ali Khan</h3><div class="sub">You lent · due 31 Dec</div>
+<div class="card hero-card" style="margin-top:12px"><div class="sub">Outstanding</div><div class="big">Rs 25,000</div><div class="sub">of Rs 50,000 · 2 instalments</div></div>
+<div class="card"><div class="row"><div class="g"><b>10 Nov</b><span>Instalment</span></div><span class="amt pos">Rs 10,000</span></div><div class="row"><div class="g"><b>28 Nov</b><span>Instalment</span></div><span class="amt pos">Rs 15,000</span></div></div>
+<button class="btn-p">Add instalment</button></div>
+<div class="scrim" data-sc="d"></div>
+<div class="drawer" data-d="share"><div class="grab"></div><h4>Share statement</h4>
+<div class="seg2" id="D-kind"><button class="on" data-act="D.kind" data-k="loan">Loan</button><button data-act="D.kind" data-k="project">Project</button></div>
+<div class="seg2" id="D-dir"><button class="on" data-act="D.dir" data-k="owe">You owe me</button><button data-act="D.dir" data-k="iowe">I owe you</button></div>
+<div id="D-card"></div>
+<div class="sub" style="margin:8px 2px">Amounts are shown even if "Hide amounts" is on.</div>
+<div style="display:flex;gap:8px"><button class="btn-p" data-act="D.img" style="flex:1"><i data-i="share" style="width:16px;height:16px"></i>Share image</button><button class="btn-s" data-act="D.txt" style="flex:1">Share text</button></div>
+<pre id="D-txt" class="off" style="white-space:pre-wrap;background:var(--fill);border-radius:12px;padding:10px;font:11.5px/1.4 ui-monospace,Menlo,monospace;margin:8px 0 0"></pre></div>
+</template>
+<template id="D-ctrl"><label class="stat"><input type="checkbox" id="D-ur" data-act="D.urdu"> Urdu name (right-to-left, amounts stay left-to-right)</label><span class="note">1.3x text and long names must not overflow. Wording is "Statement", never "Payment successful".</span></template>
+
+<!-- ============ F ============ -->
+<template id="F-before"><div class="wall"></div><div class="apps"><div><span></span>Phone</div><div><span></span>Maps</div><div><span></span>Camera</div><div><span></span>Xpense</div></div>
+<div class="shade off" data-sc="shade"><h6>Notifications</h6><div class="note" style="text-align:center;margin-top:60px;color:#aab">No notifications from Xpense Tracker.<br>Loan due dates only exist inside the app.</div></div>
+<div class="adock"><span></span><span></span><span></span><span></span></div></template>
+<template id="F-after"><div class="wall" data-sc="home"></div><div class="apps" data-sc="home"><div><span></span>Phone</div><div><span></span>Maps</div><div><span></span>Camera</div><div><span></span>Xpense</div></div>
+<div class="widget" data-sc="home"><div class="sub" style="color:#555;font-weight:600">Xpense · quick add</div><div class="wb"><button class="e" data-act="F.add" data-t="expense">− Expense</button><button class="i" data-act="F.add" data-t="income">+ Income</button><button class="s" data-act="F.add" data-t="expense">Split</button></div><div class="wbal off" data-bal><span>Balance</span><b data-bv>Rs 1,193,200</b></div></div>
+<div class="adock" data-sc="home"><span></span><span></span><span></span><span></span></div>
+<div class="shade off" data-sc="shade"><h6>Notifications · today</h6><div id="F-nt"></div></div>
+<div class="page nodock off" data-sc="app"><h3 class="lt">Xpense</h3><div class="sub">The app opens straight into the add drawer.</div><div class="card hero-card" style="margin-top:12px"><div class="sub">Available balance</div><div class="big">Rs 1,193,200</div></div></div>
+<div class="scrim" data-sc2="f"></div>
+<div class="drawer" data-d="add"><div class="grab"></div><h4>Add record</h4><div class="seg2" id="F-type"><button data-t="expense">Expense</button><button data-t="income">Income</button></div>
+<div style="font-size:34px;font-weight:700;margin:6px 0 10px;font-variant-numeric:tabular-nums">Rs 0</div><div class="fchips"><span class="fc on">Food</span><span class="fc">Transport</span><span class="fc">Bills</span></div><button class="btn-p" data-act="F.save">Save</button></div>
+</template>
+<template id="F-ctrl">
+<span class="seg" id="F-scene"><button class="on" data-act="F.scene" data-s="shade">Notification shade</button><button data-act="F.scene" data-s="home">Home screen</button></span>
+<div style="flex-basis:100%;height:0"></div>
+<button class="btn pri" data-act="F.next">Next day ▸</button><span class="stat" id="F-day">Day 1 · 14 days are scheduled ahead</span>
+<label class="stat"><input type="checkbox" data-act="F.hide"> Hide amounts</label>
+<label class="stat"><input type="checkbox" data-act="F.bal"> Balance widget (off by default)</label>
+<label class="stat"><input type="checkbox" data-act="F.logged"> I already logged something today (reminder is skipped)</label>
+</template>
+
+<!-- ============ H ============ -->
+<template id="H-before"><div class="page" data-p="main"><h3 class="lt">Activity</h3><div class="sub">Delete is permanent after 5 seconds</div><div class="card" id="H-bl" style="margin-top:12px"></div><div class="empty off" id="H-be">Nothing here.</div></div>
+<div class="dock"><span class="tab"><i data-i="home"></i>Home</span><span class="tab on"><i data-i="list"></i>Activity</span><span class="plus"><i data-i="plus"></i></span><span class="tab"><i data-i="people"></i>Groups</span><span class="tab"><i data-i="wallet"></i>Money</span></div></template>
+<template id="H-after"><div class="page" data-p="main"><div style="display:flex;justify-content:space-between;align-items:flex-end"><h3 class="lt">Activity</h3><button class="fbtn" data-act="H.bin" style="margin-bottom:4px"><i data-i="trash" style="width:16px;height:16px"></i>Bin <span class="n" id="H-bn">0</span></button></div><div class="sub">Deleted items are kept 30 days</div><div class="card" id="H-al" style="margin-top:12px"></div><div class="empty off" id="H-ae">Nothing here.</div></div>
+<div class="page off" data-p="bin"><div class="sub" style="cursor:pointer" data-act="H.back">‹ Activity</div><h3 class="lt" style="margin-top:6px">Recycle bin</h3><div class="sub">Items are removed for good after 30 days</div><div class="card" id="H-bin" style="margin-top:12px"></div><div class="empty off" id="H-binE">The bin is empty.</div><button class="btn-s btn-d" data-act="H.empty" id="H-emp" style="margin-top:6px">Empty bin</button></div>
+<div class="dock"><span class="tab"><i data-i="home"></i>Home</span><span class="tab on"><i data-i="list"></i>Activity</span><span class="plus"><i data-i="plus"></i></span><span class="tab"><i data-i="people"></i>Groups</span><span class="tab"><i data-i="wallet"></i>Money</span></div>
+<div class="scrim" data-sc="h"></div>
+<div class="dlg" data-dlg="empty"><h4>Empty bin?</h4><p>These items will be deleted permanently. This cannot be undone.</p><div class="acts"><button data-act="H.cancel">Cancel</button><button class="dg" data-act="H.confirm">Delete forever</button></div></div></template>
+<template id="H-ctrl"><span class="stat">Before: undo disappears after 5 s, a project delete had no undo at all, a loan delete orphaned its instalments.</span></template>
+
+<!-- ============ E2 ============ -->
+<template id="R-before"><div class="page"><h3 class="lt">Activity</h3><div class="sub">Dec 2026</div><div class="card" style="margin-top:12px"><div class="row"><div class="gl"><i data-i="food"></i></div><div class="g"><b>Lunch</b><span>Food · 12 Dec</span></div><span class="amt">− Rs 850</span></div><div class="row"><div class="gl"><i data-i="car"></i></div><div class="g"><b>Fuel</b><span>Transport · 11 Dec</span></div><span class="amt">− Rs 4,200</span></div><div class="row"><div class="gl"><i data-i="bag"></i></div><div class="g"><b>Shoes</b><span>Shopping · 9 Dec</span></div><span class="amt">− Rs 7,900</span></div></div><p class="sub" style="margin:8px">No totals by category, no comparison, no export. People copy numbers by hand.</p></div>
+<div class="dock"><span class="tab"><i data-i="home"></i>Home</span><span class="tab on"><i data-i="list"></i>Activity</span><span class="plus"><i data-i="plus"></i></span><span class="tab"><i data-i="people"></i>Groups</span><span class="tab"><i data-i="wallet"></i>Money</span></div></template>
+<template id="R-after"><div class="page" data-p="main"><div style="display:flex;justify-content:space-between;align-items:flex-end"><h3 class="lt">Activity</h3><button class="fbtn" data-act="R.open" style="margin-bottom:4px"><i data-i="chart" style="width:16px;height:16px"></i>Report</button></div><div class="sub">Dec 2026 · uses the same filter</div><div class="card" style="margin-top:12px"><div class="row"><div class="gl h hf"><i data-i="food"></i></div><div class="g"><b>Lunch</b><span>Food · 12 Dec</span></div><span class="amt">− Rs 850</span></div><div class="row"><div class="gl h ht"><i data-i="car"></i></div><div class="g"><b>Fuel</b><span>Transport · 11 Dec</span></div><span class="amt">− Rs 4,200</span></div><div class="row"><div class="gl h hs"><i data-i="bag"></i></div><div class="g"><b>Shoes</b><span>Shopping · 9 Dec</span></div><span class="amt">− Rs 7,900</span></div></div></div>
+<div class="dock"><span class="tab"><i data-i="home"></i>Home</span><span class="tab on"><i data-i="list"></i>Activity</span><span class="plus"><i data-i="plus"></i></span><span class="tab"><i data-i="people"></i>Groups</span><span class="tab"><i data-i="wallet"></i>Money</span></div>
+<div class="scrim" data-sc="r"></div>
+<div class="drawer" data-d="report"><div class="grab"></div><h4>Report</h4><div class="seg2" id="R-per"><button data-act="R.per" data-p="w">Week</button><button data-act="R.per" data-p="m" class="on">Month</button><button data-act="R.per" data-p="y">Year</button></div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:6px"><div><div class="stat-l">Income</div><div class="stat-v pos" id="R-in" style="font-size:13px;white-space:nowrap"></div></div><div><div class="stat-l">Spent</div><div class="stat-v" id="R-sp" style="font-size:13px;white-space:nowrap"></div></div><div><div class="stat-l">Net</div><div class="stat-v" id="R-nt" style="font-size:13px;white-space:nowrap"></div></div></div>
+<div class="sub" id="R-vs" style="margin-bottom:6px"></div><div class="fl">Top categories</div><div id="R-bars"></div>
+<button class="btn-p" data-act="R.pdf" style="margin-top:12px"><i data-i="file" style="width:16px;height:16px"></i>Export PDF</button></div>
+<div class="a4wrap" id="R-a4w"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><button class="fbtn" data-act="R.back">‹ Back</button><button class="fbtn" data-act="R.share">Share PDF</button></div><div class="a4" id="R-a4"></div></div></template>
+<template id="R-ctrl"><span class="stat">Row count in the PDF equals the filter total, not the page size.</span></template>
+
+<!-- ============ I ============ -->
+<template id="I-before"><div class="page"><h3 class="lt" style="margin-top:20px">Good evening, Saran</h3><div class="sub">Sat, 12 Dec · All synced</div><div class="card hero-card" style="margin-top:12px"><div class="sub">Available balance</div><div class="big">Rs 1,193,200</div></div><div class="grid2"><div class="card"><div class="stat-l">Income · Dec</div><div class="stat-v">Rs 222,500</div></div><div class="card"><div class="stat-l">Spent · Dec</div><div class="stat-v">Rs 114,600</div></div></div><p class="sub" style="margin:10px">v1.0 had "Xpy", a pixel cat. It was removed in v1.1.0 because it animated on every frame.</p></div>
+<div class="dock"><span class="tab on"><i data-i="home"></i>Home</span><span class="tab"><i data-i="list"></i>Activity</span><span class="plus"><i data-i="plus"></i></span><span class="tab"><i data-i="people"></i>Groups</span><span class="tab"><i data-i="wallet"></i>Money</span></div></template>
+<template id="I-after"><div class="page"><h3 class="lt" style="margin-top:20px">Good evening, Saran</h3><div class="sub">Sat, 12 Dec · All synced</div><div class="card hero-card" style="margin-top:12px"><div class="sub">Available balance</div><div class="big">Rs 1,193,200</div></div><div class="grid2"><div class="card"><div class="stat-l">Income · Dec</div><div class="stat-v pos">Rs 222,500</div></div><div class="card"><div class="stat-l">Spent · Dec</div><div class="stat-v">Rs 114,600</div></div></div>
+<div class="perch" id="I-perch"><div class="lbl">placeholder art · final is a Rive asset</div><div class="floor"></div>
+<div class="cat" id="I-cat" data-mood="calm" title="Tap the cat"><svg viewBox="0 0 64 44"><g class="tail"><path d="M8 28 C-2 24 0 10 8 12" fill="none" stroke="#8a6d4b" stroke-width="5" stroke-linecap="round"/></g><rect class="leg b" x="14" y="32" width="5" height="11" rx="2.5" fill="#6f5638"/><rect class="leg" x="22" y="32" width="5" height="11" rx="2.5" fill="#6f5638"/><rect class="leg" x="38" y="32" width="5" height="11" rx="2.5" fill="#6f5638"/><rect class="leg b" x="45" y="32" width="5" height="11" rx="2.5" fill="#6f5638"/><ellipse cx="30" cy="27" rx="22" ry="11" fill="#9a7b55"/><circle cx="52" cy="19" r="10" fill="#a98a63"/><polygon class="ear" points="45,12 47,1 53,10" fill="#a98a63"/><polygon class="ear" points="55,10 61,1 62,13" fill="#a98a63"/><ellipse class="eye" cx="49" cy="18" rx="1.8" ry="2.4" fill="#222"/><ellipse class="eye" cx="57" cy="18" rx="1.8" ry="2.4" fill="#222"/><path d="M51 23 q2 2 4 0" stroke="#222" stroke-width="1.2" fill="none"/></svg></div></div>
+</div>
+<div class="dock"><span class="tab on"><i data-i="home"></i>Home</span><span class="tab"><i data-i="list"></i>Activity</span><span class="plus"><i data-i="plus"></i></span><span class="tab"><i data-i="people"></i>Groups</span><span class="tab"><i data-i="wallet"></i>Money</span></div></template>
+<template id="I-ctrl"><div style="width:100%;max-width:720px;display:grid;gap:14px">
+<div class="box"><h4>CatBrain · placeholder art, final is a Rive asset</h4>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="stat">Last pick: <b id="I-last">tap the cat</b></span><span class="stat" id="I-info">refusal chance: –</span>
+<button class="btn" data-act="I.sim">Simulate 1000 taps</button><button class="btn" data-act="I.spam">Spam 8 taps</button><button class="btn" data-act="I.seed">Re-roll personality</button><label class="stat"><input type="checkbox" checked data-act="I.show"> Show cat (Settings toggle)</label></div>
+<div class="mood" id="I-mood"></div><div class="note" id="I-sim" style="margin-top:6px"></div></div>
+<div class="box"><h4>56 emotions, composed from about 25 art layers</h4><div class="emo" id="I-emo"></div></div></div></template>
+
+<script>
+(function(){
+'use strict';
+var qs=function(s,r){return (r||document).querySelector(s)},qsa=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+var REDUCED=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+var ERRS=[];window.addEventListener('error',function(e){ERRS.push(String(e.message))});
+var ICONS={home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',list:'M4 6h16M4 12h16M4 18h10',plus:'M12 5v14M5 12h14',people:'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 11a2.5 2.5 0 100-5M18 14c2 .5 3.5 2.5 3.5 5',wallet:'M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2h13M16 14h2',search:'M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5',check:'M5 12l5 5 9-10',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',share:'M12 3v12M7 8l5-5 5 5M5 13v7h14v-7',filter:'M3 5h18l-7 8v6l-4-2v-4z',bell:'M6 17V11a6 6 0 1112 0v6l2 2H4zM10 21h4',undo:'M9 7L4 12l5 5M4 12h10a6 6 0 010 8',down:'M18 6L6 18M6 8v10h10',alert:'M12 4l9 16H3zM12 10v4M12 17v.5',close:'M6 6l12 12M18 6L6 18',cloud:'M7 18a4 4 0 010-8 5 5 0 019.6-1A4.5 4.5 0 0117 18z',file:'M7 3h7l5 5v13H7zM14 3v5h5',download:'M12 4v12M7 11l5 5 5-5M5 20h14',upload:'M12 16V4M7 9l5-5 5 5M5 20h14',user:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 3.5-7 8-7s8 3 8 7',food:'M7 3v8M5 3v5a2 2 0 004 0V3M7 11v10M17 3c-2 2-2 6 0 8v10',car:'M5 16V11l2-5h10l2 5v5M5 16h14M7 19v-3M17 19v-3',bag:'M5 8h14l-1 12H6zM9 8a3 3 0 016 0',bolt:'M13 3L5 14h6l-1 7 8-11h-6z',heart:'M12 20s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.5-7 10-7 10z',film:'M4 5h16v14H4zM8 5v14M16 5v14',chart:'M4 20V10M10 20V4M16 20v-8M22 20H2',split:'M6 4v6a4 4 0 004 4h4a4 4 0 014 4v2M18 4v6',settle:'M5 12h14M13 6l6 6-6 6'};
+function hydrate(root){qsa('i[data-i]:not([data-h])',root).forEach(function(el){el.innerHTML='<svg viewBox="0 0 24 24"><path d="'+(ICONS[el.dataset.i]||'')+'"/></svg>';el.dataset.h='1'})}
+function fmt(n){return 'Rs '+Math.round(n).toLocaleString('en-US')}
+function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function wait(ms,f){return setTimeout(f,REDUCED?Math.min(ms,60):ms)}
+function P(id,side){return qs('#'+id+'-'+side)}
+
+/* ---------- accents ---------- */
+var ACC={indigo:['Indigo (default)','#4452D6','#A3ABFF'],teal:['Teal','#0B7A75','#4FD1C5'],violet:['Violet','#7B3FD0','#C3A2FF'],amber:['Amber','#9A5B00','#F5B544'],lime:['Lime (v1 nostalgia, fills only)','#4D7C0F','#A4F133']};
+var accKey='indigo';
+function isDark(){return document.documentElement.dataset.theme==='dark'}
+function applyAccent(){var a=ACC[accKey],r=document.documentElement.style,d=isDark();r.setProperty('--accent',d?a[2]:a[1]);r.setProperty('--accent-d',a[2]);var n=qs('#C-acn');if(n)n.textContent=a[0];qsa('#C-sw .sw').forEach(function(b){b.style.background=d?ACC[b.dataset.k][2]:ACC[b.dataset.k][1];b.classList.toggle('on',b.dataset.k===accKey)})}
+function setTheme(t){document.documentElement.dataset.theme=t;qsa('#themeSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.v===t)});applyAccent()}
+
+/* ---------- content ---------- */
+var META=[
+{id:'A',n:'A',t:'Identity',rel:'2.0.1 hotfix',items:'Feedback 1, 2, 3, 4, 5',problem:'Google asks for an account on every launch, and Groups and Drive each want their own sign-in. Sessions do not survive a restart, and picking an account in the chooser crashed the app for one reporter.',
+ solved:['Kill and reopen shows no Google UI (multi-account phone, Android 13/14/15, release APK)','One sign-in shows both "Groups on" and "Drive connected"','Picking an account in the chooser does not crash','Revoking access in the Google account leads to "Reconnect Drive"','A grep test fails the build if launch-time auth reappears'],
+ man:['Consent screen to In production','Crash logcat for item 3','Multi-account device test'],cl:['Delete launch-time auth call','Persist googleEmail','One sign-in drawer','Grep test']},
+{id:'B',n:'B',t:'Portability',rel:'2.0.1 safety copy, then 2.1 portable file',items:'Feedback 6, 7',problem:'A downgraded app refuses a newer backup ("update the app"), and Drive holds one file that each backup overwrites. A v1-compatible copy was lost to the first v2 auto-backup.',
+ solved:['Export, wipe, import gives an identical dataset with invariants intact','A file with an extra table or column imports','A corrupt file leaves data untouched','A v1.0.5 APK restores a file written by the new build (legacy mirror)'],
+ man:['Test restore on a real downgraded device'],cl:['Rotate Drive copies','Versioned JSON export/import','Safety copy before restore','v7/v8 fixtures and tests']},
+{id:'C',n:'C',t:'Colour, density, island',rel:'2.2',items:'Feedback 9, 22, 25, 26',problem:'r3 is monochrome by decision, so every glyph is grey on grey and six equal blocks on Home give the eye no entry point. Reporters call it "black and white, 1998". The island is liked but always neutral.',
+ solved:['Contrast and hue-distance tests pass for every accent in both themes','Home holds at most 4 blocks above the dock','Island Saved/Info/Undo accept a tone; offline/problem still outrank a Saved','Reporters no longer say "black and white" on a test build'],
+ man:['Pick default accent and swatches','Approve category hues','Sunlight check on a real device'],cl:['r4 palette tokens and tests','Accent provider and picker','Island tone API','Home density change']},
+{id:'E',n:'E',t:'Filters and due ordering',rel:'2.2',items:'Feedback 13, 14, 21',problem:'Loans and Projects lost their filters (the loans board hard-codes "all"), and near-due entries do not float up. Only the UI is missing: LoansQuery and ProjectStatusFilter still exist.',
+ solved:['Every tab filter changes the rows (widget tests)','Key classes have field-complete == and hashCode','Boundary test for day 0, day 14, day 15, null and settled'],
+ man:['Approve the per-tab filter sets'],cl:['Shared filter drawer','Per-tab query wiring','Urgency tiers on Loans and Projects','Tests']},
+{id:'G',n:'G',t:'Feature toggles',rel:'2.2',items:'Feedback 8',problem:'Everyone sees every tab, and some users want Groups or Loans gone. Toggles must respect dependencies (Split needs Groups) and never delete data.',
+ solved:['All 2^5 combinations tested','Tab index stays valid when tabs disappear','Setting persists and restores from backup','Hiding never changes the balance'],
+ man:['Decide which toggles ship'],cl:['Settings, Features section','Dock and tray wiring','Combination tests']},
+{id:'D',n:'D',t:'Share and receipts',rel:'2.3',items:'Feedback 10, 11, 12',problem:'Nothing renders a receipt, so people screenshot and crop. The data exists (LoanPayments, ProjectPayments) and share_plus is already a dependency. Fake payment slips are a known fraud tool, so the card must say "Statement".',
+ solved:['The 1000 / 500 / 500 project case matches','Images open as images in WhatsApp','No "successful" wording anywhere','1.3x text and long names do not overflow'],
+ man:['Approve receipt wording','WhatsApp share test','Check Urdu text on device'],cl:['Statement card and capture','Preview drawer','Text fallback','Golden tests']},
+{id:'F',n:'F',t:'Alerts and widget',rel:'2.3',items:'Feedback 17, 18, 19, 20',problem:'There is no notification, alarm or widget code, so loan due dates only exist inside the app. Local scheduling covers it; Firebase is not needed.',
+ solved:['Permission prompt appears once, in context','Schedule survives a reboot','The same message never repeats on consecutive days','Hide amounts leaves no amounts in notifications','A notification action opens the right form from a cold start'],
+ man:['Approve reminder copy','Xiaomi/Samsung battery test','Flutter SDK upgrade go-ahead'],cl:['Scheduler and channels','Action routing','Quick-add widget','Tests']},
+{id:'H',n:'H',t:'Recycle bin',rel:'2.4 (schema v9)',items:'Feedback 24',problem:'Deletes are hard today. Project delete has no undo, and a loan delete orphans its instalments. A bin needs one snapshot table, which keeps every invariant intact.',
+ solved:['Delete then restore gives identical rows (ids and timestamps) for every type','The project-payment to income invariant holds after every restore','An orphan restore is blocked with a message','migration_v9_test passes; a v8 backup restores on v9'],
+ man:['Confirm 30 days instead of 3'],cl:['Trash table and migration','Purge on launch','Bin screen','Invariant tests']},
+{id:'R',n:'E2',t:'PDF and reports',rel:'2.4',items:'Feedback 15, 16',problem:'There is no reporting or export. People want totals, top categories and a comparison, and a PDF of whatever the filter shows.',
+ solved:['PDF row count equals the filter total, not the page size','Totals equal what is on screen','5,000-row export runs without jank','Urdu letters join (checked on device)'],
+ man:['Check Urdu PDF on a device'],cl:['Report sheet per tab','PDF in an isolate','Noto Naskh font','Tests']},
+{id:'I',n:'I',t:'The cat',rel:'2.5 (blocked on art)',items:'Feedback 23',problem:'v1 had a pixel cat that was removed because it animated every frame. The ask is a lifelike, unpredictable cat with 50+ emotions. Real 3D is not production-ready in Flutter, so the plan is a 2.5D Rive cat.',
+ solved:['Fixed seed gives a deterministic cat','At least 56 emotions are reachable','Refusals fall between 10% and 35% at default mood and rise when spammed','Zero frames while Home is hidden','APK growth is 6 MB or less'],
+ man:['Commission or buy the Rive asset','Decide 2.5D vs 3D','Low-end device test'],cl:['CatBrain and tests','Perch widget with placeholder','Pause rules','Settings toggle']}
+];
+var RELS=[['2.0.1','Hotfix','A'],['2.1','Your data','B'],['2.2','Colour and control','C'],['2.3','Share and remind','D'],['2.4','Safety net, reports','H'],['2.5','The cat','I']];
+var RELSUB={'2.0.1':'A, B safety','2.1':'B portable','2.2':'C, E, G','2.3':'D, F','2.4':'H, E2','2.5':'I'};
+
+/* ---------- build ---------- */
+function ul(a,cls,idp){return '<ul class="chk">'+a.map(function(x,i){return '<li><input type="checkbox" id="'+idp+i+'"><label for="'+idp+i+'"><span>'+x+'</span></label></li>'}).join('')+'</ul>'}
+function build(){
+ var road=qs('#road'),h='';
+ RELS.forEach(function(r,i){h+=(i?'<span class="ar">→</span>':'')+'<a href="#sec-'+r[2]+'">'+r[0]+' <small>'+r[1]+' · '+RELSUB[r[0]]+'</small></a>'});road.innerHTML=h;
+ var app=qs('#app');
+ META.forEach(function(m){
+  var s=document.createElement('section');s.className='sec';s.id='sec-'+m.id;
+  s.innerHTML='<h2><em>'+m.n+'</em>'+m.t+'</h2><div class="rel">Ships in '+m.rel+' · '+m.items+'</div>'+
+  '<div class="cols"><div class="box"><h4>Problem</h4><p>'+m.problem+'</p></div><div class="box"><h4>Solved when</h4>'+ul(m.solved,'',m.id+'-s')+'</div></div>'+
+  '<div class="chips">'+m.man.map(function(x){return '<span class="chip m">Manual: '+x+'</span>'}).join('')+m.cl.map(function(x){return '<span class="chip c">Claude: '+x+'</span>'}).join('')+'</div>'+
+  '<div class="vtoggle"><span class="seg" data-vt="'+m.id+'"><button data-act="view" data-v="before">Before</button><button data-act="view" data-v="after">After</button><button data-act="view" data-v="both">Side by side</button></span></div>'+
+  '<div class="pair"><div class="pcol" data-col="b"><span class="lbl">Before · v2.0</span></div><div class="pcol" data-col="a"><span class="lbl">After · proposed</span></div></div>'+
+  '<div class="ctrl" id="'+m.id+'-ctl"></div>';
+  app.appendChild(s);
+  ['b','a'].forEach(function(side){
+   var ph=document.createElement('div');ph.className='phone '+(side==='a'?'after':'before');ph.id=m.id+'-'+side;
+   ph.innerHTML='<div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>';
+   var t=qs('#'+m.id+'-'+(side==='a'?'after':'before'));if(t)ph.appendChild(t.content.cloneNode(true));
+   ph.insertAdjacentHTML('beforeend','<div class="splash"><div>X</div></div><div class="isl"></div><div class="toast"></div>');
+   qs('[data-col="'+side+'"]',s).appendChild(ph);hydrate(ph);
+  });
+  var c=qs('#'+m.id+'-ctrl');if(c){qs('#'+m.id+'-ctl').appendChild(c.content.cloneNode(true))}
+  hydrate(s);
+ });
+ setView('both');
+}
+function setView(v,only){qsa('section.sec').forEach(function(s){if(only&&s!==only)return;s.dataset.view=v;qsa('[data-col]',s).forEach(function(c){c.classList.toggle('hide',(v==='before'&&c.dataset.col==='a')||(v==='after'&&c.dataset.col==='b'))});qsa('[data-vt] button',s).forEach(function(b){b.classList.toggle('on',b.dataset.v===v)})});
+ if(!only)qsa('#gview button').forEach(function(b){b.classList.toggle('on',b.dataset.v===v)})}
+
+/* ---------- shared phone helpers ---------- */
+function toast(ph,msg){var t=qs('.toast',ph);t.textContent=msg;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('on')},1800)}
+function island(ph,o){var el=qs('.isl',ph);if(!el)return;var before=ph.classList.contains('before');clearTimeout(el._t);
+ el.dataset.tone=before?(o.tone==='negative'?'negative':'neutral'):(o.tone||'neutral');
+ el.innerHTML='<div class="ig"><i data-i="'+o.icon+'"></i></div><div class="it"><b>'+o.title+'</b><span>'+(o.sub||'')+'</span></div>'+(o.undo?'<svg class="ring" viewBox="0 0 30 30"><circle cx="15" cy="15" r="12" stroke-dasharray="75.4" stroke-dashoffset="0"></circle></svg><button class="ub" data-act="isl.undo">Undo</button>':'');
+ hydrate(el);el._undo=o.onUndo||null;el._exp=o.onExpire||null;el.classList.remove('on');void el.offsetWidth;el.classList.add('on');
+ var ms=o.ms||(o.undo?5000:2200);
+ if(o.undo){var c=qs('circle',el);c.style.transition='stroke-dashoffset '+ms+'ms linear';requestAnimationFrame(function(){requestAnimationFrame(function(){c.style.strokeDashoffset='75.4'})})}
+ el._t=setTimeout(function(){el.classList.remove('on');if(el._exp){var f=el._exp;el._exp=null;f()}},ms)}
+function openD(ph,name){var d=qs('[data-d="'+name+'"]',ph);if(!d)return;d.classList.add('open');var s=qs('.scrim',ph);if(s)s.classList.add('open')}
+function closeAll(ph){qsa('.drawer.open,.dlg.open,.scrim.open,.goog.open,.guard.open',ph).forEach(function(d){d.classList.remove('open')})}
+function dlg(ph,name){var d=qs('[data-dlg="'+name+'"]',ph);var s=qs('.scrim',ph);d.classList.add('open');if(s)s.classList.add('open');return d}
+function page(ph,name){qsa('.page',ph).forEach(function(p){p.classList.toggle('off',p.dataset.p!==name)});var d=qs('.page:not(.off)',ph);if(d){d.style.animation='none';void d.offsetWidth;d.style.animation=''}}
+function dockHtml(tabs,on){return tabs.map(function(t){if(t==='+')return '<span class="plus" data-act="G.plus"><i data-i="plus"></i></span>';var ic={Home:'home',Activity:'list',Groups:'people',Money:'wallet'}[t];return '<span class="tab'+(t===on?' on':'')+'"><i data-i="'+ic+'"></i>'+t+'</span>'}).join('')}
+
+/* ---------- actions ---------- */
+var acts={};
+acts['view']=function(el){var s=el.closest('section');setView(el.dataset.v,s)};
+acts['isl.undo']=function(el){var i=el.closest('.isl');if(i._undo){var f=i._undo;i._undo=null;i._exp=null;f()}i.classList.remove('on')};
+
+/* A */
+function openGoog(ph){qs('.guard',ph).classList.add('open');qs('.goog',ph).classList.add('open')}
+function renderA(ph){var s=ph._s;
+ if(ph.classList.contains('before')){qs('[data-st=groups]',ph).textContent=s.groups?'Signed in as saran@gmail.com':'Not signed in';qs('[data-st=drive]',ph).textContent=s.drive?'Connected as saran@gmail.com':'Not connected'}
+ else{qs('[data-v=out]',ph).classList.toggle('off',s.in);qs('[data-v=in]',ph).classList.toggle('off',!s.in);
+  var st=qs('[data-st=drive]',ph),rc=qs('[data-rc]',ph);
+  if(s.revoked){st.innerHTML='<span class="tag bad">Access revoked in Google account</span>';rc.textContent='Reconnect';rc.classList.remove('off')}
+  else if(s.drive){st.innerHTML='<span class="tag ok">Drive connected</span>';rc.classList.add('off')}
+  else{st.innerHTML='<span class="tag">Off</span>';rc.textContent='Connect';rc.classList.remove('off')}}}
+acts['A.pick']=function(el){var ph=el.closest('.phone');ph._s.ctx=el.dataset.ctx;qs('[data-ctxlbl]',ph).textContent=el.dataset.ctx==='drive'?'to give Xpense access to Drive backup':'to sign in to Groups';openGoog(ph)};
+acts['A.acct']=function(el){var ph=el.closest('.phone'),s=ph._s;closeAll(ph);if(s.ctx==='groups')s.groups=true;if(s.ctx==='drive')s.drive=true;if(s.ctx==='launch')toast(ph,'Asked again, on launch');s.ctx='';renderA(ph)};
+acts['A.kill']=function(el){var side=el.dataset.side,ph=P('A',side);closeAll(ph);var sp=qs('.splash',ph);sp.classList.add('on');
+ wait(900,function(){sp.classList.remove('on');
+  if(side==='b'){ph._s.ctx='launch';qs('[data-ctxlbl]',ph).textContent='to continue to Xpense Tracker (backup is on)';openGoog(ph);ph._s.prompts++;qs('#A-cb').textContent='Google prompts at launch: '+ph._s.prompts}
+  else{toast(ph,'Reopened. No Google UI.');qs('#A-ca').textContent='Google prompts at launch: '+ph._s.prompts}})};
+acts['A.open']=function(el){var ph=el.closest('.phone');qs('[data-busy]',ph).textContent='';openD(ph,'signin')};
+acts['A.go']=function(el){var ph=el.closest('.phone'),bk=qs('[data-bk]',ph).checked,b=qs('[data-busy]',ph);b.textContent='Opening Google…';
+ wait(700,function(){b.textContent=bk?'Granting Drive permission…':'Signing in to Xpense…';wait(700,function(){closeAll(ph);ph._s.in=true;ph._s.drive=bk;ph._s.revoked=false;renderA(ph);toast(ph,bk?'Groups on · Drive connected':'Groups on')})})};
+acts['A.reconnect']=function(el){var ph=el.closest('.phone');ph._s.revoked=false;ph._s.drive=true;renderA(ph);toast(ph,'Drive connected')};
+acts['A.signout']=function(el){var ph=el.closest('.phone');ph._s.in=false;ph._s.drive=false;ph._s.revoked=false;renderA(ph)};
+acts['A.revoke']=function(){var ph=P('A','a');if(!ph._s.in||!ph._s.drive){toast(ph,'Sign in with Drive first');return}ph._s.revoked=true;renderA(ph);toast(ph,'Drive access revoked')};
+
+/* B */
+acts['B.b.fail']=function(el){dlg(el.closest('.phone'),'fail')};
+acts['B.b.close']=function(el){closeAll(el.closest('.phone'))};
+acts['B.a.close']=function(el){closeAll(el.closest('.phone'))};
+function bres(ph,err,t,m){var d=dlg(ph,'res');d.classList.toggle('err',!!err);qs('[data-t]',d).textContent=t;qs('[data-m]',d).textContent=m}
+acts['B.a.restore']=function(el){var ph=el.closest('.phone'),n=el.dataset.n;toast(ph,'Saving a safety copy first…');wait(1000,function(){bres(ph,false,'Restored '+n.toLowerCase()+' copy',n==='Latest'?'1,284 records restored. A copy of this device was saved first, so you can undo this.':'1,279 records restored. Written by schema 8, read by this version.')})};
+acts['B.a.backup']=function(el){var ph=el.closest('.phone');island(ph,{tone:'accent',icon:'cloud',title:'Backed up',sub:'Previous copy kept'})};
+acts['B.a.export']=function(el){var ph=el.closest('.phone');island(ph,{tone:'accent',icon:'share',title:'Exported',sub:'xpense-2026-12-12.json · 412 KB'})};
+acts['B.a.import']=function(el){openD(el.closest('.phone'),'files')};
+acts['B.a.file']=function(el){var ph=el.closest('.phone'),f=el.dataset.f;closeAll(ph);wait(300,function(){
+ if(f==='bad')bres(ph,true,'File is damaged','Nothing was changed. Your data is exactly as it was.');
+ else if(f==='ok')bres(ph,false,'Imported','1,284 records. Invariants checked.');
+ else if(f==='v7')bres(ph,false,'Imported a v7 file','1,102 records, migrated up. Groups cache starts empty.');
+ else bres(ph,false,'Imported','3 fields this version does not know were skipped. Missing fields use defaults.')})};
+
+/* C */
+var ISL={saved:{tone:'neutral',icon:'check',title:'Saved',sub:'Lunch · − Rs 850'},income:{tone:'positive',icon:'down',title:'Income saved',sub:'Freelance · + Rs 45,000'},loan:{tone:'accent',icon:'wallet',title:'Loan saved',sub:'You lent Ali Rs 10,000'},undo:{tone:'neutral',icon:'trash',title:'Moved to bin',sub:'Fuel · − Rs 4,200',undo:true},error:{tone:'negative',icon:'alert',title:"Couldn't sync",sub:'1 change parked · tap to review'}};
+acts['C.isl']=function(el){var o=ISL[el.dataset.k];['b','a'].forEach(function(s){var ph=P('C',s),c={};for(var k in o)c[k]=o[k];if(o.undo)c.title=s==='a'?'Moved to bin':'Deleted';island(ph,c)})};
+function initC(){var sw=qs('#C-sw');Object.keys(ACC).forEach(function(k){var b=document.createElement('button');b.className='sw';b.dataset.k=k;b.title=ACC[k][0];b.dataset.act='C.acc';sw.appendChild(b)});
+ var hu=qs('#C-hues');['food','transport','home','shopping','health','fun','bills','other'].forEach(function(k){hu.insertAdjacentHTML('beforeend','<span style="display:inline-flex;align-items:center;gap:4px"><i style="width:10px;height:10px;border-radius:50%;background:var(--h-'+k+')"></i>'+k+'</span>')});applyAccent()}
+acts['C.acc']=function(el){accKey=el.dataset.k;applyAccent()};
+
+/* E */
+var TODAY_DUE={};
+var ACT=[{n:'Lunch',t:'expense',a:850,c:'food',age:0},{n:'Fuel',t:'expense',a:4200,c:'transport',age:1},{n:'Freelance',t:'income',a:45000,c:'other',age:2},{n:'Shoes',t:'expense',a:7900,c:'shopping',age:3},{n:'Pharmacy',t:'expense',a:1150,c:'health',age:4},{n:'Loan to Ali',t:'loanGiven',a:10000,c:'other',age:5,due:3},{n:'Rent',t:'expense',a:35000,c:'bills',age:8},{n:'Salary',t:'income',a:177500,c:'other',age:10},{n:'Movie',t:'expense',a:1800,c:'fun',age:12},{n:'Borrowed from Father',t:'loanTaken',a:95000,c:'other',age:20,due:-2}];
+var CICON={food:'food',transport:'car',shopping:'bag',health:'heart',bills:'bolt',fun:'film',other:'wallet'};
+var CHUE={food:'hf',transport:'ht',shopping:'hs',health:'hl',bills:'hb',fun:'hn',other:'ho'};
+var LOANS=[{p:'Ali',d:'lent',a:10000,due:3},{p:'Father',d:'borrowed',a:95000,due:-2},{p:'Usman T.',d:'lent',a:75000,due:6},{p:'Bilal',d:'lent',a:20000,due:34},{p:'Sara',d:'borrowed',a:12000,due:null},{p:'Hamza',d:'lent',a:5000,due:-7},{p:'Kamran',d:'lent',a:8000,due:null,settled:true}];
+var PROJ=[{n:'Website redesign',st:'ongoing',tot:150000,paid:100000,cat:'Web',due:10},{n:'Logo pack',st:'delivered',tot:30000,paid:30000,cat:'Design',due:null},{n:'App MVP',st:'ongoing',tot:400000,paid:100000,cat:'Mobile',due:25},{n:'Landing page',st:'delivered',tot:60000,paid:40000,cat:'Web',due:-3}];
+var GRP=[{n:'Trip to Hunza',net:-3200},{n:'Flat 4B',net:2200},{n:'Office lunch',net:0},{n:'Wedding gifts',net:-800}];
+var DEF={activity:{types:[],amt:'any',date:'all',sort:'date'},loans:{dir:'all',status:'open',person:'all',amt:'any'},projects:{status:'all',unpaid:'no',cat:'all'},groups:{q:'',status:'all'}};
+var E={tab:'activity',f:JSON.parse(JSON.stringify(DEF)),draft:null};
+function dueTxt(d){return d===null?'No date':d<0?'Overdue '+(-d)+(d===-1?' day':' days'):d===0?'Due today':'Due in '+d+(d===1?' day':' days')}
+function tier(d){return d===null?3:d<0?0:d<=14?1:2}
+var TIERN=['Overdue','Due within 14 days','Later','No date'];
+function actFilter(f){var r=ACT.filter(function(x){if(f.types.length&&f.types.indexOf(x.t)<0)return false;if(f.amt==='1k'&&x.a<1000)return false;if(f.amt==='5k'&&x.a<5000)return false;if(f.date==='7'&&x.age>7)return false;if(f.date==='30'&&x.age>30)return false;return true});
+ if(f.sort==='due')r=r.slice().sort(function(a,b){var A=a.due===undefined?9999:a.due,B=b.due===undefined?9999:b.due;return A-B});return r}
+function loanFilter(f){return LOANS.filter(function(x){if(f.status==='open'&&x.settled)return false;if(f.status==='settled'&&!x.settled)return false;if(f.dir!=='all'&&x.d!==f.dir)return false;if(f.person!=='all'&&x.p!==f.person)return false;if(f.amt==='10k'&&x.a<10000)return false;return true}).sort(function(a,b){var ta=tier(a.due),tb=tier(b.due);return ta-tb||((a.due||0)-(b.due||0))})}
+function projFilter(f){return PROJ.filter(function(x){if(f.status!=='all'&&x.st!==f.status)return false;if(f.unpaid==='yes'&&x.paid>=x.tot)return false;if(f.cat!=='all'&&x.cat!==f.cat)return false;return true}).sort(function(a,b){var ta=tier(a.due),tb=tier(b.due);return ta-tb||((a.due||0)-(b.due||0))})}
+function grpFilter(f){return GRP.filter(function(x){if(f.q&&x.n.toLowerCase().indexOf(f.q.toLowerCase())<0)return false;if(f.status==='owe'&&!(x.net<0))return false;if(f.status==='owed'&&!(x.net>0))return false;if(f.status==='settled'&&x.net!==0)return false;return true})}
+function eRows(tab,f){if(tab==='activity')return actFilter(f);if(tab==='loans')return loanFilter(f);if(tab==='projects')return projFilter(f);return grpFilter(f)}
+function loanRow(x,i){var ov=x.due!==null&&x.due<0;return '<div class="row lrow" style="animation-delay:'+Math.min(i,8)*30+'ms"><div class="av">'+x.p.slice(0,1)+'</div><div class="g"><b>'+(x.settled?'Settled · ':'')+(x.d==='lent'?'Collect from ':'Repay ')+x.p+'</b><span class="'+(ov?'neg':'')+'">'+dueTxt(x.due)+' · you '+(x.d==='lent'?'lent':'borrowed')+'</span></div><span class="amt '+(x.d==='lent'?'pos':'neg')+'">'+(x.d==='lent'?'+':'−')+' '+fmt(x.a)+'</span></div>'}
+function renderE(ph){var tab=E.tab,f=E.f[tab],rows=eRows(tab,f),h='';
+ if(tab==='activity'){h='<div class="card">'+(rows.length?rows.map(function(x,i){var sgn=x.t==='income'?'+':x.t==='loanTaken'?'+':'−';var cl=x.t==='income'?'pos':'';return '<div class="row lrow" style="animation-delay:'+Math.min(i,8)*30+'ms"><div class="gl h '+CHUE[x.c]+'"><i data-i="'+CICON[x.c]+'"></i></div><div class="g"><b>'+x.n+'</b><span>'+x.t+' · '+(x.age?x.age+' d ago':'today')+(x.due!==undefined?' · '+dueTxt(x.due):'')+'</span></div><span class="amt '+cl+'">'+sgn+' '+fmt(x.a)+'</span></div>'}).join(''):'<div class="empty">No records match.</div>')+'</div>'}
+ else if(tab==='loans'){if(!rows.length)h='<div class="card"><div class="empty">No loans match.</div></div>';else{var last=-1;rows.forEach(function(x,i){var t=tier(x.due);if(t!==last){h+=(last>=0?'</div>':'')+'<div class="tierh '+(t===0?'o':'')+'">'+TIERN[t]+'</div><div class="card">';last=t}h+=loanRow(x,i)});h+='</div>'}}
+ else if(tab==='projects'){if(!rows.length)h='<div class="card"><div class="empty">No projects match.</div></div>';else{var l2=-1;rows.forEach(function(x,i){var t=tier(x.due);if(t!==l2){h+=(l2>=0?'</div>':'')+'<div class="tierh '+(t===0?'o':'')+'">'+TIERN[t]+'</div><div class="card">';l2=t}h+='<div class="row lrow"><div class="gl h hb"><i data-i="file"></i></div><div class="g"><b>'+x.n+'</b><span>'+(x.st==='delivered'?'Delivered':'Ongoing')+' · '+x.cat+' · '+dueTxt(x.due)+'</span></div><span class="amt '+(x.paid<x.tot?'':'pos')+'">'+(x.paid<x.tot?fmt(x.tot-x.paid)+' left':'Paid')+'</span></div>'});h+='</div>'}}
+ else{h='<div class="card">'+(rows.length?rows.map(function(x){return '<div class="row lrow"><div class="gl h hh"><i data-i="people"></i></div><div class="g"><b>'+x.n+'</b><span>'+(x.net<0?'You owe':x.net>0?'You are owed':'Settled up')+'</span></div><span class="amt '+(x.net<0?'neg':x.net>0?'pos':'mut')+'">'+(x.net===0?'—':fmt(Math.abs(x.net)))+'</span></div>'}).join(''):'<div class="empty">No groups match.</div>')+'</div>'}
+ qs('#E-list',ph).innerHTML=h;hydrate(ph);qs('#E-cnt',ph).textContent=rows.length+' shown';var n=activeCount(tab,f);var b=qs('#E-n',ph);b.textContent=n;b.classList.toggle('off',!n)}
+function activeCount(tab,f){var d=DEF[tab],n=0;Object.keys(d).forEach(function(k){if(JSON.stringify(f[k])!==JSON.stringify(d[k]))n++});return n}
+function chipsH(key,opts,cur,multi){return '<div class="fchips">'+opts.map(function(o){var on=multi?cur.indexOf(o[0])>=0:cur===o[0];return '<button class="fc'+(on?' on':'')+'" data-act="E.set" data-k="'+key+'" data-v="'+o[0]+'" data-multi="'+(multi?1:0)+'">'+o[1]+'</button>'}).join('')+'</div>'}
+function drawerE(ph){var tab=E.tab,f=E.draft,h='';
+ if(tab==='activity')h='<div class="fl">Type</div>'+chipsH('types',[['expense','Expense'],['income','Income'],['loanGiven','Loan given'],['loanTaken','Loan taken']],f.types,true)+'<div class="fl">Amount</div>'+chipsH('amt',[['any','Any'],['1k','1,000+'],['5k','5,000+']],f.amt)+'<div class="fl">Date</div>'+chipsH('date',[['all','All time'],['30','Last 30 days'],['7','Last 7 days']],f.date)+'<div class="fl">Sort</div>'+chipsH('sort',[['date','Newest'],['due','Due date first']],f.sort);
+ else if(tab==='loans')h='<div class="fl">Direction</div>'+chipsH('dir',[['all','All'],['lent','You lent'],['borrowed','You borrowed']],f.dir)+'<div class="fl">Status</div>'+chipsH('status',[['open','Open'],['settled','Settled'],['all','All']],f.status)+'<div class="fl">Person</div>'+chipsH('person',[['all','Anyone']].concat(LOANS.map(function(x){return [x.p,x.p]})),f.person)+'<div class="fl">Amount</div>'+chipsH('amt',[['any','Any'],['10k','10,000+']],f.amt);
+ else if(tab==='projects')h='<div class="fl">Status</div>'+chipsH('status',[['all','All'],['ongoing','Ongoing'],['delivered','Delivered']],f.status)+'<div class="fl">Payment</div>'+chipsH('unpaid',[['no','Any'],['yes','Unpaid only']],f.unpaid)+'<div class="fl">Category</div>'+chipsH('cat',[['all','All'],['Web','Web'],['Design','Design'],['Mobile','Mobile']],f.cat);
+ else h='<div class="fl">Search</div><input class="inp" data-inp="q" placeholder="Group name" value="'+f.q+'"><div class="fl" style="margin-top:12px">Status</div>'+chipsH('status',[['all','All'],['owe','You owe'],['owed','Owed to you'],['settled','Settled']],f.status);
+ qs('#E-fb',ph).innerHTML=h;qs('#E-ft',ph).textContent='Filters · '+tab[0].toUpperCase()+tab.slice(1);var n=eRows(tab,f).length;qs('[data-act="E.apply"]',ph).textContent='Show '+n+' result'+(n===1?'':'s')}
+acts['E.tab']=function(el){var ph=el.closest('.phone');E.tab=el.dataset.t;qsa('#E-tabs button',ph).forEach(function(b){b.classList.toggle('on',b===el)});renderE(ph)};
+acts['E.open']=function(el){var ph=el.closest('.phone');E.draft=JSON.parse(JSON.stringify(E.f[E.tab]));drawerE(ph);openD(ph,'filters')};
+acts['E.set']=function(el){var ph=el.closest('.phone'),k=el.dataset.k,v=el.dataset.v;if(el.dataset.multi==='1'){var i=E.draft[k].indexOf(v);if(i>=0)E.draft[k].splice(i,1);else E.draft[k].push(v)}else E.draft[k]=v;drawerE(ph)};
+acts['E.reset']=function(el){var ph=el.closest('.phone');E.draft=JSON.parse(JSON.stringify(DEF[E.tab]));drawerE(ph)};
+acts['E.apply']=function(el){var ph=el.closest('.phone');E.f[E.tab]=E.draft;closeAll(ph);renderE(ph)};
+function initE(){var b=P('E','b');qs('#E-bl',b).innerHTML=['Ali','Father','Usman T.','Bilal','Sara','Hamza','Kamran'].map(function(p){return loanRow(LOANS.filter(function(x){return x.p===p})[0],0).replace(/ lrow/,'')}).join('');hydrate(b);renderE(P('E','a'))}
+
+/* G */
+var G={groups:true,split:true,loans:true,projects:true,insights:true,cat:true};
+var GDEF=[['groups','Groups','Shared expenses and balances'],['split','Split','Split an expense with a group',['groups','Groups']],['loans','Loans','Money lent and borrowed'],['projects','Projects','Payment timelines'],['insights','Insights','Charts and month summary'],['cat','Cat','The perch strip on Home']];
+function renderG(ph){var h='';GDEF.forEach(function(d){var dep=d[3],blocked=dep&&!G[dep[0]];h+='<div class="row"><div class="g"><b>'+d[1]+'</b><span>'+(blocked?'Turn on '+dep[1]+' first':d[2])+'</span></div><button class="tog'+(G[d[0]]&&!blocked?' on':'')+'" '+(blocked?'disabled ':'')+'data-act="G.t" data-k="'+d[0]+'" aria-label="'+d[1]+'"></button></div>'});qs('#G-list',ph).innerHTML=h;
+ var tabs=['Home','Activity','+'];if(G.groups)tabs.push('Groups');if(G.loans||G.projects)tabs.push('Money');qs('#G-dock',ph).innerHTML=dockHtml(tabs,'Home');
+ var sp=G.groups&&G.split;qs('#G-prev',ph).innerHTML='Balance and Up next'+(G.loans?' (loans included)':' (no loans)')+'<br>'+(G.insights?'Insights card':'<span class="mut">Insights card hidden</span>')+'<br>'+(G.cat?'Cat perch':'<span class="mut">Cat perch hidden</span>')+'<br>Dock: '+tabs.filter(function(t){return t!=='+'}).join(' · ');
+ var tr=[['Expense','list'],['Income','down']];if(sp)tr.push(['Split','split']);if(G.groups)tr.push(['Settle','settle']);qs('#G-tray',ph).innerHTML=tr.map(function(t){return '<button class="btn-s" data-act="G.pick"><i data-i="'+t[1]+'" style="width:18px;height:18px"></i>'+t[0]+'</button>'}).join('');hydrate(ph)}
+acts['G.t']=function(el){var ph=el.closest('.phone');G[el.dataset.k]=!G[el.dataset.k];renderG(ph)};
+acts['G.plus']=function(el){openD(el.closest('.phone'),'tray')};
+acts['G.pick']=function(el){closeAll(el.closest('.phone'))};
+
+/* D */
+var D={kind:'loan',dir:'owe',urdu:false};
+function renderD(){var ph=P('D','a'),name=D.urdu?'علی خان':'Ali Khan',h='';
+ var dirTxt=D.dir==='owe'?'You owe me':'I owe you';
+ if(D.kind==='loan'){h='<div class="stm'+(D.urdu?' rtl':'')+'"><div class="h"><b>STATEMENT</b><span style="font-weight:700">Xpense</span></div><div class="dir">'+dirTxt+'</div><div class="who">'+name+'</div><table><tr><td>Principal</td><td>Rs 50,000</td></tr><tr><td>10 Nov · instalment</td><td>Rs 10,000</td></tr><tr><td>28 Nov · instalment</td><td>Rs 15,000</td></tr><tr><td>Paid so far</td><td>Rs 25,000</td></tr></table><div class="bar"><i style="width:50%"></i></div><div class="rem"><span>Remaining</span><span style="direction:ltr">Rs 25,000</span></div><div class="ft"><span>Due 31 Dec 2026</span><span>Ref XP-7F3A91</span></div><div class="ft" style="margin-top:2px"><span>Statement as of 12 Dec 2026. Not a payment receipt.</span></div></div>'}
+ else{h='<div class="stm'+(D.urdu?' rtl':'')+'"><div class="h"><b>PROJECT STATEMENT</b><span style="font-weight:700">Xpense</span></div><div class="dir">Logo pack</div><div class="who">'+(D.urdu?'علی خان':'Ali Khan')+'</div><table><tr><td>Total</td><td>Rs 1,000</td></tr><tr><td>3 Dec · payment received</td><td>Rs 500</td></tr><tr><td>Paid so far</td><td>Rs 500</td></tr></table><div class="bar"><i style="width:50%"></i></div><div class="rem"><span>Remaining</span><span style="direction:ltr">Rs 500</span></div><div class="ft"><span>Delivered 8 Dec 2026</span><span>Ref XP-3C20D4</span></div><div class="ft" style="margin-top:2px"><span>Statement as of 12 Dec 2026. Not a payment receipt.</span></div></div>'}
+ qs('#D-card',ph).innerHTML=h;qs('#D-dir',ph).classList.toggle('off',D.kind==='project');
+ var nm=D.urdu?'Ali Khan (علی خان)':'Ali Khan';
+ qs('#D-txt',ph).textContent=D.kind==='loan'?('STATEMENT\n'+dirTxt+': '+nm+'\nPrincipal: Rs 50,000\nPaid: Rs 25,000 (10 Nov Rs 10,000; 28 Nov Rs 15,000)\nRemaining: Rs 25,000\nDue: 31 Dec 2026\nRef XP-7F3A91'):('PROJECT STATEMENT · Logo pack\nClient: '+nm+'\nTotal: Rs 1,000\nPaid: Rs 500 (3 Dec)\nRemaining: Rs 500\nRef XP-3C20D4')}
+acts['D.open']=function(el){openD(el.closest('.phone'),'share');renderD()};
+acts['D.kind']=function(el){D.kind=el.dataset.k;qsa('#D-kind button').forEach(function(b){b.classList.toggle('on',b===el)});renderD()};
+acts['D.dir']=function(el){D.dir=el.dataset.k;qsa('#D-dir button').forEach(function(b){b.classList.toggle('on',b===el)});renderD()};
+acts['D.urdu']=function(el){D.urdu=el.checked;renderD()};
+acts['D.img']=function(el){var ph=el.closest('.phone');island(ph,{tone:'accent',icon:'share',title:'Image ready',sub:'statement-ali-khan.png · 1080 px'})};
+acts['D.txt']=function(el){qs('#D-txt',el.closest('.phone')).classList.toggle('off')};
+
+/* F */
+var POOL=['Anything to log from today?','Quick one: what did you spend on today?','Two taps now saves a guess later.','Coffee, fuel, lunch. Add it while you remember.','A minute now keeps the month honest.','Did money come in today? Log it.','Evening check-in. Nothing to log? Skip it.','Your future self wants the receipt.','Small spends add up. Add today’s.','Log today in 10 seconds.','Anything paid in cash today?','Rickshaw, snacks, tips. They count too.','Close out the day in one tap.','Been a while since an entry. Add one.','Remember any loan repayments today?','What did today cost?','Tidy up: log what you spent.','Ten seconds. Today’s spends.','Income today? Add it.','Take a moment for today’s numbers.','Today’s expenses are waiting.','Add one thing before bed.','Short on time? Log only the big one.','Did you split a bill today?','Wallet check: anything missing from the log?','Quick log, then done for the day.','What was today’s biggest spend?','Add the little ones too.','Log it before it slips away.','Gentle nudge: log today.'];
+var F={day:1,hide:false,bal:false,logged:false,order:[],scene:'shade'};
+(function(){var r=mulberry(7),a=POOL.map(function(_,i){return i});for(var i=a.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}F.order=a})();
+function renderF(){var d=F.day,ph=P('F','a'),h='';
+ if(F.logged)h+='<div class="nt"><div class="hd"><span class="ic">X</span>Xpense · Daily reminder · skipped today</div><p>You already logged something today, so no reminder is sent.</p></div>';
+ else h+='<div class="nt"><div class="hd"><span class="ic">X</span>Xpense · Daily reminder · 8:30 PM</div><b>Time to log</b><p>'+POOL[F.order[(d-1)%30]]+'</p><div class="na"><button data-act="F.add" data-t="expense">Expense</button><button data-act="F.add" data-t="income">Income</button></div></div>';
+ var due=3-(d-1);var due0=due;var txt=null;
+ if(due0>=0&&(due0===3||due0===0))txt=due0===0?'Ali’s loan is due today':'Ali’s loan is due in 3 days';else if(due0<0&&due0>=-3)txt='Ali’s loan is '+(-due0)+(due0===-1?' day':' days')+' overdue';
+ if(due0===3||due0===0||(due0<0&&due0>=-3))h+='<div class="nt"><div class="hd"><span class="ic" style="background:#FF7B6B">!</span>Xpense · Loans due</div><b>'+txt+'</b><p>'+(F.hide?'Open the app to see the amount.':'Ali owes you Rs 10,000.')+'</p></div>';
+ else if(due0<-3)h+='<div class="nt"><div class="hd"><span class="ic" style="background:#555">–</span>Xpense · Loans due</div><p>Alerts for Ali’s loan stopped after 3 overdue days (cap).</p></div>';
+ qs('#F-nt',ph).innerHTML=h;qs('#F-day').textContent='Day '+d+' · 14 days are scheduled ahead · '+(F.logged?'reminder skipped':'message #'+(F.order[(d-1)%30]+1)+' of 30')}
+function scene(s){F.scene=s;['b','a'].forEach(function(side){var ph=P('F',side);qsa('[data-sc]',ph).forEach(function(e){e.classList.toggle('off',e.dataset.sc!==s)});if(side==='b'&&s==='app')qsa('[data-sc=shade]',ph).forEach(function(e){e.classList.add('off')})});qsa('#F-scene button').forEach(function(b){b.classList.toggle('on',b.dataset.s===s)});closeAll(P('F','a'))}
+acts['F.scene']=function(el){scene(el.dataset.s)};
+acts['F.next']=function(){F.day++;renderF();var ph=P('F','a'),n=qs('#F-nt .nt',ph);if(n){n.style.animation='none';void n.offsetWidth;n.style.animation=''}};
+acts['F.hide']=function(el){F.hide=el.checked;renderF();qs('[data-bv]',P('F','a')).textContent=F.hide?'Rs ••••':'Rs 1,193,200'};
+acts['F.bal']=function(el){F.bal=el.checked;qs('[data-bal]',P('F','a')).classList.toggle('off',!F.bal)};
+acts['F.logged']=function(el){F.logged=el.checked;renderF()};
+acts['F.add']=function(el){var ph=P('F','a'),t=el.dataset.t;scene('app');qsa('#F-type button',ph).forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});qs('h4',qs('[data-d=add]',ph)).textContent=t==='income'?'Add income':'Add expense';wait(250,function(){openD(ph,'add')})};
+acts['F.save']=function(el){var ph=el.closest('.phone');closeAll(ph);island(ph,{tone:'neutral',icon:'check',title:'Saved',sub:'Opened from the notification'})};
+
+/* H */
+var Hs={act:[],bin:[],seq:10};
+var HITEMS=[{id:1,n:'Lunch',s:'Food',a:'− Rs 850',h:'hf',i:'food'},{id:2,n:'Fuel',s:'Transport',a:'− Rs 4,200',h:'ht',i:'car'},{id:3,n:'Loan: Bilal',s:'Loan + 2 instalments',a:'+ Rs 20,000',h:'ho',i:'wallet'},{id:4,n:'Logo pack',s:'Project + 3 payments',a:'+ Rs 30,000',h:'hb',i:'file',proj:true}];
+function hrow(x,side,bin){return '<div class="row lrow" data-id="'+x.id+'"><div class="gl h '+x.h+'"><i data-i="'+x.i+'"></i></div><div class="g"><b>'+x.n+'</b><span>'+x.s+(bin?' · '+(30-x.age)+' days left':'')+'</span></div>'+(bin?'<button class="fbtn" data-act="H.restore" data-id="'+x.id+'">Restore</button>':'<span class="amt">'+x.a+'</span><button class="fbtn" data-act="H.del" data-id="'+x.id+'" aria-label="Delete"><i data-i="trash" style="width:16px;height:16px"></i></button>')+'</div>'}
+var Hb=[],Ha=[],BIN=[];
+function renderH(){var b=P('H','b'),a=P('H','a');
+ qs('#H-bl',b).innerHTML=Hb.map(function(x){return hrow(x)}).join('');qs('#H-be',b).classList.toggle('off',Hb.length>0);
+ qs('#H-al',a).innerHTML=Ha.map(function(x){return hrow(x)}).join('');qs('#H-ae',a).classList.toggle('off',Ha.length>0);
+ qs('#H-bin',a).innerHTML=BIN.map(function(x){return hrow(x,'a',true)}).join('');qs('#H-binE',a).classList.toggle('off',BIN.length>0);qs('#H-emp',a).classList.toggle('off',!BIN.length);qs('#H-bn',a).textContent=BIN.length;hydrate(b);hydrate(a)}
+function initH(){Hb=HITEMS.slice();Ha=HITEMS.slice();BIN=[{id:11,n:'Coffee beans',s:'Home',a:'',h:'hh',i:'bag',age:3},{id:12,n:'Instalment Rs 5,000 · Hamza',s:'Loan is also deleted',a:'',h:'ho',i:'wallet',age:20,orphan:true},{id:13,n:'Old phone',s:'Shopping',a:'',h:'hs',i:'bag',age:27}];renderH()}
+acts['H.del']=function(el){var ph=el.closest('.phone'),id=+el.dataset.id,before=ph.classList.contains('before');
+ var arr=before?Hb:Ha,x=arr.filter(function(y){return y.id===id})[0],idx=arr.indexOf(x);arr.splice(idx,1);
+ if(before){if(x.proj){renderH();island(ph,{tone:'neutral',icon:'trash',title:'Deleted',sub:'Logo pack · no undo for projects',ms:2400});return}
+  renderH();island(ph,{tone:'neutral',icon:'trash',title:'Deleted',sub:x.n+' · gone in 5 s',undo:true,onUndo:function(){Hb.splice(idx,0,x);renderH()},onExpire:function(){toast(ph,'Gone forever')}})}
+ else{x.age=0;BIN.unshift(x);renderH();island(ph,{tone:'neutral',icon:'trash',title:'Moved to bin',sub:x.n+' · kept 30 days',undo:true,onUndo:function(){BIN.splice(BIN.indexOf(x),1);Ha.splice(Math.min(idx,Ha.length),0,x);renderH()}})}};
+acts['H.bin']=function(el){page(el.closest('.phone'),'bin')};
+acts['H.back']=function(el){page(el.closest('.phone'),'main')};
+acts['H.restore']=function(el){var ph=el.closest('.phone'),id=+el.dataset.id,x=BIN.filter(function(y){return y.id===id})[0];
+ if(x.orphan){island(ph,{tone:'negative',icon:'alert',title:'Restore the loan first',sub:'This instalment belongs to a deleted loan'});return}
+ var row=el.closest('.row');row.style.transition='transform .35s,opacity .35s';row.style.transform='translateX(60%)';row.style.opacity='0';
+ wait(360,function(){BIN.splice(BIN.indexOf(x),1);Ha.unshift(x);renderH();island(ph,{tone:'positive',icon:'undo',title:'Restored',sub:x.n+' is back in Activity'})})};
+acts['H.empty']=function(el){dlg(el.closest('.phone'),'empty')};
+acts['H.cancel']=function(el){closeAll(el.closest('.phone'))};
+acts['H.confirm']=function(el){var ph=el.closest('.phone');BIN=[];closeAll(ph);renderH();island(ph,{tone:'neutral',icon:'trash',title:'Bin emptied',sub:'Deleted for good'})};
+
+/* R */
+var RD={w:{in:45000,sp:21400,pv:25900,vs:'last week',rows:9,cats:[['Shopping',7900,'hs'],['Food',6200,'hf'],['Transport',5100,'ht'],['Health',1150,'hl'],['Bills',1050,'hb']]},m:{in:222500,sp:114600,pv:97100,vs:'Nov',rows:47,cats:[['Bills',35000,'hb'],['Food',28400,'hf'],['Transport',21200,'ht'],['Shopping',15900,'hs'],['Health',7100,'hl'],['Fun',7000,'hn']]},y:{in:2410000,sp:1320000,pv:1180000,vs:'2025',rows:512,cats:[['Bills',420000,'hb'],['Food',318000,'hf'],['Transport',240000,'ht'],['Shopping',196000,'hs'],['Health',84000,'hl'],['Fun',62000,'hn']]}};
+var Rp='m';
+function renderR(){var ph=P('R','a'),d=RD[Rp];qs('#R-in',ph).textContent=fmt(d.in);qs('#R-sp',ph).textContent=fmt(d.sp);qs('#R-nt',ph).textContent=fmt(d.in-d.sp);
+ var pc=Math.round((d.sp-d.pv)/d.pv*100);qs('#R-vs',ph).textContent='Spending '+(pc>=0?'up ':'down ')+Math.abs(pc)+'% vs '+d.vs+' ('+fmt(d.pv)+')';
+ var mx=d.cats[0][1];qs('#R-bars',ph).innerHTML=d.cats.map(function(c){return '<div class="bar-r '+c[2]+'"><span style="width:64px">'+c[0]+'</span><div class="tr"><i data-w="'+Math.round(c[1]/mx*100)+'"></i></div><span style="width:70px;text-align:right">'+fmt(c[1])+'</span></div>'}).join('');
+ requestAnimationFrame(function(){requestAnimationFrame(function(){qsa('#R-bars i',ph).forEach(function(i){i.style.width=i.dataset.w+'%'})})});
+ qsa('#R-per button',ph).forEach(function(b){b.classList.toggle('on',b.dataset.p===Rp)})}
+acts['R.open']=function(el){var ph=el.closest('.phone');renderR();openD(ph,'report')};
+acts['R.per']=function(el){Rp=el.dataset.p;renderR()};
+acts['R.pdf']=function(el){var ph=el.closest('.phone'),d=RD[Rp];var names=['Lunch','Fuel','Shoes','Rent','Pharmacy','Movie','Groceries','Internet bill','Taxi','Coffee'],rows='';
+ for(var i=0;i<10;i++)rows+='<tr><td>'+(12-i)+' Dec</td><td>'+names[i]+'</td><td>'+['Food','Transport','Shopping','Bills','Health','Fun','Food','Bills','Transport','Food'][i]+'</td><td>'+fmt([850,4200,7900,35000,1150,1800,6400,3500,700,450][i])+'</td></tr>';
+ qs('#R-a4',ph).innerHTML='<h5>Xpense Tracker · Report</h5><div>'+{w:'Week of 7 Dec 2026',m:'December 2026',y:'Year 2026'}[Rp]+' · generated 12 Dec 2026</div><table><tr><th>Income</th><th>Spent</th><th>Net</th></tr><tr><td>'+fmt(d.in)+'</td><td>'+fmt(d.sp)+'</td><td>'+fmt(d.in-d.sp)+'</td></tr></table><table><tr><th>Category</th><th>Total</th></tr>'+d.cats.map(function(c){return '<tr><td>'+c[0]+'</td><td>'+fmt(c[1])+'</td></tr>'}).join('')+'</table><table><tr><th>Date</th><th>Note</th><th>Category</th><th>Amount</th></tr>'+rows+'</table><div style="margin-top:6px;color:#555">Showing 10 of '+d.rows+' rows on this page. Total rows in export: '+d.rows+'.</div><div class="ft" style="position:static;margin-top:10px;color:#777">Page 1 of '+Math.ceil(d.rows/40)+'</div>';
+ qs('#R-a4w',ph).classList.add('open')};
+acts['R.back']=function(el){qs('#R-a4w',el.closest('.phone')).classList.remove('open')};
+acts['R.share']=function(el){var ph=el.closest('.phone');island(ph,{tone:'accent',icon:'file',title:'PDF ready',sub:'xpense-report-'+Rp+'.pdf · '+RD[Rp].rows+' rows'})};
+
+/* I: CatBrain placeholder */
+var EMO={calm:['content','relaxed','sleepy','drowsy','asleep','dreaming','loafing','serene'],happy:['purring','delighted','playful','zoomies','proud','smug','cuddly','grateful'],curious:['alert','intrigued','stalking','pouncing','investigating','confused','startled','surprised'],wary:['wary','nervous','suspicious','hiding','flattened-ears','puffed','scared','worried'],annoyed:['grumpy','irritated','sulking','aloof','ignoring','offended','hissing','tail-lashing'],needy:['lonely','bored','hungry','begging','clingy','sad','missing-you','neglected'],idle:['grooming','stretching','yawning','kneading','head-butt','slow-blink','tail-flick','staring-at-nothing','chasing-tail','falling-off','loaf-flip','sneezing']};
+var GW={calm:[.3,-.5,-.2,-.5,.3],happy:[.8,.4,.1,-.6,.4],curious:[.1,.5,.9,-.2,.1],wary:[-.3,.2,.3,.3,-.6],annoyed:[-.5,.3,-.2,.9,-.4],needy:[.2,-.3,-.1,.1,-.2],idle:[0,.1,.2,-.2,.1]};
+var ALL=[];Object.keys(EMO).forEach(function(g){EMO[g].forEach(function(n,i){var w=GW[g].map(function(v,k){return v+(((i*37+k*17+g.length*7)%11)-5)/25});ALL.push({n:n,g:g,w:w})})});
+var KEYS=['aff','en','cur','ann','tru'],KN=['Affection','Energy','Curiosity','Annoyance','Trust'];
+function newBrain(seed){var r=mulberry(seed),st=.2+r()*.2,base={aff:.5,en:.5,cur:.5,ann:.2,tru:.5};return{seed:seed,rng:r,stub:st,base:base,m:JSON.parse(JSON.stringify(base)),taps:[],hist:[],counts:{},lastTap:0}}
+var B=newBrain(42);
+function refuseP(b){return clamp(.15+.5*b.m.ann+.3*b.stub-.3*b.m.aff,.02,.9)}
+function pick(b){var T=clamp(.6+.8*b.m.cur-.4*(1-b.m.en),.3,1.4),mv=KEYS.map(function(k){return b.m[k]-.5}),sc=ALL.map(function(e){var s=0;for(var k=0;k<5;k++)s+=e.w[k]*mv[k];return s*3});
+ var mx=Math.max.apply(null,sc),ex=sc.map(function(s){return Math.exp((s-mx)/T)}),sum=ex.reduce(function(a,c){return a+c},0),r=b.rng()*sum,i=0;for(;i<ex.length-1;i++){r-=ex[i];if(r<=0)break}
+ var h=b.hist;if(h.length>=2&&h[h.length-1]===i&&h[h.length-2]===i){i=(i+1+Math.floor(b.rng()*(ALL.length-1)))%ALL.length}
+ return i}
+function tap(b,now,quiet){var t=b.taps.filter(function(x){return now-x<10000});t.push(now);b.taps=t;
+ if(t.length>3){b.m.ann=clamp(b.m.ann+.12,0,1);b.m.aff=clamp(b.m.aff-.03,0,1)}else{b.m.aff=clamp(b.m.aff+.05,0,1);b.m.en=clamp(b.m.en+.02,0,1)}b.m.cur=clamp(b.m.cur+.03,0,1);
+ var p=refuseP(b);if(b.rng()<p){return{refused:true,p:p,name:['ignoring','aloof','yawning','turns away'][Math.floor(b.rng()*4)],g:'annoyed'}}
+ var i=pick(b);b.hist.push(i);if(b.hist.length>3)b.hist.shift();b.counts[i]=(b.counts[i]||0)+1;return{refused:false,p:p,name:ALL[i].n,g:ALL[i].g,i:i}}
+function decay(b,f){KEYS.forEach(function(k){b.m[k]+=(b.base[k]-b.m[k])*f})}
+function renderI(){var h='';KEYS.forEach(function(k,i){h+='<span>'+KN[i]+'</span><span class="tr"><i style="width:'+Math.round(B.m[k]*100)+'%"></i></span><span>'+Math.round(B.m[k]*100)+'</span>'});h+='<span>Stubborn</span><span class="tr"><i style="width:'+Math.round(B.stub*100)+'%"></i></span><span>'+Math.round(B.stub*100)+'</span>';qs('#I-mood').innerHTML=h;qs('#I-info').textContent='refusal chance now: '+Math.round(refuseP(B)*100)+'%'}
+function renderEmo(cur){var h='',n=0;Object.keys(EMO).forEach(function(g){h+='<h5>'+g+'</h5>';EMO[g].forEach(function(e){n++;var idx=ALL.findIndex(function(x){return x.n===e});h+='<span class="'+(B.counts[idx]?'hit ':'')+(cur===e?'cur':'')+'">'+e+(B.counts[idx]?' ×'+B.counts[idx]:'')+'</span>'})});qs('#I-emo').innerHTML=h;qs('#I-emo').previousElementSibling.textContent=n+' emotions listed (cat.md says 56, its list has '+n+'), composed from about 25 art layers'}
+acts['I.tap']=function(){var cat=qs('#I-cat'),r=tap(B,Date.now());cat.dataset.mood=r.g==='idle'?'happy':r.g;cat.classList.toggle('refuse',r.refused);
+ qs('#I-last').textContent=(r.refused?'refused: ':'')+r.name+' ('+r.g+')';renderI();renderEmo(r.refused?'':r.name)};
+acts['I.spam']=function(){var k=0;var it=setInterval(function(){acts['I.tap']();if(++k>=8)clearInterval(it)},REDUCED?10:120)};
+acts['I.seed']=function(){B=newBrain(Math.floor(Math.random()*1e9));qs('#I-last').textContent='new personality (stubbornness '+Math.round(B.stub*100)+')';renderI();renderEmo('')};
+acts['I.sim']=function(){function run(spam){var b=newBrain(B.seed),ref=0,seen={};for(var i=0;i<1000;i++){var now=i*(spam?500:30000);if(!spam){b.m=JSON.parse(JSON.stringify(b.base));b.taps=[]}var r=tap(b,now);if(r.refused)ref++;else seen[r.name]=1}return[ref/10,Object.keys(seen).length]}
+ var a=run(false),s=run(true);qs('#I-sim').textContent='1000 calm taps at default mood: '+a[0].toFixed(1)+'% refused, '+a[1]+' distinct emotions reached. 1000 taps every 0.5 s with no decay: '+s[0].toFixed(1)+'% refused.'};
+acts['I.show']=function(el){qs('#I-perch').classList.toggle('off',!el.checked)};
+function initI(){renderI();renderEmo('');var cat=qs('#I-cat');cat.setAttribute('data-act','I.tap');if(REDUCED)cat.classList.add('stop');
+ setInterval(function(){if(!document.hidden){decay(B,.04);renderI()}},1000);
+ if('IntersectionObserver' in window&&!REDUCED){new IntersectionObserver(function(es){es.forEach(function(e){cat.classList.toggle('stop',!e.isIntersecting)})}).observe(cat)}}
+
+/* last section */
+var DECS=[['One identity','The Supabase session is the only sign-in. Drive is a permission granted once on top, with an opt-in box at sign-in. Nothing Google runs at launch.'],['Bin keeps items 30 days, not 3','Three days means a weekend away loses data. Every reference app keeps 7 to 30.'],['One daily reminder plus loan alerts, 30 rotating messages','Fifty daily notification types is the documented path to muting or uninstalling.'],['The cat is a 2.5D Rive cat, not real 3D','Model in Blender if you want a 3D look, then rig in Rive. It lives in a perch strip on Home, never over money, and can be turned off.'],['Receipts say "Statement", never "Payment successful"','No bank-style TID. Stays clear of the fraud-slip pattern.'],['Portable backup format ships before any schema bump','The bin’s v9 migration would otherwise repeat the downgrade failure.'],['Colour comes back with rules','Category hues and an accent picker are new. Red and green keep their meaning, and expenses stay ink.']];
+var WORK=[['Google Cloud: consent screen to In production; confirm Drive appdata scope','All Dart, native Android XML/Kotlin, manifests, migrations, codegen'],['Supabase dashboard: Google web client in Authorized Client IDs; session lifetime','Tests listed in each "solved when", fixtures (v7/v8 SQLite)'],['Crash logcat / Play vitals trace for item 3; device models','Contrast and hue scripts, goldens, tool/ui_tour.sh runs on emulator'],['Real-device tests: multi-account phone; Android 13/14/15; Xiaomi/Samsung battery; WhatsApp share; Urdu PDF; low-end phone for cat','Build v1.0.5 from tag on emulator for the downgrade test'],['Decisions in section 3 (retention, reminders default, accent default, cat 3D vs Rive)','CHANGELOG, CLAUDE.md, decisions.md, privacy/data-safety text edits'],['Flutter SDK upgrade go-ahead','Release build via tool/build_release.sh'],['Commission or buy the Rive cat asset','Placeholder cat + CatBrain until the asset lands'],['Approve receipt wording, reminder copy, palette','—'],['Play Console: releases, Data safety form, store screenshots','—'],['Tell affected users: old APKs cannot be patched; wait for 2.0.1','—']];
+function buildEnd(){qs('#work').innerHTML='<table class="t"><tr><th>Owner (manual)</th><th>Claude (autonomous)</th></tr>'+WORK.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>'}).join('')+'</table>';
+ qs('#decs').innerHTML=DECS.map(function(d,i){return '<li data-d="'+i+'"><div class="d"><b>'+d[0]+'</b><span>'+d[1]+'</span></div><span class="seg"><button class="on" data-act="dec" data-v="ok">Accept</button><button data-act="dec" data-v="no">Overturn</button></span></li>'}).join('')}
+acts['dec']=function(el){var li=el.closest('li');qsa('button',li).forEach(function(b){b.classList.toggle('on',b===el)});li.classList.toggle('over',el.dataset.v==='no')};
+
+/* ---------- wiring ---------- */
+document.addEventListener('click',function(e){
+ var t=e.target;
+ var a=t.closest('[data-act]');
+ if(a){var f=acts[a.dataset.act];if(f&&a.tagName!=='INPUT'){try{f(a,e)}catch(x){ERRS.push(a.dataset.act+': '+x.message)}}}
+ if(t.classList&&t.classList.contains('scrim')){var ph=t.closest('.phone');closeAll(ph)}
+ var th=t.closest('#themeSeg button');if(th)setTheme(th.dataset.v);
+ var gv=t.closest('#gview button');if(gv)setView(gv.dataset.v);
+});
+document.addEventListener('change',function(e){var a=e.target.closest('[data-act]');if(a&&a.tagName==='INPUT'){var f=acts[a.dataset.act];if(f)try{f(a,e)}catch(x){ERRS.push(a.dataset.act+': '+x.message)}}});
+document.addEventListener('input',function(e){var t=e.target;if(t.dataset&&t.dataset.inp==='q'){var ph=t.closest('.phone');E.draft.q=t.value;var n=eRows(E.tab,E.draft).length;qs('[data-act="E.apply"]',ph).textContent='Show '+n+' result'+(n===1?'':'s')}});
+
+function init(){
+ build();buildEnd();
+ setTheme(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+ ['b','a'].forEach(function(s){P('A',s)._s={groups:false,drive:false,in:false,revoked:false,prompts:0,ctx:''};renderA(P('A',s))});
+ initC();initE();renderG(P('G','a'));renderD();renderF();scene('shade');initH();initI();
+ window.__errs=ERRS;
+}
+window.__selftest=function(){var n=0;qsa('[data-act]').forEach(function(el){var a=el.dataset.act;if(['view','dec','C.acc'].indexOf(a)>=0&&0)return;if(el.tagName==='INPUT'){el.checked=!el.checked;el.dispatchEvent(new Event('change',{bubbles:true}))}else el.click();n++});return n+' clicks, errors: '+JSON.stringify(ERRS)};
+init();
+})();
+</script></body></html>

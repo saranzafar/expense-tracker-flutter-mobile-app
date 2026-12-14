@@ -81,8 +81,8 @@ class InkButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final style = FilledButton.styleFrom(
-      backgroundColor: p.label,
-      foregroundColor: p.card,
+      backgroundColor: p.primary,
+      foregroundColor: p.onPrimary,
       minimumSize: const Size(0, AppSpacing.tapTarget),
       textStyle: AppTextStyles.button,
       shape: const StadiumBorder(),

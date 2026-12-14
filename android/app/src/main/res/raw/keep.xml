@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R8 resource shrinking cannot see resources looked up by name at runtime.
+     The notification icon is one: without this, release builds drop it and
+     scheduled notifications fail silently. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_xpense" />

@@ -7,6 +7,7 @@ const _kLastBackupAt = 'last_backup_at';
 const _kPendingRestoreChecked = 'pending_restore_checked';
 const _kLastError = 'backup_last_error';
 const _kRemoteNewer = 'backup_remote_newer';
+const _kGoogleEmail = 'backup_google_email';
 
 class BackupPrefs {
   final bool enabled;
@@ -24,6 +25,11 @@ class BackupPrefs {
   /// avoid clobbering it; the user is prompted to restore instead.
   final bool remoteNewer;
 
+  /// The Google account Drive backup runs as, remembered so the app never has
+  /// to ask Google who it is at launch. Null with [enabled] true means a
+  /// backup set up before 2.1: Drive shows "Reconnect" once.
+  final String? googleEmail;
+
   const BackupPrefs({
     required this.enabled,
     required this.wifiOnly,
@@ -31,6 +37,7 @@ class BackupPrefs {
     required this.pendingRestoreChecked,
     this.lastError,
     this.remoteNewer = false,
+    this.googleEmail,
   });
 
   static const defaults = BackupPrefs(
@@ -40,6 +47,7 @@ class BackupPrefs {
     pendingRestoreChecked: false,
     lastError: null,
     remoteNewer: false,
+    googleEmail: null,
   );
 
   DateTime? get lastBackupAt => lastBackupAtMs == 0
@@ -54,6 +62,7 @@ class BackupPrefs {
     // Use sentinels so null can be assigned explicitly (to clear the error).
     Object? lastError = _unset,
     bool? remoteNewer,
+    Object? googleEmail = _unset,
   }) =>
       BackupPrefs(
         enabled: enabled ?? this.enabled,
@@ -65,6 +74,9 @@ class BackupPrefs {
             ? this.lastError
             : lastError as String?,
         remoteNewer: remoteNewer ?? this.remoteNewer,
+        googleEmail: identical(googleEmail, _unset)
+            ? this.googleEmail
+            : googleEmail as String?,
       );
 }
 
@@ -80,6 +92,7 @@ class BackupPrefsRepo {
       pendingRestoreChecked: p.getBool(_kPendingRestoreChecked) ?? false,
       lastError: p.getString(_kLastError),
       remoteNewer: p.getBool(_kRemoteNewer) ?? false,
+      googleEmail: p.getString(_kGoogleEmail),
     );
   }
 
@@ -115,6 +128,15 @@ class BackupPrefsRepo {
   Future<void> writeRemoteNewer(bool v) async {
     final p = await SharedPreferences.getInstance();
     await p.setBool(_kRemoteNewer, v);
+  }
+
+  Future<void> writeGoogleEmail(String? v) async {
+    final p = await SharedPreferences.getInstance();
+    if (v == null) {
+      await p.remove(_kGoogleEmail);
+    } else {
+      await p.setString(_kGoogleEmail, v);
+    }
   }
 }
 
@@ -154,6 +176,22 @@ class BackupPrefsNotifier extends Notifier<BackupPrefs> {
   Future<void> setRemoteNewer(bool v) async {
     state = state.copyWith(remoteNewer: v);
     await ref.read(backupPrefsRepoProvider).writeRemoteNewer(v);
+  }
+
+  /// Drive is connected as [email]: backup on, account remembered.
+  Future<void> setDriveConnected(String email) async {
+    state = state.copyWith(enabled: true, googleEmail: email);
+    final repo = ref.read(backupPrefsRepoProvider);
+    await repo.writeEnabled(true);
+    await repo.writeGoogleEmail(email);
+  }
+
+  /// Drive is disconnected: backup off, account forgotten.
+  Future<void> clearDrive() async {
+    state = state.copyWith(enabled: false, googleEmail: null);
+    final repo = ref.read(backupPrefsRepoProvider);
+    await repo.writeEnabled(false);
+    await repo.writeGoogleEmail(null);
   }
 
   Future<void> markPendingRestoreChecked() async {

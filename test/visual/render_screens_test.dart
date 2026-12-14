@@ -1,12 +1,13 @@
-// Renders every r3 screen to PNG for design QA against docs/prd/assets/r3.
+// Renders every r4 screen (graphite + mint, category hues, tinted hero, island
+// tones) to PNG for design QA.
 //
 // Not part of the normal suite: the "golden" tag is skipped by default in
 // dart_test.yaml. Run it with
 //
 //   flutter test --run-skipped -t golden test/visual/render_screens_test.dart
 //
-// PNGs go to docs/prd/assets/goldens (git-excluded, like the rest of
-// docs/prd). Override the directory with --dart-define=GOLDENS_DIR=/abs/path.
+// PNGs go to docs/superpowers/specs/2.1-notes/screens-palette. Override the
+// directory with --dart-define=GOLDENS_DIR=/abs/path.
 @Tags(['golden'])
 library;
 
@@ -25,6 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Session, User;
 import 'package:xpense_traker/app.dart';
 import 'package:xpense_traker/core/haptics.dart';
+import 'package:xpense_traker/core/icons.dart';
 import 'package:xpense_traker/core/routes.dart';
 import 'package:xpense_traker/data/database.dart';
 import 'package:xpense_traker/data/dev_seed.dart';
@@ -42,13 +44,14 @@ import 'package:xpense_traker/features/loans/ui/loan_detail_page.dart';
 import 'package:xpense_traker/features/people/ui/person_page.dart';
 import 'package:xpense_traker/features/projects/ui/project_detail_page.dart';
 import 'package:xpense_traker/features/search/ui/global_search_page.dart';
+import 'package:xpense_traker/features/shared/island/island.dart';
 import 'package:xpense_traker/features/settings/ui/settings_page.dart';
 import 'package:xpense_traker/shell/home_shell.dart';
 
 const _outDir = String.fromEnvironment(
   'GOLDENS_DIR',
   // Relative to the project root, where `flutter test` runs.
-  defaultValue: 'docs/prd/assets/goldens',
+  defaultValue: 'docs/superpowers/specs/2.1-notes/screens-palette',
 );
 
 const _logical = Size(390, 844);
@@ -233,7 +236,11 @@ Future<void> _seed(AppDatabase db) async {
 /// Only the calls the sign-in drawer makes before the code step.
 class _FakeAccountRepo implements AccountRepo {
   @override
-  Future<bool> signInWithGoogle() async => false;
+  Future<bool> signInWithGoogle({
+    bool alsoDrive = false,
+    void Function(String email, String? displayName)? onDriveConnected,
+  }) async =>
+      false;
 
   @override
   Future<void> sendEmailCode(String email) async {}
@@ -451,6 +458,34 @@ final _screens = <_Screen>[
     await _tapText(t, 'Continue');
   }, onboarded: false),
   _Screen('backup', (t) => _push(t, const BackupPage())),
+  // r4: the island in each tone, over Home. Each message outlives the 1.2s
+  // settle that follows (saved holds at least 2.4s; offline is ambient).
+  _Screen('island-saved', (t) async {
+    _container(t).read(islandProvider.notifier).showSaved('Saved',
+        subtitle: 'Rs 1,200 Food');
+  }),
+  _Screen('island-income', (t) async {
+    _container(t).read(islandProvider.notifier).showSaved('Saved',
+        subtitle: 'Rs 85,000 Salary',
+        tone: IslandTone.income,
+        icon: AppIcons.income);
+  }),
+  _Screen('island-info', (t) async {
+    _container(t)
+        .read(islandProvider.notifier)
+        .showInfo(AppIcons.copy, 'Code copied');
+  }),
+  _Screen('island-offline', (t) async {
+    _container(t).read(islandProvider.notifier).setOffline(3);
+  }),
+  _Screen('island-error', (t) async {
+    _container(t).read(islandProvider.notifier).setProblem(2);
+  }),
+  _Screen('island-undo', (t) async {
+    _container(t)
+        .read(islandProvider.notifier)
+        .showUndo('Record deleted', () {});
+  }),
 ];
 
 Future<String> _capture(WidgetTester t, String name) async {

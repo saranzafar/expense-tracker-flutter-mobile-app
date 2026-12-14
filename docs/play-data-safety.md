@@ -1,10 +1,67 @@
-# Play Console — Data safety answers (v1.1.0)
+# Play Console — Data safety answers (v2.1.0)
 
 Answers for Play Console → App content → Data safety. They match
 [privacy-policy.md](privacy-policy.md). Re-check against the form wording when
 you fill it in; Google changes it.
 
-## Overview questions
+## Fill-in checklist (copy question by question)
+
+Play Console → App content → Data safety. Tick exactly what is below.
+
+### Section 1: Data collection and security
+
+- [ ] Does your app collect or share any of the required user data types? **Yes**
+- [ ] Is all of the user data collected by your app encrypted in transit? **Yes** (HTTPS to Supabase and Google)
+- [ ] How do you provide for users to request that their data is deleted? **Users can request that data be deleted** (in-app: Settings → Delete account). Web link: the hosted privacy policy URL, section "Deleting your data"
+- [ ] Do you follow the Play Families Policy? **No**
+- [ ] Independent security review? **No**
+
+### Section 2: Data types (tick only these four, leave everything else unticked)
+
+For each one: Collected **Yes**, Shared **No**, Processed ephemerally **No**, Collection is **optional** (users can choose), Purposes as listed.
+
+- [ ] Personal info → **Email address**: collected, not shared, optional, purposes: App functionality, Account management
+- [ ] Personal info → **Name**: collected, not shared, optional, purposes: App functionality, Account management
+- [ ] Personal info → **User IDs**: collected, not shared, optional, purposes: App functionality, Account management
+- [ ] Financial info → **Other financial info** (group expenses and settlements): collected, not shared, optional, purpose: App functionality
+
+Leave unticked: Location, Contacts, Photos and videos, Files and docs, Audio, Health and fitness, Messages, Web browsing, App activity, App info and performance (crash logs, diagnostics), Device or other IDs, Calendar, Financial info → Purchase history / Credit score / User payment info.
+
+### Section 3: Things that look like data collection but are not
+
+- [ ] **Reminders and loan alerts (2.1):** local notifications scheduled on the device by `flutter_local_notifications`. No server, no push, no Firebase. Nothing leaves the device. Not collected.
+- [ ] **Home-screen widgets (2.1):** native widgets fed from the on-device database via `home_widget`. Nothing leaves the device. Not collected.
+- [ ] **POST_NOTIFICATIONS and RECEIVE_BOOT_COMPLETED** are permissions, not data collection. POST_NOTIFICATIONS is asked at runtime, only when the user turns a reminder on. RECEIVE_BOOT_COMPLETED re-arms scheduled reminders after reboot. No exact-alarm permission is declared (reminders are inexact).
+- [ ] **CAMERA** (optional hardware): scans group invite QR codes on-device. No image stored or sent. Not collected.
+- [ ] **Google Drive backup (optional):** goes to the user's own Drive app-data folder, not to the developer. Not collected. Drive's own consent screen covers it.
+- [ ] **Backup file export, report PDFs, statements, Share:** user-initiated, sent only where the user picks. System file picker, so no storage permission. Not collected.
+- [ ] **Recycle bin (30 days):** on device (and in the user's own backup). Not collected.
+- [ ] **Remembered accounts** (id, email, name, method, refresh token): kept on device in Android Keystore-backed secure storage, excluded from Drive backup. Not a new data type.
+- [ ] **No analytics, ads, tracking or crash reporting SDKs.** Nothing is used for advertising or personalisation.
+
+### Section 4: Account deletion (Play requirement)
+
+- [ ] In-app path: **Settings → Delete account** (Settings is behind the avatar on Home; last section while signed in)
+- [ ] Web link: hosted privacy policy URL, section "Deleting your data"
+- [ ] Data deleted: email, display name, account id, profile. Group memberships become "Former member"; group expenses stay in the group history under that name. Local data on the phone is left alone.
+
+### Section 5: Permissions declared in the manifest (for the permissions form)
+
+| Permission | Why | Data collection? |
+| --- | --- | --- |
+| `CAMERA` (feature not required) | Scan group invite QR | No |
+| `POST_NOTIFICATIONS` | Reminders and loan alerts, asked in context | No |
+| `RECEIVE_BOOT_COMPLETED` | Re-arm reminders after reboot | No |
+
+No location, contacts, storage, SMS, exact-alarm or advertising-ID permissions.
+
+The merged 2.1 release APK (checked with `aapt dump permissions`) also carries normal permissions added by libraries, none of them data collection: `INTERNET` and `ACCESS_NETWORK_STATE` (Groups, sign-in, Drive), `VIBRATE` (haptics), `WAKE_LOCK` and `FOREGROUND_SERVICE` (androidx.work, used by the notifications plugin), `USE_BIOMETRIC` / `USE_FINGERPRINT` (added by `androidx.biometric`, a transitive dependency; the app's own code never asks for biometrics). None needs a Play declaration.
+
+---
+
+## Reference detail (what the answers are based on)
+
+### Overview questions
 
 | Question | Answer |
 | --- | --- |
@@ -35,6 +92,8 @@ with flutter_secure_storage (Android Keystore). Play defines collection as data
 transmitted off the device, and these values only go to our own sign-in server
 when the user switches to that account, which is the same email / user id
 already declared above. No new data type is added to the form.
+
+**New in 2.1, none of it collected.** Deleted items stay in an on-device recycle bin for 30 days (and in the optional Drive backup until they expire or the bin is emptied). Reminders and loan alerts are local notifications with no server. Reports, statements and backup files are user-initiated file exports or shares, sent only where the user chooses. The app declares `POST_NOTIFICATIONS` (runtime) and `RECEIVE_BOOT_COMPLETED`, and no exact-alarm permission. File picking uses the system picker, so there is no storage permission. No new data type is added to the form.
 
 Notes for the form:
 

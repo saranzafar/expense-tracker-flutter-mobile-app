@@ -5,6 +5,7 @@ import '../../core/icons.dart';
 import '../../core/motion.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/tap_target.dart';
+import '../cat/ui/cat_perch.dart';
 
 /// The page frame every r3 screen uses: a large title that fades and shrinks
 /// as the page scrolls while a compact title fades into the glass app bar.
@@ -287,11 +288,13 @@ class _LargeTitle extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Semantics(
               header: true,
-              child: Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.largeTitle.copyWith(color: p.label),
+              child: CatPerch.keepOut(
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.largeTitle.copyWith(color: p.label),
+                ),
               ),
             ),
           ),
@@ -301,7 +304,7 @@ class _LargeTitle extends StatelessWidget {
               style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              child: subtitle!,
+              child: CatPerch.keepOut(child: subtitle!),
             ),
           ],
         ],

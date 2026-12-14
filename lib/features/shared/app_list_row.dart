@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/icons.dart';
 import '../../core/motion.dart';
 import '../../core/theme.dart';
+import '../cat/ui/cat_perch.dart';
 
 /// One row of a [GroupedSection]: a 32dp leading tile, a title, an optional
 /// detail line, and a trailing amount with an optional small sub-line.
@@ -93,30 +94,37 @@ class _AppListRowState extends State<AppListRow> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text.rich(
-          w.titleSpan ?? TextSpan(text: w.title),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.rowTitle.copyWith(color: p.label),
+        // Row text is keep-out for the cat, title and detail alike.
+        CatPerch.keepOut(
+          child: Text.rich(
+            w.titleSpan ?? TextSpan(text: w.title),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.rowTitle.copyWith(color: p.label),
+          ),
         ),
         if (w.detailChild != null) ...[
           const SizedBox(height: AppSpacing.xxs),
-          DefaultTextStyle(
-            style: AppTextStyles.rowDetail.copyWith(
-              color: w.detailColor ?? p.labelSecondary,
+          CatPerch.keepOut(
+            child: DefaultTextStyle(
+              style: AppTextStyles.rowDetail.copyWith(
+                color: w.detailColor ?? p.labelSecondary,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              child: w.detailChild!,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            child: w.detailChild!,
           ),
         ] else if (w.detail != null || w.detailSpan != null) ...[
           const SizedBox(height: AppSpacing.xxs),
-          Text.rich(
-            w.detailSpan ?? TextSpan(text: w.detail),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.rowDetail.copyWith(
-              color: w.detailColor ?? p.labelSecondary,
+          CatPerch.keepOut(
+            child: Text.rich(
+              w.detailSpan ?? TextSpan(text: w.detail),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.rowDetail.copyWith(
+                color: w.detailColor ?? p.labelSecondary,
+              ),
             ),
           ),
         ],
@@ -129,20 +137,25 @@ class _AppListRowState extends State<AppListRow> {
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            w.amount!,
-            maxLines: 1,
-            style: AppTextStyles.amount.copyWith(
-              color: w.amountColor ?? p.label,
+          // Every amount keeps the cat off it; Home's recent rows come here.
+          CatPerch.keepOut(
+            child: Text(
+              w.amount!,
+              maxLines: 1,
+              style: AppTextStyles.amount.copyWith(
+                color: w.amountColor ?? p.label,
+              ),
             ),
           ),
           if (w.amountDetail != null) ...[
             const SizedBox(height: AppSpacing.xxs),
-            Text(
-              w.amountDetail!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+            CatPerch.keepOut(
+              child: Text(
+                w.amountDetail!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+              ),
             ),
           ],
         ],

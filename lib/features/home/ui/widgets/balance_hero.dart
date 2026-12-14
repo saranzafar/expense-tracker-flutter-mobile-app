@@ -11,7 +11,11 @@ import '../../../../core/motion.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets/rolling_money.dart' show kHiddenAmountMask;
 import '../../../../data/providers.dart';
+import '../../../../data/screen_common.dart';
 import '../../../../data/settings_repo.dart';
+import '../../../cat/data/cat_emotions.dart' show CatPerchKind;
+import '../../../cat/data/cat_world.dart' show CatPlacement;
+import '../../../cat/ui/cat_perch.dart';
 import '../../../shared/family_drawer.dart';
 import '../../../shared/grouped_section.dart';
 import '../../../shared/large_title_scaffold.dart';
@@ -28,8 +32,11 @@ class BalanceHero extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final balance = ref.watch(
-        dashboardStatsProvider.select((s) => s.valueOrNull?.availableBalance));
-    final hasError = ref.watch(dashboardStatsProvider.select((s) => s.hasError));
+      dashboardStatsProvider.select((s) => s.valueOrNull?.availableBalance),
+    );
+    final hasError = ref.watch(
+      dashboardStatsProvider.select((s) => s.hasError),
+    );
     final currency = ref.watch(currencyProvider);
     final hidden = ref.watch(balanceHiddenProvider);
 
@@ -39,10 +46,18 @@ class BalanceHero extends ConsumerWidget {
         decoration: groupedCardDecoration(p),
         alignment: Alignment.center,
         child: hasError
-            ? Text("Couldn't load your balance",
-                style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary))
+            ? Text(
+                "Couldn't load your balance",
+                style: AppTextStyles.rowDetail.copyWith(
+                  color: p.labelSecondary,
+                ),
+              )
             : const DelayedVisible(
-                child: SkeletonBox(width: _skeletonBar, height: AppSpacing.xxxl)),
+                child: SkeletonBox(
+                  width: _skeletonBar,
+                  height: AppSpacing.xxxl,
+                ),
+              ),
       );
     }
 
@@ -52,82 +67,120 @@ class BalanceHero extends ConsumerWidget {
       child: PressScale(
         scale: AppMotion.pressCard,
         onTap: () => showBalanceBreakdown(context),
-        child: Container(
-          decoration: groupedCardDecoration(p),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg, AppSpacing.xs, AppSpacing.xs, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Available balance',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.rowDetail
-                            .copyWith(color: p.labelSecondary),
+        child: CatPerch(
+          kind: CatPerchKind.top,
+          placement: CatPlacement.topEdge,
+          child: Container(
+            decoration: groupedCardDecoration(p).copyWith(color: p.heroTint),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.xs,
+                    AppSpacing.xs,
+                    0,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: CatPerch.keepOut(
+                            child: Text(
+                              'Available balance',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.rowDetail.copyWith(
+                                color: p.labelSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    CircleIconButton(
-                      icon: hidden ? AppIcons.hidden : AppIcons.visible,
-                      tooltip: hidden ? 'Show amounts' : 'Hide amounts',
-                      onPressed: () {
-                        AppHaptics.selection();
-                        ref.read(balanceHiddenProvider.notifier).set(!hidden);
-                      },
-                    ),
-                    _Chip(text: currency.code),
-                    const SizedBox(width: AppSpacing.sm),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: AppRollingMoney(
-                    minor: balance,
-                    style: AppTextStyles.heroMoney,
-                    semanticsPrefix: 'Available balance',
+                      // Controls: the cat never sits on a tappable thing.
+                      CatPerch.keepOut(
+                        child: CircleIconButton(
+                          icon: hidden ? AppIcons.hidden : AppIcons.visible,
+                          tooltip: hidden ? 'Show amounts' : 'Hide amounts',
+                          onPressed: () {
+                            AppHaptics.selection();
+                            ref
+                                .read(balanceHiddenProvider.notifier)
+                                .set(!hidden);
+                          },
+                        ),
+                      ),
+                      CatPerch.keepOut(child: _Chip(text: currency.code)),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
                   ),
                 ),
-              ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(
-                    AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: _WeekChip(),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const GroupedDivider(indent: 0),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg, vertical: AppSpacing.snug),
-                child: Row(
-                  children: [
-                    // Two lines, not an ellipsis: at large text scales the
-                    // caption wraps instead of running into "Updated…".
-                    Expanded(
-                      child: Text(
-                        'Cash after loans & groups',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.caption
-                            .copyWith(color: p.labelSecondary),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    // The gutter beside the digits is the cat's favourite seat.
+                    child: CatPerch(
+                      kind: CatPerchKind.balance,
+                      placement: CatPlacement.rightOf,
+                      child: AppRollingMoney(
+                        minor: balance,
+                        style: AppTextStyles.heroMoney,
+                        semanticsPrefix: 'Available balance',
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    const _UpdatedAt(),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                    AppSpacing.lg,
+                    0,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: _WeekChip(),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const GroupedDivider(indent: 0),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.snug,
+                  ),
+                  child: Row(
+                    children: [
+                      // Two lines, not an ellipsis: at large text scales the
+                      // caption wraps instead of running into "Updated…".
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: CatPerch.keepOut(
+                            child: Text(
+                              'Cash after loans & groups',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.caption.copyWith(
+                                color: p.labelSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      const CatPerch.keepOut(child: _UpdatedAt()),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -148,7 +201,7 @@ class _UpdatedAt extends ConsumerStatefulWidget {
 }
 
 class _UpdatedAtState extends ConsumerState<_UpdatedAt> {
-  DateTime _at = DateTime.now();
+  late DateTime _at = ref.read(clockProvider)();
   Timer? _tick;
 
   @override
@@ -168,9 +221,9 @@ class _UpdatedAtState extends ConsumerState<_UpdatedAt> {
   @override
   Widget build(BuildContext context) {
     ref.listen(dashboardStatsProvider, (_, next) {
-      if (next.hasValue) setState(() => _at = DateTime.now());
+      if (next.hasValue) setState(() => _at = ref.read(clockProvider)());
     });
-    final ago = timeAgo(_at);
+    final ago = timeAgo(_at, now: ref.read(clockProvider)());
     return Text(
       'Updated $ago',
       maxLines: 1,
@@ -194,9 +247,12 @@ class _WeekChip extends ConsumerWidget {
     final hidden = ref.watch(balanceHiddenProvider);
     if (delta == 0) return const SizedBox.shrink();
     final up = delta > 0;
-    final amount = hidden ? kHiddenAmountMask : formatMoney(delta.abs(), currency);
+    final amount = hidden
+        ? kHiddenAmountMask
+        : formatMoney(delta.abs(), currency);
     return Semantics(
-      label: '${up ? 'Up' : 'Down'} ${hidden ? 'hidden amount' : amount} this week',
+      label:
+          '${up ? 'Up' : 'Down'} ${hidden ? 'hidden amount' : amount} this week',
       excludeSemantics: true,
       child: _Chip(
         text: '${up ? '▲' : '▼'} $amount this week',
@@ -216,7 +272,9 @@ class _Chip extends StatelessWidget {
     final p = context.palette;
     return Container(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm, vertical: AppSpacing.xxs),
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xxs,
+      ),
       decoration: BoxDecoration(
         color: p.fill,
         borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -225,7 +283,9 @@ class _Chip extends StatelessWidget {
         text,
         maxLines: 1,
         style: AppTextStyles.caption.copyWith(
-            color: color ?? p.label, fontWeight: FontWeight.w600),
+          color: color ?? p.label,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -274,18 +334,25 @@ class _Breakdown extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(label,
-                          style: AppTextStyles.rowTitle.copyWith(color: p.label)),
+                      Text(
+                        label,
+                        style: AppTextStyles.rowTitle.copyWith(color: p.label),
+                      ),
                       const SizedBox(height: AppSpacing.xxs),
-                      Text(detail,
-                          style: AppTextStyles.rowDetail
-                              .copyWith(color: p.labelSecondary)),
+                      Text(
+                        detail,
+                        style: AppTextStyles.rowDetail.copyWith(
+                          color: p.labelSecondary,
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
-                Text(amount,
-                    style: AppTextStyles.amount.copyWith(color: color ?? p.label)),
+                Text(
+                  amount,
+                  style: AppTextStyles.amount.copyWith(color: color ?? p.label),
+                ),
               ],
             ),
           ),
@@ -296,20 +363,38 @@ class _Breakdown extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        line('Income', 'Everything you have received',
-            signed(s.incomeMinor, plus: true),
-            color: p.positive),
-        line('Expenses', 'Everything you have spent',
-            signed(s.expenseMinor, plus: false)),
-        line('Lent, still owed', 'Left your pocket; counts again when repaid',
-            signed(s.outstandingLoanMinor, plus: false)),
-        line('Borrowed, still owed', 'In your pocket, though you owe it',
-            signed(s.outstandingBorrowedMinor, plus: true)),
+        line(
+          'Income',
+          'Everything you have received',
+          signed(s.incomeMinor, plus: true),
+          color: p.positive,
+        ),
+        line(
+          'Expenses',
+          'Everything you have spent',
+          signed(s.expenseMinor, plus: false),
+        ),
+        line(
+          'Lent, still owed',
+          'Left your pocket; counts again when repaid',
+          signed(s.outstandingLoanMinor, plus: false),
+        ),
+        line(
+          'Borrowed, still owed',
+          'In your pocket, though you owe it',
+          signed(s.outstandingBorrowedMinor, plus: true),
+        ),
         if (groups) ...[
-          line('Groups, owed to you', 'You fronted it for others',
-              signed(s.groupOwedToYou, plus: false)),
-          line('Groups, you owe', 'Others paid your share',
-              signed(s.groupYouOwe, plus: true)),
+          line(
+            'Groups, owed to you',
+            'You fronted it for others',
+            signed(s.groupOwedToYou, plus: false),
+          ),
+          line(
+            'Groups, you owe',
+            'Others paid your share',
+            signed(s.groupYouOwe, plus: true),
+          ),
         ],
         const Padding(
           padding: EdgeInsets.symmetric(vertical: AppSpacing.xs),
@@ -321,14 +406,16 @@ class _Breakdown extends ConsumerWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text('Available',
-                      style: AppTextStyles.title.copyWith(color: p.label)),
+                  child: Text(
+                    'Available',
+                    style: AppTextStyles.title.copyWith(color: p.label),
+                  ),
                 ),
                 Text(
                   hidden
                       ? kHiddenAmountMask
                       : (s.availableBalance < 0 ? '− ' : '') +
-                          formatMoney(s.availableBalance.abs(), currency),
+                            formatMoney(s.availableBalance.abs(), currency),
                   style: AppTextStyles.title.copyWith(color: p.label),
                 ),
               ],

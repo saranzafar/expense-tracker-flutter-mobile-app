@@ -20,6 +20,7 @@ import '../../backup/data/backup_prefs.dart';
 import '../../backup/data/google_auth.dart';
 import '../../backup/ui/backup_page.dart';
 import '../../groups/data/group_providers.dart';
+import '../../cat/ui/cat_settings_section.dart';
 import '../../shared/app_dialogs.dart';
 import '../../shared/app_list_row.dart';
 import '../../shared/category_glyph.dart';
@@ -28,7 +29,11 @@ import '../../shared/grouped_section.dart';
 import '../../shared/island/island.dart';
 import '../../shared/large_title_scaffold.dart';
 import '../../shared/monogram_avatar.dart';
+import '../../notifications/ui/reminders_section.dart';
+import '../../../data/recycle_bin.dart';
 import 'categories_page.dart';
+import 'features_section.dart';
+import 'recycle_bin_page.dart';
 
 /// Settings, pushed from the avatar on Home's header.
 ///
@@ -56,7 +61,13 @@ class SettingsPage extends ConsumerWidget {
             _gap,
             const _AppearanceSection(),
             _gap,
+            const CatCompanionSection(),
+            _gap,
             const _MoneySection(),
+            _gap,
+            const RemindersSection(),
+            _gap,
+            const FeaturesSection(),
             if (groupsOn) ...[
               _gap,
               // The account feature owns the rows (remembered accounts, switch,
@@ -214,7 +225,10 @@ class _ProfileCard extends ConsumerWidget {
 const double _kProfileAvatar = 56;
 
 String _backupStatus(BackupPrefs prefs, {required bool connected}) {
-  if (!connected || !prefs.enabled) return 'Backup off';
+  if (!prefs.enabled) return 'Backup off';
+  // On, but Drive is not linked on this phone: Home shows the Reconnect card,
+  // so say the same thing here instead of "off".
+  if (!connected) return 'Backup paused';
   final last = prefs.lastBackupAt;
   return last == null ? 'Not backed up yet' : 'Backup ${_relative(last)}';
 }
@@ -439,6 +453,7 @@ class _MoneySection extends ConsumerWidget {
     final count = ref.watch(
       categoriesProvider.select((c) => c.valueOrNull?.length ?? 0),
     );
+    final binCount = ref.watch(trashCountProvider).valueOrNull ?? 0;
     return GroupedSection(
       header: 'Money',
       children: [
@@ -450,6 +465,15 @@ class _MoneySection extends ConsumerWidget {
               : '$count ${count == 1 ? 'category' : 'categories'}',
           showChevron: true,
           onTap: () => AppRoute.push<void>(context, const CategoriesPage()),
+        ),
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.delete),
+          title: 'Recycle bin',
+          detail: binCount == 0
+              ? 'Deleted items wait here for 30 days'
+              : '$binCount ${binCount == 1 ? 'item' : 'items'} · kept 30 days',
+          showChevron: true,
+          onTap: () => AppRoute.push<void>(context, const RecycleBinPage()),
         ),
       ],
     );
@@ -467,13 +491,16 @@ class _BackupSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final google = ref.watch(googleAuthProvider);
     final prefs = ref.watch(backupPrefsProvider);
-    final connected = google != null;
+    final status = ref.watch(driveStatusProvider);
+    final connected = google != null && status == DriveStatus.connected;
     final on = connected && prefs.enabled;
     final last = prefs.lastBackupAt;
 
     void open() => AppRoute.push<void>(context, const BackupPage());
 
-    final detail = !connected
+    final detail = status == DriveStatus.needsReconnect
+        ? 'Google Drive · reconnect needed'
+        : !connected
         ? 'Google Drive · not connected'
         : !prefs.enabled
         ? 'Auto-backup off'
@@ -561,7 +588,7 @@ class _SessionSectionState extends ConsumerState<_SessionSection> {
     try {
       await body();
       AppHaptics.success();
-      island.showInfo(AppIcons.personOff, done);
+      island.showNeutral(AppIcons.personOff, done);
     } on AccountException catch (e) {
       AppHaptics.warning();
       if (mounted) {
@@ -741,7 +768,7 @@ Future<void> _loadDemoData(BuildContext context, WidgetRef ref) async {
     final summary = await DevSeed.load(ref.read(databaseProvider));
     island.showSaved('Demo data loaded', subtitle: summary);
   } catch (e) {
-    island.showInfo(AppIcons.errorOutline, 'Seeding failed: $e');
+    island.showError(AppIcons.errorOutline, 'Seeding failed: $e');
   }
 }
 
@@ -759,8 +786,8 @@ Future<void> _clearAllData(BuildContext context, WidgetRef ref) async {
   final island = ref.read(islandProvider.notifier);
   try {
     await DevSeed.clear(ref.read(databaseProvider));
-    island.showInfo(AppIcons.deleteSweep, 'All data cleared');
+    island.showNeutral(AppIcons.deleteSweep, 'All data cleared');
   } catch (e) {
-    island.showInfo(AppIcons.errorOutline, 'Clear failed: $e');
+    island.showError(AppIcons.errorOutline, 'Clear failed: $e');
   }
 }

@@ -70,6 +70,7 @@ abstract final class AppIcons {
   static const lock = Icons.lock_rounded;
   static const visible = Icons.visibility_rounded;
   static const hidden = Icons.visibility_off_rounded;
+  static const pets = Icons.pets_rounded;
   // ── Added by the token pass ─────────────────────────────────────────────
   static const lockOpen = Icons.lock_open_rounded;
   static const checkCircleOutline = Icons.check_circle_outline_rounded;
@@ -90,6 +91,10 @@ abstract final class AppIcons {
   static const errorOutline = Icons.error_outline_rounded;
   static const cloudDownload = Icons.cloud_download_rounded;
   static const cloudUpload = Icons.cloud_upload_rounded;
+  // Local backup file: export, import, restore the previous copy.
+  static const fileExport = Icons.file_upload_rounded;
+  static const fileImport = Icons.file_download_rounded;
+  static const history = Icons.history_rounded;
   static const lockOutline = Icons.lock_outline_rounded;
   static const code = Icons.code_rounded;
   static const workOutline = Icons.work_outline_rounded;
@@ -106,6 +111,8 @@ abstract final class AppIcons {
   static const qrScanner = Icons.qr_code_scanner_rounded;
   static const copy = Icons.content_copy_rounded;
   static const share = Icons.share_rounded;
+  static const report = Icons.assessment_rounded;
+  static const pdf = Icons.picture_as_pdf_rounded;
   static const swap = Icons.swap_horiz_rounded;
   static const arrowForward = Icons.arrow_forward_rounded;
   static const leave = Icons.logout_rounded;
@@ -116,6 +123,8 @@ abstract final class AppIcons {
   /// Money you owe.
   static const youOwe = Icons.call_made_rounded;
   static const receipt = Icons.receipt_rounded;
+  static const notifications = Icons.notifications_rounded;
+  static const clock = Icons.schedule_rounded;
   static const backspace = Icons.backspace_rounded;
 }
 

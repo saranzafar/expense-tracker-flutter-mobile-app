@@ -61,22 +61,22 @@ const List<FontFeature> _kTabular = [FontFeature.tabularFigures()];
 const String kAppFontFamily = 'Inter';
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  BRAND — the lime is identity, not a UI colour.
+//  BRAND — mint (r4, palette #10 "Graphite + mint").
 // ═══════════════════════════════════════════════════════════════════════════
 
 class AppBrand {
-  /// The lime. Used ONLY on the dock "+" and the onboarding mark / app icon.
-  /// It is not a text, chip, toggle, selection, progress or chart colour: as
-  /// text on white it is ~1.4:1, and as a meaning it would compete with green
-  /// (money coming to you).
-  static const green = Color(0xFFA4F133);
+  /// The mint, per theme. It is the dock "+", the onboarding mark and the
+  /// primary fill. As TEXT on white it is ~1.6:1, so text uses
+  /// `AppPalette.accentText`, never this.
+  static const mintLight = Color(0xFF41DFAD);
+  static const mintDark = Color(0xFF49E4B3);
 
-  /// The glyph on the lime. 11.5:1 on [green].
-  static const onGreen = Color(0xFF1B2600);
+  /// The glyph on the mint. ≥ 7:1 on both [mintLight] and [mintDark].
+  static const onMint = Color(0xFF002116);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  THE DIAL — r3: monochrome plus two meanings.
+//  THE DIAL — r4: graphite neutrals, one mint accent, two money meanings.
 //
 //  Every colour in the app is one of these values. To re-tune a theme, edit
 //  here and nowhere else.
@@ -126,6 +126,43 @@ class DarkTuning {
   static const Color positive = Color(0xFF5FCB8A);
   static const Color negative = Color(0xFFFF7B6B);
 
+  /// The accent (r4): primary fills, selection, toggles. Dark text sits on it.
+  static const Color primary = Color(0xFF49E4B3);
+  static const Color onPrimary = Color(0xFF002116);
+
+  /// The accent as text or a thin mark on a card (4.5:1+).
+  static const Color accentText = Color(0xFF41DFAD);
+  static const Color primaryContainer = Color(0xFF004230);
+  static const Color onPrimaryContainer = Color(0xFFC3F3DD);
+
+  /// Calm "meaning" tones for the island and notices: soft violet = info,
+  /// soft amber = warning. Errors use [negative]; success uses [primary].
+  static const Color info = Color(0xFFBBA9F7);
+  static const Color warning = Color(0xFFF0C070);
+
+  /// Five steps of the accent hue, lightest first (the lightest reads as the
+  /// emphasis against a dark card).
+  static const List<Color> chartRamp = [
+    Color(0xFF59EDBB),
+    Color(0xFF24C799),
+    Color(0xFF00A47C),
+    Color(0xFF008261),
+    Color(0xFF00664C),
+  ];
+
+  /// Eight category hues, none green (green means money). Order is stable:
+  /// `core/category_hues.dart` maps a category name to an index.
+  static const List<Color> categoryHues = [
+    Color(0xFFFFAF74), // orange
+    Color(0xFFFFA3E6), // pink
+    Color(0xFF6ACBFF), // blue
+    Color(0xFFA3C1FF), // indigo
+    Color(0xFF35D5DA), // teal
+    Color(0xFFCBB5FF), // violet
+    Color(0xFFD9C141), // olive
+    Color(0xFFF5B63D), // gold
+  ];
+
   static const double scrimAlpha = 0.62;
 
   /// No shadows in dark: depth comes from the surface ramp.
@@ -154,6 +191,34 @@ class LightTuning {
   static const Color positive = Color(0xFF1A7340);
   static const Color negative = Color(0xFFC23A2B);
 
+  static const Color primary = Color(0xFF41DFAD);
+  static const Color onPrimary = Color(0xFF002116);
+  static const Color accentText = Color(0xFF006C50);
+  static const Color primaryContainer = Color(0xFF93FCD3);
+  static const Color onPrimaryContainer = Color(0xFF002A1D);
+  static const Color info = Color(0xFF6040C0);
+  static const Color warning = Color(0xFF875900);
+
+  /// Darkest first.
+  static const List<Color> chartRamp = [
+    Color(0xFF004C38),
+    Color(0xFF007154),
+    Color(0xFF009973),
+    Color(0xFF16C294),
+    Color(0xFF56EAB9),
+  ];
+
+  static const List<Color> categoryHues = [
+    Color(0xFF9B4F00), // orange
+    Color(0xFF9F3C8C), // pink
+    Color(0xFF006B91), // blue
+    Color(0xFF0260C7), // indigo
+    Color(0xFF006F72), // teal
+    Color(0xFF704DC1), // violet
+    Color(0xFF726300), // olive
+    Color(0xFF845C00), // gold
+  ];
+
   static const double scrimAlpha = 0.38;
 
   /// The one card shadow: 0 1px 2px rgba(28,28,30,.04). Light only.
@@ -166,11 +231,12 @@ class LightTuning {
 
 /// Every colour in the app, read from [DarkTuning] / [LightTuning].
 ///
-/// The rule it encodes: the app is ink on neutral surfaces, and colour appears
-/// only when it means something. [positive] is money coming to the user;
-/// [negative] is money they owe, lateness, or destruction. Ordinary expenses
-/// are [label] with a minus sign. Selection, toggles, links, sync status,
-/// progress and charts are shades of ink. [brand] is the dock "+" only.
+/// The rule it encodes (r4): graphite neutrals, one mint accent, two money
+/// meanings. [positive] is money coming to the user; [negative] is money they
+/// owe, lateness, or destruction. Ordinary expenses are [label] with a minus
+/// sign. Selection, toggles, primary buttons and progress use the accent
+/// ([primary] / [accentText]); category tiles use [categoryHues]. Income always
+/// carries a "+" and an arrow, so green never works alone.
 ///
 /// A [ThemeExtension] rather than a plain class so the whole palette gets
 /// `lerp()` — without it the custom colours snap at the midpoint of a
@@ -191,6 +257,15 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.positive,
     required this.negative,
     required this.onNegative,
+    required this.primary,
+    required this.onPrimary,
+    required this.accentText,
+    required this.primaryContainer,
+    required this.onPrimaryContainer,
+    required this.info,
+    required this.warning,
+    required this.chartRamp,
+    required this.categoryHues,
     required this.brand,
     required this.onBrand,
     required this.barFill,
@@ -223,8 +298,29 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// [onNegative] on it.
   final Color negative, onNegative;
 
-  /// The lime and the glyph on it. Only for the dock "+" and the onboarding
-  /// mark.
+  /// The accent: primary buttons, selected chips, toggles, progress. Text on
+  /// it is [onPrimary]. Never use [primary] itself for text on a card; use
+  /// [accentText].
+  final Color primary, onPrimary;
+
+  /// The accent as text, an icon or a thin mark on card, canvas and fill.
+  final Color accentText;
+
+  /// A quiet accent surface (done states, hero tint) and the text on it.
+  final Color primaryContainer, onPrimaryContainer;
+
+  /// Calm meaning tones beside [positive] / [negative]: soft violet for
+  /// information, soft amber for warnings and offline.
+  final Color info, warning;
+
+  /// Five accent-hue steps for charts. Light runs dark to light, dark runs
+  /// light to dark, so index 0 is always the emphasis.
+  final List<Color> chartRamp;
+
+  /// Eight category hues (see core/category_hues.dart for the mapping).
+  final List<Color> categoryHues;
+
+  /// The mint and the glyph on it: the dock "+" and the onboarding mark.
   final Color brand, onBrand;
 
   /// Glass chrome tint and edge (see core/glass.dart).
@@ -251,6 +347,17 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// The selected bubble of a segmented control (see
   /// [DarkTuning.segmentBubble]). Light keeps a white card on the grey track.
   Color get segmentBubble => isDark ? DarkTuning.segmentBubble : card;
+
+  /// The hero card: the card colour with a breath of the accent, so the one
+  /// number that matters sits on a faintly mint surface. Opaque (blended
+  /// here), so text contrast is a fixed number, asserted in
+  /// palette_contrast_test.
+  Color get heroTint => Color.alphaBlend(
+      primary.withValues(alpha: isDark ? 0.10 : 0.14), card);
+
+  /// A category tile's fill: [hue] at a low alpha over the card. Opaque.
+  Color categoryTint(Color hue) =>
+      Color.alphaBlend(hue.withValues(alpha: isDark ? 0.18 : 0.12), card);
 
   /// Cards get one restrained shadow in light, none in dark.
   List<BoxShadow> get softShadow => isDark
@@ -285,8 +392,17 @@ class AppPalette extends ThemeExtension<AppPalette> {
         negative: DarkTuning.negative,
         // The dark negative is light: white on it is ~2.5:1, the canvas ~7.8:1.
         onNegative: DarkTuning.canvas,
-        brand: AppBrand.green,
-        onBrand: AppBrand.onGreen,
+        primary: DarkTuning.primary,
+        onPrimary: DarkTuning.onPrimary,
+        accentText: DarkTuning.accentText,
+        primaryContainer: DarkTuning.primaryContainer,
+        onPrimaryContainer: DarkTuning.onPrimaryContainer,
+        info: DarkTuning.info,
+        warning: DarkTuning.warning,
+        chartRamp: DarkTuning.chartRamp,
+        categoryHues: DarkTuning.categoryHues,
+        brand: AppBrand.mintDark,
+        onBrand: AppBrand.onMint,
         barFill: DarkTuning.raised.withValues(alpha: 0.72),
         barBorder: Colors.white.withValues(alpha: 0.10),
         scrim: Colors.black.withValues(alpha: DarkTuning.scrimAlpha),
@@ -307,8 +423,17 @@ class AppPalette extends ThemeExtension<AppPalette> {
       positive: LightTuning.positive,
       negative: LightTuning.negative,
       onNegative: Colors.white,
-      brand: AppBrand.green,
-      onBrand: AppBrand.onGreen,
+      primary: LightTuning.primary,
+      onPrimary: LightTuning.onPrimary,
+      accentText: LightTuning.accentText,
+      primaryContainer: LightTuning.primaryContainer,
+      onPrimaryContainer: LightTuning.onPrimaryContainer,
+      info: LightTuning.info,
+      warning: LightTuning.warning,
+      chartRamp: LightTuning.chartRamp,
+      categoryHues: LightTuning.categoryHues,
+      brand: AppBrand.mintLight,
+      onBrand: AppBrand.onMint,
       barFill: Colors.white.withValues(alpha: 0.88),
       barBorder: LightTuning.hairline,
       scrim: Colors.black.withValues(alpha: LightTuning.scrimAlpha),
@@ -331,6 +456,15 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? positive,
     Color? negative,
     Color? onNegative,
+    Color? primary,
+    Color? onPrimary,
+    Color? accentText,
+    Color? primaryContainer,
+    Color? onPrimaryContainer,
+    Color? info,
+    Color? warning,
+    List<Color>? chartRamp,
+    List<Color>? categoryHues,
     Color? brand,
     Color? onBrand,
     Color? barFill,
@@ -352,6 +486,15 @@ class AppPalette extends ThemeExtension<AppPalette> {
         positive: positive ?? this.positive,
         negative: negative ?? this.negative,
         onNegative: onNegative ?? this.onNegative,
+        primary: primary ?? this.primary,
+        onPrimary: onPrimary ?? this.onPrimary,
+        accentText: accentText ?? this.accentText,
+        primaryContainer: primaryContainer ?? this.primaryContainer,
+        onPrimaryContainer: onPrimaryContainer ?? this.onPrimaryContainer,
+        info: info ?? this.info,
+        warning: warning ?? this.warning,
+        chartRamp: chartRamp ?? this.chartRamp,
+        categoryHues: categoryHues ?? this.categoryHues,
         brand: brand ?? this.brand,
         onBrand: onBrand ?? this.onBrand,
         barFill: barFill ?? this.barFill,
@@ -378,6 +521,21 @@ class AppPalette extends ThemeExtension<AppPalette> {
       positive: c(positive, other.positive),
       negative: c(negative, other.negative),
       onNegative: c(onNegative, other.onNegative),
+      primary: c(primary, other.primary),
+      onPrimary: c(onPrimary, other.onPrimary),
+      accentText: c(accentText, other.accentText),
+      primaryContainer: c(primaryContainer, other.primaryContainer),
+      onPrimaryContainer: c(onPrimaryContainer, other.onPrimaryContainer),
+      info: c(info, other.info),
+      warning: c(warning, other.warning),
+      chartRamp: [
+        for (var i = 0; i < chartRamp.length; i++)
+          c(chartRamp[i], other.chartRamp[i])
+      ],
+      categoryHues: [
+        for (var i = 0; i < categoryHues.length; i++)
+          c(categoryHues[i], other.categoryHues[i])
+      ],
       brand: c(brand, other.brand),
       onBrand: c(onBrand, other.onBrand),
       barFill: c(barFill, other.barFill),
@@ -416,8 +574,6 @@ extension AppColorsX on BuildContext {
 
 /// Constants that must not follow the theme. Prefer `context.palette`.
 class AppColors {
-  static const green = AppBrand.green;
-
   /// A QR code is printed matter: dark modules on a white quiet zone in both
   /// themes, or scanners struggle.
   static const ink = LightTuning.label;
@@ -440,8 +596,7 @@ ThemeData _buildTheme(Brightness b) {
 
   // Material's own surfaces (dialogs, menus, snackbars) are pinned to the
   // palette; otherwise seed-generated roles drift away from it and there are
-  // two sources of truth again. Primary and secondary are ink, never the lime:
-  // a Material default reaching for "secondary" must not bring lime back.
+  // two sources of truth again. Primary and secondary are the mint accent.
   final scheme = ColorScheme.fromSeed(
     seedColor: p.label,
     brightness: b,
@@ -453,10 +608,12 @@ ThemeData _buildTheme(Brightness b) {
     onSurfaceVariant: p.labelSecondary,
     outline: p.labelTertiary,
     outlineVariant: p.hairline,
-    primary: p.label,
-    onPrimary: p.onLabel,
-    secondary: p.label,
-    onSecondary: p.onLabel,
+    primary: p.primary,
+    onPrimary: p.onPrimary,
+    primaryContainer: p.primaryContainer,
+    onPrimaryContainer: p.onPrimaryContainer,
+    secondary: p.primary,
+    onSecondary: p.onPrimary,
     secondaryContainer: p.fill,
     onSecondaryContainer: p.label,
     error: p.negative,
@@ -491,7 +648,7 @@ ThemeData _buildTheme(Brightness b) {
       ),
       margin: EdgeInsets.zero,
     ),
-    // Primary = ink fill with card-coloured text.
+    // Primary = mint fill with dark-green text.
     //
     // Disabled = fill with tertiary text, ringed in tertiary. The fill alone
     // is within ~1.1:1 of `raised` (and of white cards in light), so a
@@ -500,8 +657,8 @@ ThemeData _buildTheme(Brightness b) {
     // raised and fill in both themes; locked by palette_contrast_test).
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: p.label,
-        foregroundColor: p.onLabel,
+        backgroundColor: p.primary,
+        foregroundColor: p.onPrimary,
         disabledBackgroundColor: p.fill,
         disabledForegroundColor: p.labelTertiary,
         minimumSize: const Size.fromHeight(52),
@@ -532,23 +689,29 @@ ThemeData _buildTheme(Brightness b) {
       style:
           TextButton.styleFrom(foregroundColor: p.label, textStyle: buttonText),
     ),
-    // Toggles are ink, never green: green means money coming to you.
+    // Toggles use the accent. Money green and the mint are 15° apart, so no
+    // toggle ever sits beside an amount without a sign and an arrow.
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? p.onLabel : p.labelSecondary),
+          s.contains(WidgetState.selected) ? p.onPrimary : p.labelSecondary),
       trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? p.label : p.fill),
+          (s) => s.contains(WidgetState.selected) ? p.primary : p.fill),
       trackOutlineColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? p.label : p.hairline),
+          (s) => s.contains(WidgetState.selected) ? p.primary : p.hairline),
+    ),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: p.accentText,
+      selectionColor: p.primary.withValues(alpha: 0.35),
+      selectionHandleColor: p.accentText,
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
-      color: p.label,
+      color: p.accentText,
       linearTrackColor: p.fill,
       circularTrackColor: Colors.transparent,
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: p.label,
-      foregroundColor: p.onLabel,
+      backgroundColor: p.primary,
+      foregroundColor: p.onPrimary,
       elevation: 0,
       shape: const CircleBorder(),
     ),
@@ -564,7 +727,7 @@ ThemeData _buildTheme(Brightness b) {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.inner),
-        borderSide: BorderSide(color: p.label, width: 1.5),
+        borderSide: BorderSide(color: p.accentText, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadii.inner),

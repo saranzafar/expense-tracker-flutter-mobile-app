@@ -15,14 +15,21 @@ import '../../../core/widgets/rolling_money.dart';
 import '../../../core/widgets/swipe_action_row.dart';
 import '../../../data/activity_filter.dart';
 import '../../../data/database.dart';
+import '../../../data/filters.dart';
 import '../../../data/providers.dart';
+import '../../../data/screen_common.dart';
 import '../../../data/settings_repo.dart';
 import '../../../shell/home_shell.dart';
 import '../../groups/ui/group_detail_page.dart';
 import '../../search/data/search_providers.dart';
 import '../../search/ui/searchable_app_bar.dart';
+import '../../reports/data/report_loaders.dart';
+import '../../reports/ui/report_sheet.dart';
+import '../../shared/bin_restore.dart';
 import '../../shared/category_filter_sheet.dart';
 import '../../shared/empty_state.dart';
+import '../../shared/filters/filter_drawer.dart';
+import '../../shared/filters/filter_widgets.dart';
 import '../../shared/grouped_section.dart';
 import '../../shared/island/island.dart';
 import '../../shared/large_title_scaffold.dart';
@@ -35,12 +42,14 @@ import '../widgets/record_tile.dart';
 import 'add_record_sheet.dart';
 import 'record_form_page.dart';
 
-/// The inline panel the filter toolbar has open, if any.
-enum _Panel { range, type, category, sort }
+/// The inline panel the filter toolbar has open, if any. Date and type are the
+/// two quick ones; everything else lives in the filter drawer.
+enum _Panel { range, type }
 
-/// The Activity tab: every income and expense, filtered by a toolbar of chips
-/// (date range, type, category, sort) whose panels open inline, a summary
-/// strip, and rows grouped under sticky day headers.
+/// The Activity tab: income, expense and (opt-in) loan rows, filtered by a
+/// toolbar (a Filters chip that opens the shared drawer, plus date range and
+/// type panels that open inline), a summary strip, and rows grouped under
+/// sticky day headers.
 ///
 /// **Opening it filtered.** Two ways, same [ActivityFilter] value:
 ///  * as the shell tab — `ref.read(activityFilterProvider.notifier)
@@ -94,6 +103,10 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
   /// category filter. Passed to keys through [categoryKey], which sorts.
   Set<String> _categoryIds = {};
   RecordSort _sort = RecordSort.newest;
+
+  /// Inclusive amount bounds in minor units, or null.
+  int? _minAmount;
+  int? _maxAmount;
   _Panel? _panel;
 
   /// Bumped when a committed swipe turns out to be refused, so the collapsed
@@ -184,7 +197,11 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     }
   }
 
-  bool get _narrowed => _filter != RecordsFilter.all || _categoryIds.isNotEmpty;
+  bool get _narrowed =>
+      _filter != RecordsFilter.all ||
+      _categoryIds.isNotEmpty ||
+      _minAmount != null ||
+      _maxAmount != null;
 
   void _togglePanel(_Panel p) =>
       setState(() => _panel = _panel == p ? null : p);
@@ -197,7 +214,147 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     limit: _limit,
     query: _query,
     sort: _sort,
+    minAmountMinor: _minAmount,
+    maxAmountMinor: _maxAmount,
   );
+
+  // ── Filter drawer and report ───────────────────────────────────────────────
+
+  /// What the filters are now, as the drawer's value.
+  ActivityFilters _filters() => ActivityFilters(
+    types: _filter,
+    range: _range,
+    categoryIds: _categoryIds,
+    minAmountMinor: _minAmount,
+    maxAmountMinor: _maxAmount,
+    sort: _sort,
+  );
+
+  /// What "Reset" returns to: the page as it opens.
+  ActivityFilters _defaults() =>
+      ActivityFilters(types: RecordsFilter.all, range: _defaultRange);
+
+  Future<void> _openFilters() async {
+    final currency = ref.read(currencyProvider);
+    final now = ref.read(clockProvider)();
+    final result = await showFilterDrawer<ActivityFilters>(
+      context,
+      title: 'Filters',
+      initial: _filters(),
+      reset: _defaults(),
+      finalize: (f) {
+        final (lo, hi) = normalizeAmountRange(
+          f.minAmountMinor,
+          f.maxAmountMinor,
+        );
+        return f.copyWith(minAmountMinor: lo, maxAmountMinor: hi);
+      },
+      sections: (context, d, set) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilterSection(
+            title: 'Date',
+            child: DateRangeSection(
+              value: d.range,
+              now: now,
+              onChanged: (r) => set(d.copyWith(range: r)),
+            ),
+          ),
+          FilterSection(
+            title: 'Type',
+            child: MultiChoiceChips<RecordType>(
+              options: const [
+                ('Expenses', RecordType.expense),
+                ('Income', RecordType.income),
+                ('Loans given', RecordType.loanGiven),
+                ('Loans taken', RecordType.loanTaken),
+              ],
+              selected: d.types.types,
+              onChanged: (s) {
+                // At least one type stays on: an empty set would mean "no
+                // filter" to the query, the opposite of what was tapped.
+                if (s.isEmpty) return;
+                // The default shows Expenses and Income both lit. Tapping one
+                // of them means "just this", not "drop this": a plain toggle
+                // would turn the tapped type off and keep the other.
+                if (d.types == RecordsFilter.all && s.length == 1) {
+                  set(
+                    d.copyWith(
+                      types: RecordsFilter({
+                        ...RecordsFilter.all.types.difference(s),
+                      }),
+                    ),
+                  );
+                  return;
+                }
+                set(d.copyWith(types: RecordsFilter(s)));
+              },
+            ),
+          ),
+          CategoryFilterSection(
+            selected: d.categoryIds.toSet(),
+            hint: 'e.g. Food, Transport',
+            onChanged: (ids) => set(d.copyWith(categoryIds: ids)),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          FilterSection(
+            title: 'Amount',
+            child: AmountRangeSection(
+              currency: currency,
+              min: d.minAmountMinor,
+              max: d.maxAmountMinor,
+              onChanged: (lo, hi) =>
+                  set(d.copyWith(minAmountMinor: lo, maxAmountMinor: hi)),
+            ),
+          ),
+          FilterSection(
+            title: 'Sort',
+            child: ChoiceChips<RecordSort>(
+              options: const [
+                ('Newest', RecordSort.newest),
+                ('Oldest', RecordSort.oldest),
+                ('Largest', RecordSort.largest),
+                ('Smallest', RecordSort.smallest),
+                ('Due date', RecordSort.dueDate),
+              ],
+              value: d.sort,
+              onChanged: (s) => set(d.copyWith(sort: s)),
+            ),
+          ),
+          Text(
+            'Due date puts open loans with a due date first, soonest on top. '
+            'Turn on a loan type to see them here.',
+            style: AppTextStyles.caption.copyWith(
+              color: context.palette.labelSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !mounted) return;
+    _update(() {
+      _filter = result.types;
+      _range = result.range;
+      _categoryIds = result.categoryIds.toSet();
+      _minAmount = result.minAmountMinor;
+      _maxAmount = result.maxAmountMinor;
+      _sort = result.sort;
+      _panel = null;
+    });
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+  }
+
+  void _openReport() {
+    final filters = _filters();
+    final query = _query;
+    final now = ref.read(clockProvider)();
+    showReportSheet(
+      context,
+      title: 'Activity report',
+      load: (ref) =>
+          loadActivityReport(ref, filters: filters, query: query, now: now),
+    );
+  }
 
   // ── Row actions ────────────────────────────────────────────────────────────
 
@@ -218,13 +375,14 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     final db = ref.read(databaseProvider);
     final island = ref.read(islandProvider.notifier);
     try {
-      final snap = await db.deleteRecordForUndo(r.id);
-      if (snap == null) return;
+      final binId = await db.deleteRecord(r.id);
+      if (binId == null) return;
       // The undo closes over the database, not this State: it still works if
-      // the user has switched tabs in the 5s window.
+      // the user has switched tabs in the 5s window. It restores from the
+      // bin, so the item stays recoverable after the pill is gone.
       island.showUndo(
-        'Deleted · ${_nameOf(r)}',
-        () => db.restoreDeletedRecord(snap),
+        'Moved to bin · ${_nameOf(r)}',
+        () => restoreBinnedWithFeedback(db, island, binId),
       );
     } on GroupMirrorLockedException {
       // Became a mirror between the swipe and the delete (a sync landed).
@@ -238,7 +396,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     final db = ref.read(databaseProvider);
     final island = ref.read(islandProvider.notifier);
     final id = await db.duplicateRecord(r, at: DateTime.now());
-    island.showUndo('Duplicated · ${_nameOf(r)}', () => db.deleteRecord(id));
+    island.showUndo('Duplicated · ${_nameOf(r)}', () => db.deleteRecord(id, bin: false));
   }
 
   void _openInGroup(RecordRow r) {
@@ -332,6 +490,8 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
           range: _range,
           categoryIds: categoryKey(_categoryIds),
           query: _query,
+          minAmountMinor: _minAmount,
+          maxAmountMinor: _maxAmount,
         ),
       ),
     );
@@ -413,31 +573,28 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
       ? 'Expenses'
       : _filter == RecordsFilter.incomeOnly
       ? 'Income'
-      : 'All types';
+      : _filter == RecordsFilter.all
+      ? 'All types'
+      : 'Custom types';
 
-  String _categoryLabel(String? singleName) {
-    if (_categoryIds.isEmpty) return 'Category';
-    if (_categoryIds.length > 1) return '${_categoryIds.length} categories';
-    return singleName ?? '1 category';
-  }
-
-  String _sortLabel() => switch (_sort) {
-    RecordSort.newest => 'Newest',
-    RecordSort.oldest => 'Oldest',
-    RecordSort.largest => 'Largest',
+  /// The header over a list that is not in date order (amount or due date).
+  String _flatHeader() => switch (_sort) {
+    RecordSort.largest => 'Largest first',
+    RecordSort.smallest => 'Smallest first',
+    RecordSort.dueDate => 'Due date first',
+    _ => '',
   };
 
+  /// Newest and oldest read as days; every other order cuts across days.
+  bool get _byDay => _sort == RecordSort.newest || _sort == RecordSort.oldest;
+
   Widget _toolbar(BuildContext context) {
-    // Only the one name the Category chip shows: watching the whole map would
-    // rebuild the page (list, summary) on any category edit.
-    final ids = _categoryIds;
-    final singleName = ref.watch(
-      categoryMapProvider.select(
-        (m) => ids.length == 1 ? m[ids.first]?.name : null,
-      ),
-    );
     final now = DateTime.now();
     final chips = [
+      FiltersChip(
+        count: _filters().activeCountVs(_defaults()),
+        onTap: _openFilters,
+      ),
       _ToolbarChip(
         name: 'Date range',
         label: activityRangeLabel(_range, now),
@@ -454,20 +611,7 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
         open: _panel == _Panel.type,
         onTap: () => _togglePanel(_Panel.type),
       ),
-      _ToolbarChip(
-        name: 'Category',
-        label: _categoryLabel(singleName),
-        active: _categoryIds.isNotEmpty,
-        open: _panel == _Panel.category,
-        onTap: () => _togglePanel(_Panel.category),
-      ),
-      _ToolbarChip(
-        name: 'Sort',
-        label: _sortLabel(),
-        active: _sort != RecordSort.newest,
-        open: _panel == _Panel.sort,
-        onTap: () => _togglePanel(_Panel.sort),
-      ),
+      ReportChip(onTap: _openReport),
     ];
     return SizedBox(
       height: MediaQuery.textScalerOf(context).scale(AppSpacing.tapTarget),
@@ -566,29 +710,6 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
               }),
             ),
         ]);
-      case _Panel.category:
-        // Multi-select, so the panel stays open while picking.
-        return CategoryFilterSection(
-          selected: _categoryIds,
-          hint: 'e.g. Food, Transport',
-          onChanged: (ids) => _update(() => _categoryIds = ids),
-        );
-      case _Panel.sort:
-        return _choices([
-          for (final (label, s) in const [
-            ('Newest first', RecordSort.newest),
-            ('Oldest first', RecordSort.oldest),
-            ('Largest first', RecordSort.largest),
-          ])
-            (
-              label,
-              _sort == s,
-              () => _update(() {
-                _sort = s;
-                _panel = null;
-              }),
-            ),
-        ]);
     }
   }
 
@@ -613,18 +734,19 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
         AppSpacing.sm;
 
     final sections = <Widget>[];
-    if (_sort == RecordSort.largest) {
-      // Amount order cuts across days, so one section without day headers.
+    if (!_byDay) {
+      // Amount and due-date order cut across days, so one section without day
+      // headers.
       sections.add(
-        const SliverToBoxAdapter(
+        SliverToBoxAdapter(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(
+            padding: const EdgeInsets.fromLTRB(
               AppSpacing.xl,
               AppSpacing.lg,
               AppSpacing.xl,
               AppSpacing.sm,
             ),
-            child: SectionHeader('Largest first'),
+            child: SectionHeader(_flatHeader()),
           ),
         ),
       );
@@ -799,6 +921,8 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
     void clearFilters() => _update(() {
       _filter = RecordsFilter.all;
       _categoryIds = {};
+      _minAmount = null;
+      _maxAmount = null;
     });
 
     if (_query != null) {

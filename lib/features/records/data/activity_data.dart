@@ -22,9 +22,16 @@ import '../../../data/providers.dart';
 /// What [ActivityRecordOps.deleteRecordForUndo] removed: the record and, for a
 /// project-payment income, the payment row `deleteRecord` dropped with it.
 class DeletedRecord {
-  const DeletedRecord({required this.record, this.payment});
+  const DeletedRecord({
+    required this.record,
+    this.payment,
+    this.loanPayments = const [],
+  });
   final RecordRow record;
   final ProjectPaymentRow? payment;
+
+  /// A loan's instalments, which go with it.
+  final List<LoanPayment> loanPayments;
 }
 
 /// The group side of a mirrored record (my share of a group expense).
@@ -50,8 +57,9 @@ extension ActivityRecordOps on AppDatabase {
   /// [GroupMirrorLockedException] for a group mirror, exactly like
   /// `deleteRecord`.
   ///
-  /// Loan instalments are not touched by `deleteRecord` (they key on the
-  /// loan id), so restoring the loan row with its id re-attaches them.
+  /// This is the in-memory path and does **not** write the recycle bin; the
+  /// app's own deletes use `deleteRecord` (binned) and `restoreFromBin`.
+  /// A loan's instalments go with it and come back in [restoreDeletedRecord].
   Future<DeletedRecord?> deleteRecordForUndo(String id) =>
       transaction(() async {
         final row = await (select(
@@ -64,8 +72,15 @@ extension ActivityRecordOps on AppDatabase {
             : await (select(
                 projectPayments,
               )..where((p) => p.id.equals(pid))).getSingleOrNull();
-        await deleteRecord(id);
-        return DeletedRecord(record: row, payment: payment);
+        final instalments = await (select(
+          loanPayments,
+        )..where((p) => p.loanId.equals(id))).get();
+        await deleteRecord(id, bin: false);
+        return DeletedRecord(
+          record: row,
+          payment: payment,
+          loanPayments: instalments,
+        );
       });
 
   /// Undo for [deleteRecordForUndo]: re-inserts the record with its original
@@ -87,6 +102,9 @@ extension ActivityRecordOps on AppDatabase {
       }
     }
     await into(records).insertOnConflictUpdate(rec);
+    for (final p in d.loanPayments) {
+      await into(loanPayments).insertOnConflictUpdate(p);
+    }
   });
 
   /// A personal copy of [r] dated [at]. Never a mirror: the copy is not a

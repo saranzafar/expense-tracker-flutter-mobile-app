@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 
 import '../core/glass.dart';
 import '../core/haptics.dart';
@@ -13,15 +13,21 @@ import '../core/icons.dart';
 import '../core/motion.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
+import '../data/features.dart';
 import '../data/providers.dart';
+import '../data/recycle_bin.dart';
 import '../data/settings_repo.dart';
 import '../features/account/data/account_providers.dart';
 import '../features/backup/data/backup_repo.dart';
 import '../features/backup/data/google_auth.dart';
+import '../features/cat/ui/cat_layer.dart';
+import '../features/cat/ui/cat_perch.dart' show CatScrollGate;
 import '../features/groups/data/group_providers.dart';
 import '../features/groups/ui/groups_page.dart';
 import '../features/home/ui/home_page.dart';
 import '../features/money/data/money_section.dart';
+import '../features/notifications/data/notification_providers.dart';
+import '../features/notifications/data/notification_route.dart';
 import '../features/money/ui/money_page.dart';
 import '../features/groups/ui/settle_up_sheet.dart';
 import '../features/records/ui/add_record_sheet.dart';
@@ -39,11 +45,17 @@ enum ShellTab { home, records, groups, money, loans, projects }
 
 /// The dock's tabs, in order. Groups needs Supabase; without it the dock is
 /// Home · Activity · (+) · Money.
+///
+/// Settings → Features removes tabs: Groups when it is off (or has no
+/// Supabase), Money when both Loans and Projects are off.
 final shellTabsProvider = Provider<List<ShellTab>>((ref) {
-  final groups = ref.watch(supabaseEnabledProvider);
-  return groups
-      ? const [ShellTab.home, ShellTab.records, ShellTab.groups, ShellTab.money]
-      : const [ShellTab.home, ShellTab.records, ShellTab.money];
+  final f = ref.watch(featureAvailabilityProvider);
+  return [
+    ShellTab.home,
+    ShellTab.records,
+    if (f.groups) ShellTab.groups,
+    if (f.money) ShellTab.money,
+  ];
 });
 
 /// State for the bottom-nav: current tab + history stack of previously
@@ -56,7 +68,29 @@ class ShellNavState {
 
 class ShellNavController extends Notifier<ShellNavState> {
   @override
-  ShellNavState build() => const ShellNavState();
+  ShellNavState build() {
+    // The tab list changes at runtime (a feature toggle). Indices are into
+    // that list, so keep the user on the same tab, or Home when theirs is gone,
+    // and drop history entries that no longer exist.
+    ref.listen<List<ShellTab>>(shellTabsProvider, (prev, next) {
+      if (prev == null || listEquals(prev, next)) return;
+      int? remap(int i) {
+        if (i < 0 || i >= prev.length) return null;
+        final at = next.indexOf(prev[i]);
+        return at < 0 ? null : at;
+      }
+
+      final history = <int>[];
+      for (final h in state.history) {
+        final m = remap(h);
+        if (m != null && !history.contains(m)) history.add(m);
+      }
+      final current = remap(state.current) ?? 0;
+      history.remove(current);
+      state = ShellNavState(current: current, history: history);
+    });
+    return const ShellNavState();
+  }
 
   void goTo(int index) {
     if (index == state.current) return;
@@ -70,10 +104,19 @@ class ShellNavController extends Notifier<ShellNavState> {
   void goToTab(ShellTab tab) {
     switch (tab) {
       case ShellTab.loans:
-        ref.read(moneySectionProvider.notifier).select(MoneySection.loans);
+        // Loans hidden: "open Money" lands on the half that is left.
+        final f = ref.read(featureAvailabilityProvider);
+        if (!f.loans && !f.projects) return;
+        ref
+            .read(moneySectionProvider.notifier)
+            .select(f.loans ? MoneySection.loans : MoneySection.projects);
         tab = ShellTab.money;
       case ShellTab.projects:
-        ref.read(moneySectionProvider.notifier).select(MoneySection.projects);
+        final f = ref.read(featureAvailabilityProvider);
+        if (!f.loans && !f.projects) return;
+        ref
+            .read(moneySectionProvider.notifier)
+            .select(f.projects ? MoneySection.projects : MoneySection.loans);
         tab = ShellTab.money;
       default:
         break;
@@ -130,6 +173,7 @@ final shellReselectProvider =
 /// Groups with a non-zero balance for me: the ink badge on the Groups tab.
 /// Every currency counts; a balance is a balance whatever it is in.
 final shellGroupsBadgeCountProvider = Provider<int>((ref) {
+  if (!ref.watch(featuresProvider.select((f) => f.groups))) return 0;
   final groups = ref.watch(groupsProvider).valueOrNull ?? const [];
   final pos = ref.watch(groupPositionsProvider).valueOrNull ?? const {};
   return groups.where((g) => (pos[g.id] ?? 0) != 0).length;
@@ -139,8 +183,8 @@ final shellGroupsBadgeCountProvider = Provider<int>((ref) {
 /// account and a group in the app currency (the mirror is single-currency);
 /// Settle needs a signed-in account and any group.
 final addTrayOptionsProvider = Provider<({bool split, bool settle})>((ref) {
-  final signedIn =
-      ref.watch(supabaseEnabledProvider) && ref.watch(isSignedInProvider);
+  final features = ref.watch(featureAvailabilityProvider);
+  final signedIn = features.groups && ref.watch(isSignedInProvider);
   if (!signedIn) return (split: false, settle: false);
   // Only groups this account is a member of: after an account switch the
   // previous account's cached groups stay on the phone, read-only.
@@ -152,7 +196,7 @@ final addTrayOptionsProvider = Provider<({bool split, bool settle})>((ref) {
   ];
   final code = ref.watch(currencyProvider.select((c) => c.code)).toUpperCase();
   return (
-    split: groups.any((g) => g.currency.toUpperCase() == code),
+    split: features.split && groups.any((g) => g.currency.toUpperCase() == code),
     settle: groups.isNotEmpty,
   );
 });
@@ -228,7 +272,13 @@ class _HomeShellState extends ConsumerState<HomeShell>
       if (!mounted) return;
       ref.read(backupRepoProvider).autoBackupIfDue();
       _sync(force: true);
+      _purgeBin();
     });
+  }
+
+  /// Drops recycle-bin entries past retention (launch and resume).
+  void _purgeBin() {
+    purgeBinNow(ref).catchError((Object e) => debugPrint('[bin] purge: $e'));
   }
 
   @override
@@ -344,6 +394,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _sync(force: true);
+      // The window is rolling, so every open pushes it forward a day.
+      ref.read(reminderCoordinatorProvider).reschedule();
+      _purgeBin();
     }
     // Back up recent changes when the app goes to the background, with a
     // shorter throttle than the launch trigger so edits made during a session
@@ -368,7 +421,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   // ── Tabs ──────────────────────────────────────────────────────────────────
 
   static Widget _pageFor(ShellTab tab) => switch (tab) {
-        ShellTab.home => const HomePage(),
+        ShellTab.home => const CatScrollGate(child: HomePage()),
         ShellTab.records => const RecordsListPage(),
         ShellTab.groups => const GroupsPage(),
         ShellTab.money ||
@@ -432,11 +485,36 @@ class _HomeShellState extends ConsumerState<HomeShell>
     }
   }
 
+  /// A notification action or widget button asked for something. Consumed
+  /// once; read with `watch` in build because on a cold start the request
+  /// lands before this shell is mounted.
+  void _consumeRoute() {
+    if (!mounted) return;
+    final route = ref.read(pendingNotificationRouteProvider);
+    if (route == null) return;
+    ref.read(pendingNotificationRouteProvider.notifier).state = null;
+    switch (route) {
+      case NotificationRoute.addExpense:
+        openAddRecordSheet(context, initialType: RecordType.expense);
+      case NotificationRoute.addIncome:
+        openAddRecordSheet(context, initialType: RecordType.income);
+      case NotificationRoute.loans:
+        // A stale notification must not open a feature that is switched off.
+        if (!ref.read(featureAvailabilityProvider).loans) return;
+        ref.read(shellNavProvider.notifier).goToTab(ShellTab.loans);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final index = ref.watch(shellNavProvider).current;
+    // Keeps reminders and the balance widget current (see the provider).
+    ref.watch(reminderAutoSyncProvider);
+    if (ref.watch(pendingNotificationRouteProvider) != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _consumeRoute());
+    }
     final tabs = ref.watch(shellTabsProvider);
-    final current = tabs[index.clamp(0, tabs.length - 1)];
+    final index = ref.watch(shellNavProvider).current.clamp(0, tabs.length - 1);
+    final current = tabs[index];
     _visited.add(current);
     final badge = ref.watch(shellGroupsBadgeCountProvider);
     final trayOptions = ref.watch(addTrayOptionsProvider);
@@ -458,7 +536,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
     // Fix for the launch race: back up the moment silent sign-in lands (the
     // previous one-shot launch call ran while the account was still null).
-    ref.listen<GoogleSignInAccount?>(googleAuthProvider, (prev, next) {
+    ref.listen<GoogleLink?>(googleAuthProvider, (prev, next) {
       if (prev == null && next != null) {
         ref.read(backupRepoProvider).autoBackupIfDue();
       }
@@ -518,7 +596,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
           return;
         }
         _exitArmed = true;
-        _island.showInfo(AppIcons.back, 'Press back again to exit');
+        _island.showNeutral(AppIcons.back, 'Press back again to exit');
         _exitTimer?.cancel();
         _exitTimer = Timer(IslandState.infoHold, () {
           if (mounted) _exitArmed = false;
@@ -545,6 +623,14 @@ class _HomeShellState extends ConsumerState<HomeShell>
                     child: _pageFor(t),
                   ),
                 ),
+            // The cat sits above the tabs and below the tray, sheets and island.
+            CatLayer(
+              active: current == ShellTab.home,
+              bottomReserved: kDockHeight +
+                  AppSpacing.md +
+                  MediaQuery.paddingOf(context).bottom +
+                  AppSpacing.sm,
+            ),
             AddTray(
               open: _trayOpen,
               showSplit: trayOptions.split,

@@ -102,6 +102,38 @@ class _PromptDialogState extends State<_PromptDialog> {
   }
 }
 
+/// Tells the user something they must read before they can act (a refused
+/// action, say). A dialog, not an island pill: the pill leaves after a few
+/// seconds.
+Future<void> showAppMessage(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) {
+      final p = ctx.palette;
+      return AlertDialog(
+        backgroundColor: p.raised,
+        surfaceTintColor: p.raised,
+        title: Text(title),
+        titleTextStyle: AppTextStyles.title.copyWith(color: p.label),
+        contentTextStyle: AppTextStyles.rowTitle
+            .copyWith(color: p.labelSecondary, fontWeight: FontWeight.w400),
+        content: Text(message),
+        actions: [
+          TextButton(
+            style: _dialogButton(p, p.label),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK'),
+          ),
+        ],
+      );
+    },
+  );
+}
+
 /// Confirms something irreversible. The one place a destructive haptic fires.
 Future<bool> confirmDestructive(
   BuildContext context, {

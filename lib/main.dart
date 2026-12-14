@@ -9,9 +9,13 @@ import 'core/env.dart';
 import 'features/account/data/account_providers.dart';
 import 'features/backup/data/google_auth.dart';
 import 'core/glass.dart';
+import 'data/features.dart';
 import 'data/providers.dart';
 import 'data/settings_repo.dart';
 import 'features/backup/data/backup_prefs.dart';
+import 'features/reports/data/report_fonts.dart';
+import 'features/notifications/data/reminder_prefs.dart';
+import 'features/cat/data/cat_prefs.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,9 +29,20 @@ void main() async {
   final displayName = await settingsRepo.readDisplayName();
   final balanceHidden = await settingsRepo.readBalanceHidden();
   final backupPrefs = await backupRepo.read();
+  final reminderPrefs = await ReminderPrefsRepo().read();
+  final features = await FeaturesRepo().read();
+  final catRepo = CatPrefsRepo();
+  final catEnabled = await catRepo.readEnabled();
+  final catSeed = await catRepo.readOrCreateSeed();
+  final catLastSeen = await catRepo.readLastSeen();
+  final catAbsenceHours = catLastSeen == null
+      ? 0.0
+      : DateTime.now().difference(catLastSeen).inMinutes / 60;
+  await catRepo.writeLastSeen(DateTime.now());
   // Compiled before the first frame so the chrome never pops from flat blur to
   // refracted glass on launch. Failure is non-fatal; the blur path stands in.
   await LiquidGlassProgram.ensureLoaded();
+  registerReportFontLicenses();
 
   // Accounts are optional. With either dart-define missing, Supabase is never
   // touched (its singleton throws if used uninitialised) and Groups is hidden.
@@ -62,16 +77,33 @@ void main() async {
         ),
         themeModeProvider.overrideWith(() => _PrefilledThemeMode(themeMode)),
         currencyProvider.overrideWith(() => _PrefilledCurrency(currency)),
-        displayNameProvider
-            .overrideWith(() => _PrefilledDisplayName(displayName)),
-        balanceHiddenProvider
-            .overrideWith(() => _PrefilledBalanceHidden(balanceHidden)),
-        backupPrefsProvider
-            .overrideWith(() => _PrefilledBackupPrefs(backupPrefs)),
+        displayNameProvider.overrideWith(
+          () => _PrefilledDisplayName(displayName),
+        ),
+        balanceHiddenProvider.overrideWith(
+          () => _PrefilledBalanceHidden(balanceHidden),
+        ),
+        backupPrefsProvider.overrideWith(
+          () => _PrefilledBackupPrefs(backupPrefs),
+        ),
+        reminderPrefsProvider.overrideWith(
+          () => _PrefilledReminderPrefs(reminderPrefs),
+        ),
+        featuresProvider.overrideWith(() => _PrefilledFeatures(features)),
+        catEnabledProvider.overrideWith(() => _PrefilledCatEnabled(catEnabled)),
+        catSeedProvider.overrideWithValue(catSeed),
+        catAbsenceHoursProvider.overrideWithValue(catAbsenceHours),
       ],
       child: const XpenseApp(),
     ),
   );
+}
+
+class _PrefilledCatEnabled extends CatEnabledNotifier {
+  _PrefilledCatEnabled(this.initial);
+  final bool initial;
+  @override
+  bool build() => initial;
 }
 
 class _PrefilledDisplayName extends DisplayNameNotifier {
@@ -100,6 +132,20 @@ class _PrefilledCurrency extends CurrencyNotifier {
   final CurrencyOption initial;
   @override
   CurrencyOption build() => initial;
+}
+
+class _PrefilledReminderPrefs extends ReminderPrefsNotifier {
+  _PrefilledReminderPrefs(this.initial);
+  final ReminderPrefs initial;
+  @override
+  ReminderPrefs build() => initial;
+}
+
+class _PrefilledFeatures extends FeaturesNotifier {
+  _PrefilledFeatures(this.initial);
+  final FeatureFlags initial;
+  @override
+  FeatureFlags build() => initial;
 }
 
 class _PrefilledBackupPrefs extends BackupPrefsNotifier {

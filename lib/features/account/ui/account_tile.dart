@@ -142,7 +142,7 @@ class _AccountTileState extends ConsumerState<AccountTile> {
       island.showSaved('Switched to ${e.name}');
     } on AccountException catch (err) {
       AppHaptics.warning();
-      island.showInfo(AppIcons.error, err.message);
+      island.showError(AppIcons.error, err.message);
     } finally {
       if (mounted) setState(() => _switching = null);
     }
@@ -162,7 +162,7 @@ class _AccountTileState extends ConsumerState<AccountTile> {
     try {
       await ref.read(accountsRepoProvider)?.forget(e.userId);
     } on AccountException catch (err) {
-      island.showInfo(AppIcons.error, err.message);
+      island.showError(AppIcons.error, err.message);
     }
   }
 

@@ -69,8 +69,8 @@ class MoneyButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final bg = primary ? p.label : p.fill;
-    final fg = primary ? p.onLabel : p.label;
+    final bg = primary ? p.primary : p.fill;
+    final fg = primary ? p.onPrimary : p.label;
     // Two lines before an ellipsis: at large text scales "Add repayment" or
     // "Record payment" in a half-width button would otherwise read as
     // "Add repaym…". Put side-by-side buttons in an IntrinsicHeight row with
@@ -136,14 +136,14 @@ class StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final fg = inverted ? p.onLabel : (color ?? p.label);
+    final fg = inverted ? p.onPrimaryContainer : (color ?? p.label);
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xxs,
       ),
       decoration: BoxDecoration(
-        color: inverted ? p.label : p.fill,
+        color: inverted ? p.primaryContainer : p.fill,
         borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: Row(

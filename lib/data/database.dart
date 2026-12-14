@@ -17,8 +17,10 @@ const _uuid = Uuid();
 enum RecordType { expense, income, loanGiven, loanTaken }
 
 /// Row order for [AppDatabase.watchRecords]. Newest is the default everywhere;
-/// Activity's Sort chip offers the other two.
-enum RecordSort { newest, oldest, largest }
+/// Activity's filter drawer offers the rest. [dueDate] is opt-in and puts open
+/// loans that have an expected-return date first, soonest first (so overdue
+/// ones lead), then everything else newest first.
+enum RecordSort { newest, oldest, largest, smallest, dueDate }
 
 @DataClassName('CategoryRow')
 class Categories extends Table {
@@ -339,6 +341,42 @@ class GroupMirrorLockedException implements Exception {
       'GroupMirrorLockedException(record $recordId mirrors group expense $groupExpenseId)';
 }
 
+/// The label a binned record shows: its description, or the loan's
+/// counterparty, or the type.
+String recordBinTitle(RecordRow r) {
+  final isLoan =
+      r.type == RecordType.loanGiven || r.type == RecordType.loanTaken;
+  final s = (isLoan ? r.counterparty : r.description)?.trim();
+  if (s != null && s.isNotEmpty) return s;
+  return switch (r.type) {
+    RecordType.income => 'Income',
+    RecordType.expense => 'Expense',
+    RecordType.loanGiven => 'Loan given',
+    RecordType.loanTaken => 'Loan taken',
+  };
+}
+
+/// The recycle bin: one JSON snapshot per deleted thing (v9).
+///
+/// Snapshots, not soft-delete columns: the live tables never hold a deleted
+/// row, so every balance / search / chart / invariant stays exactly as it was.
+/// `kind` is one of `record · loan · project · projectPayment · loanPayment ·
+/// category`. Group expenses and settlements never come here (the server has no
+/// undelete). See `recycle_bin.dart`.
+@DataClassName('TrashRow')
+class Trash extends Table {
+  TextColumn get id => text().clientDefault(() => _uuid.v4())();
+  TextColumn get kind => text()();
+  TextColumn get title => text()();
+  IntColumn get amountMinor => integer().nullable()();
+  DateTimeColumn get deletedAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+  TextColumn get payloadJson => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(
     tables: [
       Records,
@@ -353,13 +391,14 @@ class GroupMirrorLockedException implements Exception {
       Settlements,
       PendingOps,
       SyncState,
+      Trash,
     ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -426,6 +465,11 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(syncState);
             await m.addColumn(records, records.groupExpenseId);
           }
+          if (from < 9) {
+            // Recycle bin. Additive and empty: nothing is backfilled and no
+            // existing row is touched.
+            await m.createTable(trash);
+          }
         },
       );
 
@@ -479,6 +523,9 @@ class AppDatabase extends _$AppDatabase {
     List<String>? categoryIds,
     String? query,
     List<String>? categoryIdsIn,
+    /// Inclusive amount bounds, minor units.
+    int? minAmountMinor,
+    int? maxAmountMinor,
     RecordSort sort = RecordSort.newest,
   }) {
     final q = select(records);
@@ -497,6 +544,12 @@ class AppDatabase extends _$AppDatabase {
     }
     if (categoryIds != null && categoryIds.isNotEmpty) {
       q.where((r) => r.categoryId.isIn(categoryIds));
+    }
+    if (minAmountMinor != null) {
+      q.where((r) => r.amountMinor.isBiggerOrEqualValue(minAmountMinor));
+    }
+    if (maxAmountMinor != null) {
+      q.where((r) => r.amountMinor.isSmallerOrEqualValue(maxAmountMinor));
     }
     // Free-text search: ORed across the searchable text columns, then ANDed
     // with every filter above. `type` is a TEXT enum column and is deliberately
@@ -522,6 +575,21 @@ class AppDatabase extends _$AppDatabase {
       RecordSort.largest => [
           (r) => OrderingTerm.desc(r.amountMinor),
           (r) => OrderingTerm.desc(r.occurredAt),
+        ],
+      RecordSort.smallest => [
+          (r) => OrderingTerm.asc(r.amountMinor),
+          (r) => OrderingTerm.desc(r.occurredAt),
+        ],
+      RecordSort.dueDate => [
+          // 0 = an open loan with a due date, 1 = everything else.
+          (r) => OrderingTerm.asc(r.expectedReturnAt.isNull() | r.returned),
+          // Soonest due first inside the first group; a constant 0 for the
+          // rest so they fall through to newest-first below.
+          (r) => OrderingTerm.asc(CustomExpression<int>(
+              'CASE WHEN expected_return_at IS NOT NULL AND returned = 0 '
+              'THEN expected_return_at ELSE 0 END')),
+          (r) => OrderingTerm.desc(r.occurredAt),
+          (r) => OrderingTerm.desc(r.createdAt),
         ],
     });
     if (limit != null) q.limit(limit);
@@ -610,7 +678,35 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  Future<int> deleteRecord(String id) async {
+  /// Writes one bin snapshot (same transaction as the delete that calls it).
+  Future<String> _toBin({
+    required String kind,
+    required String title,
+    int? amountMinor,
+    required Map<String, Object?> payload,
+  }) async {
+    final id = _uuid.v4();
+    await into(trash).insert(
+      TrashCompanion.insert(
+        id: Value(id),
+        kind: kind,
+        title: title,
+        amountMinor: Value(amountMinor),
+        deletedAt: Value(binClock()),
+        payloadJson: jsonEncode(payload),
+      ),
+    );
+    return id;
+  }
+
+  /// "Now" for bin stamps. Tests replace it; the app leaves it alone.
+  DateTime Function() binClock = DateTime.now;
+
+  /// Deletes a record (a loan takes its instalments with it) and, unless
+  /// [bin] is false, snapshots everything removed into the recycle bin in the
+  /// same transaction. Returns the bin id, or null when nothing was binned.
+  /// Pass `bin: false` only to undo an add (a duplicate, a fresh payment).
+  Future<String?> deleteRecord(String id, {bool bin = true}) async {
     return transaction(() async {
       final row =
           await (select(records)..where((r) => r.id.equals(id))).getSingleOrNull();
@@ -622,11 +718,39 @@ class AppDatabase extends _$AppDatabase {
       // If this record is the money side of a project payment, drop the
       // payment too so the project's "Paid" total stays consistent.
       final paymentId = row?.projectPaymentId;
+      ProjectPaymentRow? payment;
       if (paymentId != null) {
+        payment = await (select(projectPayments)
+              ..where((p) => p.id.equals(paymentId)))
+            .getSingleOrNull();
         await (delete(projectPayments)..where((p) => p.id.equals(paymentId)))
             .go();
       }
-      return (delete(records)..where((r) => r.id.equals(id))).go();
+      // A loan's instalments key on its id: without this they were orphaned
+      // forever once the loan was deleted.
+      var instalments = const <LoanPayment>[];
+      final isLoan = row != null &&
+          (row.type == RecordType.loanGiven ||
+              row.type == RecordType.loanTaken);
+      if (isLoan) {
+        instalments = await (select(loanPayments)
+              ..where((p) => p.loanId.equals(id)))
+            .get();
+        await (delete(loanPayments)..where((p) => p.loanId.equals(id))).go();
+      }
+      await (delete(records)..where((r) => r.id.equals(id))).go();
+      if (!bin || row == null) return null;
+      return _toBin(
+        kind: isLoan ? 'loan' : 'record',
+        title: recordBinTitle(row),
+        amountMinor: row.amountMinor,
+        payload: {
+          'record': row.toJson(),
+          if (payment != null) 'payment': payment.toJson(),
+          if (instalments.isNotEmpty)
+            'loanPayments': [for (final p in instalments) p.toJson()],
+        },
+      );
     });
   }
 
@@ -738,14 +862,32 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  Future<void> deleteLoanPayment(String paymentId) async {
-    await transaction(() async {
+  /// Deletes one instalment (re-opening the loan if it no longer covers it).
+  /// Binned unless [bin] is false; the snapshot keeps the loan's settled mark
+  /// from before, so a restore puts it back exactly. Returns the bin id.
+  Future<String?> deleteLoanPayment(String paymentId, {bool bin = true}) {
+    return transaction(() async {
       final pay = await (select(loanPayments)
             ..where((p) => p.id.equals(paymentId)))
           .getSingleOrNull();
-      if (pay == null) return;
+      if (pay == null) return null;
+      final loan = await (select(records)
+            ..where((r) => r.id.equals(pay.loanId)))
+          .getSingleOrNull();
       await (delete(loanPayments)..where((p) => p.id.equals(paymentId))).go();
       await _reopenIfUncovered(pay.loanId, removedMinor: pay.amountMinor);
+      if (!bin) return null;
+      return _toBin(
+        kind: 'loanPayment',
+        title: loan == null ? 'Repayment' : 'Repayment · ${recordBinTitle(loan)}',
+        amountMinor: pay.amountMinor,
+        payload: {
+          'payment': pay.toJson(),
+          'loanId': pay.loanId,
+          'loanReturned': loan?.returned ?? false,
+          'loanReturnedAt': loan?.returnedAt?.millisecondsSinceEpoch,
+        },
+      );
     });
   }
 
@@ -811,14 +953,38 @@ class AppDatabase extends _$AppDatabase {
       (update(categories)..where((c) => c.id.equals(id)))
           .write(CategoriesCompanion(name: Value(name)));
 
-  Future<void> deleteCategory(String id) async {
-    // Null out references so existing records/projects don't become orphaned.
-    await (update(records)..where((r) => r.categoryId.equals(id)))
-        .write(const RecordsCompanion(categoryId: Value(null)));
-    await (update(projects)..where((p) => p.categoryId.equals(id)))
-        .write(const ProjectsCompanion(categoryId: Value(null)));
-    await (delete(categories)..where((c) => c.id.equals(id))).go();
-  }
+  /// Deletes a category. The bin snapshot also records which records and
+  /// projects pointed at it, so a restore can re-link exactly those.
+  Future<String?> deleteCategory(String id) => transaction(() async {
+        final cat = await (select(categories)..where((c) => c.id.equals(id)))
+            .getSingleOrNull();
+        final recordIds = await (selectOnly(records)
+              ..addColumns([records.id])
+              ..where(records.categoryId.equals(id)))
+            .map((r) => r.read(records.id)!)
+            .get();
+        final projectIds = await (selectOnly(projects)
+              ..addColumns([projects.id])
+              ..where(projects.categoryId.equals(id)))
+            .map((r) => r.read(projects.id)!)
+            .get();
+        // Null out references so existing records/projects don't become orphaned.
+        await (update(records)..where((r) => r.categoryId.equals(id)))
+            .write(const RecordsCompanion(categoryId: Value(null)));
+        await (update(projects)..where((p) => p.categoryId.equals(id)))
+            .write(const ProjectsCompanion(categoryId: Value(null)));
+        await (delete(categories)..where((c) => c.id.equals(id))).go();
+        if (cat == null) return null;
+        return _toBin(
+          kind: 'category',
+          title: cat.name,
+          payload: {
+            'category': cat.toJson(),
+            'recordIds': recordIds,
+            'projectIds': projectIds,
+          },
+        );
+      });
 
   /// [currencyCode] limits the group position to groups in the app currency
   /// (there is no FX conversion; other-currency groups are shown separately).
@@ -1612,13 +1778,21 @@ class AppDatabase extends _$AppDatabase {
         ProjectsCompanion(completedAt: Value(completedAt)),
       );
 
-  Future<void> deleteProject(String id) async {
-    await transaction(() async {
-      final paymentIds = await (selectOnly(projectPayments)
-            ..addColumns([projectPayments.id])
-            ..where(projectPayments.projectId.equals(id)))
-          .map((r) => r.read(projectPayments.id)!)
+  /// Deletes a project with its payments and their income records, and bins
+  /// all three sides as one entry. Returns the bin id.
+  Future<String?> deleteProject(String id, {bool bin = true}) {
+    return transaction(() async {
+      final project = await (select(projects)..where((p) => p.id.equals(id)))
+          .getSingleOrNull();
+      final pays = await (select(projectPayments)
+            ..where((p) => p.projectId.equals(id)))
           .get();
+      final paymentIds = [for (final p in pays) p.id];
+      final incomes = paymentIds.isEmpty
+          ? const <RecordRow>[]
+          : await (select(records)
+                ..where((r) => r.projectPaymentId.isIn(paymentIds)))
+              .get();
       if (paymentIds.isNotEmpty) {
         await (delete(records)
               ..where((r) => r.projectPaymentId.isIn(paymentIds)))
@@ -1627,6 +1801,17 @@ class AppDatabase extends _$AppDatabase {
       await (delete(projectPayments)..where((p) => p.projectId.equals(id)))
           .go();
       await (delete(projects)..where((p) => p.id.equals(id))).go();
+      if (!bin || project == null) return null;
+      return _toBin(
+        kind: 'project',
+        title: project.name,
+        amountMinor: project.totalAmountMinor,
+        payload: {
+          'project': project.toJson(),
+          'payments': [for (final p in pays) p.toJson()],
+          'incomes': [for (final r in incomes) r.toJson()],
+        },
+      );
     });
   }
 
@@ -1701,7 +1886,7 @@ class AppDatabase extends _$AppDatabase {
     final income = await (select(
       records,
     )..where((r) => r.projectPaymentId.equals(id))).getSingleOrNull();
-    await deleteProjectPayment(id);
+    await deleteProjectPayment(id, bin: false);
     return (payment: payment, income: income);
   });
 
@@ -1735,12 +1920,46 @@ class AppDatabase extends _$AppDatabase {
     }
   });
 
-  Future<void> deleteProjectPayment(String id) async {
-    await transaction(() async {
+  /// Deletes a payment and its income mirror. Binned unless [bin] is false
+  /// (undoing a fresh add). Returns the bin id.
+  Future<String?> deleteProjectPayment(String id, {bool bin = true}) {
+    return transaction(() async {
+      final pay = await (select(projectPayments)
+            ..where((p) => p.id.equals(id)))
+          .getSingleOrNull();
+      final income = await (select(records)
+            ..where((r) => r.projectPaymentId.equals(id)))
+          .getSingleOrNull();
+      final project = pay == null
+          ? null
+          : await (select(projects)..where((p) => p.id.equals(pay.projectId)))
+              .getSingleOrNull();
       await (delete(records)..where((r) => r.projectPaymentId.equals(id))).go();
       await (delete(projectPayments)..where((p) => p.id.equals(id))).go();
+      if (!bin || pay == null) return null;
+      return _toBin(
+        kind: 'projectPayment',
+        title: project == null ? 'Payment' : 'Payment · ${project.name}',
+        amountMinor: pay.amountMinor,
+        payload: {
+          'payment': pay.toJson(),
+          if (income != null) 'income': income.toJson(),
+        },
+      );
     });
   }
+
+  /// The income record that mirrors [pay] on [project] (bin restore fallback).
+  static RecordsCompanion projectIncomeFor(
+          ProjectRow project, ProjectPaymentRow pay) =>
+      _projectIncomeCompanion(
+        projectName: project.name,
+        projectCategoryId: project.categoryId,
+        amountMinor: pay.amountMinor,
+        note: pay.note,
+        paidAt: pay.paidAt,
+        paymentId: pay.id,
+      );
 
   /// Builds the income [RecordsCompanion] that mirrors a project payment.
   static RecordsCompanion _projectIncomeCompanion({

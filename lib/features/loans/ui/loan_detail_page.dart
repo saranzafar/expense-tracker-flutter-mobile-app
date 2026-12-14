@@ -24,6 +24,7 @@ import '../../shared/island/island.dart';
 import '../../shared/large_title_scaffold.dart';
 import '../../shared/money.dart';
 import '../../shared/monogram_avatar.dart';
+import '../../shared/receipt/receipt_actions.dart';
 import 'loan_actions.dart';
 
 /// A loan and everything repaid against it.
@@ -55,6 +56,9 @@ class LoanDetailPage extends ConsumerWidget {
     final repaid = payments.fold<int>(0, (sum, x) => sum + x.amountMinor);
     final outstanding = loanOutstanding(loan, repaid);
     final extra = repaid - loan.amountMinor;
+    // Marked returned with no instalments logged: returned in one go.
+    final shownRepaid =
+        loan.returned && repaid == 0 ? loan.amountMinor : repaid;
     final due = loanDue(loan, now);
     final name = loanPersonName(loan);
     final hasPerson = loanHasPerson(loan);
@@ -112,7 +116,7 @@ class LoanDetailPage extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           ProgressRail(
-            value: loan.amountMinor <= 0 ? 0 : repaid / loan.amountMinor,
+            value: loan.amountMinor <= 0 ? 0 : shownRepaid / loan.amountMinor,
             semanticsLabel: lent ? 'Returned so far' : 'Repaid so far',
           ),
           const SizedBox(height: AppSpacing.md),
@@ -124,7 +128,7 @@ class LoanDetailPage extends ConsumerWidget {
               ),
               _Figure(
                 label: lent ? 'Returned' : 'Repaid',
-                value: maskedMoney(repaid, currency, hidden),
+                value: maskedMoney(shownRepaid, currency, hidden),
               ),
               _Figure(
                 label: extra > 0 ? 'Extra' : 'Left',
@@ -198,6 +202,12 @@ class LoanDetailPage extends ConsumerWidget {
       title: hasPerson ? name : (lent ? 'Loan given' : 'Loan taken'),
       bottomPadding: AppSpacing.xxxl,
       actions: [
+        CircleIconButton(
+          icon: AppIcons.share,
+          tooltip: 'Share statement',
+          onPressed: () =>
+              shareLoanStatement(context, ref, loan: loan, payments: payments),
+        ),
         CircleIconButton(
           icon: AppIcons.edit,
           tooltip: 'Edit loan',
@@ -278,6 +288,13 @@ class LoanDetailPage extends ConsumerWidget {
                 key: ValueKey(pay.id),
                 payment: pay,
                 lent: lent,
+                onShare: () => shareLoanStatement(
+                  context,
+                  ref,
+                  loan: loan,
+                  payments: payments,
+                  focusPaymentId: pay.id,
+                ),
               );
             },
           ),
@@ -368,16 +385,28 @@ class _Figure extends StatelessWidget {
 }
 
 class _RepaymentRow extends ConsumerWidget {
-  const _RepaymentRow({super.key, required this.payment, required this.lent});
+  const _RepaymentRow({
+    super.key,
+    required this.payment,
+    required this.lent,
+    required this.onShare,
+  });
 
   final LoanPayment payment;
   final bool lent;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final note = payment.note?.trim();
     return SwipeActionRow(
+      startAction: SwipeAction(
+        icon: AppIcons.share,
+        label: 'Share',
+        collapsesRow: false,
+        onCommit: onShare,
+      ),
       endAction: SwipeAction(
         icon: AppIcons.delete,
         label: 'Delete',
@@ -394,6 +423,7 @@ class _RepaymentRow extends ConsumerWidget {
               ? (lent ? 'Money back' : 'Paid back')
               : note,
           detail: formatDate(payment.paidAt),
+          onLongPress: onShare,
           trailing: AppMoneyText(
             minor: payment.amountMinor,
             // Cash direction (audit fix #15): money coming back is +, money

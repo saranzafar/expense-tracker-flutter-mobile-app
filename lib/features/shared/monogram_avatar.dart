@@ -80,7 +80,7 @@ class MonogramAvatar extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: selected ? p.label : p.label.withValues(alpha: 0),
+                  color: selected ? p.accentText : p.accentText.withValues(alpha: 0),
                   width: _ring,
                 ),
               ),

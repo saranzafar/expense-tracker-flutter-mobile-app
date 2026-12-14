@@ -8,6 +8,7 @@ import '../../../core/icons.dart';
 import '../../../core/routes.dart';
 import '../../../core/theme.dart';
 import '../../backup/data/backup_prefs.dart';
+import '../../backup/data/google_auth.dart';
 import '../../backup/ui/backup_page.dart';
 import '../../shared/family_drawer.dart';
 import '../../shared/island/island.dart';
@@ -21,22 +22,36 @@ const kResendSeconds = 60;
 /// 6-digit code. Resolves true once a session exists, null when dismissed.
 ///
 /// The island says "Signed in · Groups unlocked" the moment the session
-/// exists, so it is the confirmation even when the drawer stays open. With
-/// [offerBackup], and Drive backup not already on, the drawer then ends on a
-/// secondary "Also back up to Drive?" step instead of closing: offered, never
-/// done automatically, because Groups sign-in must not turn backup on.
+/// exists, so it is the confirmation even when the drawer stays open.
+///
+/// One Google sign-in can unlock both Groups and Drive: while Drive is not
+/// connected, the Google step shows an "Also back up to Google Drive" box,
+/// ticked by default, and the Drive consent follows the account choice in the
+/// same gesture. Untick it and Drive stays off. Email sign-in has no Google
+/// identity, so with [offerBackup] (and Drive not already on) its drawer ends
+/// on a secondary "Also back up to Drive?" step that opens Backup, where
+/// connecting is one tap. Drive is only ever turned on by the user.
 Future<bool?> showSignInSheet(
   BuildContext context, {
   bool offerBackup = false,
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final navigator = Navigator.of(context);
+  final driveConnected =
+      container.read(driveStatusProvider) == DriveStatus.connected;
   final flow = SignInFlow(
     container.read(accountRepoProvider)!,
     offerBackup: offerBackup && !container.read(backupPrefsProvider).enabled,
-    onSignedIn: () => container
+    offerDrive: !driveConnected,
+    onDriveConnected: (email, name) => unawaited(
+      container.read(googleAuthProvider.notifier).link(email, displayName: name),
+    ),
+    onSignedIn: (drive) => container
         .read(islandProvider.notifier)
-        .showSaved('Signed in', subtitle: 'Groups unlocked'),
+        .showSaved(
+          'Signed in',
+          subtitle: drive ? 'Groups unlocked · Drive connected' : 'Groups unlocked',
+        ),
   );
   final outcome = await showFamilyDrawer<SignInOutcome>(
     context,
@@ -68,14 +83,34 @@ enum SignInStep { method, email, code, backup }
 /// timer that [stop] cancels.
 @visibleForTesting
 class SignInFlow extends ChangeNotifier {
-  SignInFlow(this._repo, {this.offerBackup = false, this.onSignedIn});
+  SignInFlow(
+    this._repo, {
+    this.offerBackup = false,
+    this.offerDrive = false,
+    this.onDriveConnected,
+    this.onSignedIn,
+  });
 
   final AccountRepo _repo;
   final bool offerBackup;
 
+  /// Show the "Also back up to Google Drive" box on the Google step.
+  final bool offerDrive;
+
+  /// Called with the Google account once the Drive scope was granted.
+  final void Function(String email, String? displayName)? onDriveConnected;
+
   /// Runs once, when the session first exists: before the backup offer, so
-  /// the island confirms the sign-in rather than the drawer.
-  final VoidCallback? onSignedIn;
+  /// the island confirms the sign-in rather than the drawer. The argument says
+  /// whether Drive was connected in the same go.
+  final void Function(bool driveConnected)? onSignedIn;
+
+  /// The box's state. On by default: the owner wants one sign-in to unlock
+  /// both, and the box is the opt-in.
+  bool alsoDrive = true;
+  bool driveConnected = false;
+
+  void setAlsoDrive(bool v) => _set(() => alsoDrive = v);
 
   String email = '';
   String code = '';
@@ -127,6 +162,15 @@ class SignInFlow extends ChangeNotifier {
         _errorStep = step;
       });
       return false;
+    } catch (e) {
+      // Anything the repo did not translate (a raw platform or HTTP error)
+      // must not escape the drawer as an unhandled exception.
+      debugPrint('[sign-in] unexpected: $e');
+      _set(() {
+        _error = 'Something went wrong. Try again.';
+        _errorStep = step;
+      });
+      return false;
     } finally {
       _set(() => busy = false);
     }
@@ -136,7 +180,13 @@ class SignInFlow extends ChangeNotifier {
     var ok = false;
     final ran = await _run(
       SignInStep.method,
-      () async => ok = await _repo.signInWithGoogle(),
+      () async => ok = await _repo.signInWithGoogle(
+        alsoDrive: offerDrive && alsoDrive,
+        onDriveConnected: (email, name) {
+          driveConnected = true;
+          onDriveConnected?.call(email, name);
+        },
+      ),
     );
     if (ran && ok) _succeeded(c);
   }
@@ -169,7 +219,7 @@ class SignInFlow extends ChangeNotifier {
     signedIn = true;
     _timer?.cancel();
     AppHaptics.success();
-    onSignedIn?.call();
+    onSignedIn?.call(driveConnected);
     if (offerBackup) {
       // No way back from here: the code is spent and the session exists.
       c.replace(SignInStep.backup.index);
@@ -213,6 +263,10 @@ List<FamilyDrawerStep<SignInOutcome>> signInSteps(SignInFlow flow) {
               'only needed for Groups.',
           error: flow.errorFor(SignInStep.method),
           children: [
+            if (flow.offerDrive) ...[
+              _DriveBox(flow: flow),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             FilledButton.icon(
               onPressed: flow.busy ? null : () => flow.google(c),
               icon: flow.busy
@@ -377,6 +431,32 @@ class _Body extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// "Also back up to Google Drive": one box on the Google step.
+class _DriveBox extends StatelessWidget {
+  const _DriveBox({required this.flow});
+  final SignInFlow flow;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return CheckboxListTile(
+      value: flow.alsoDrive,
+      onChanged: flow.busy ? null : (v) => flow.setAlsoDrive(v ?? false),
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      dense: true,
+      title: Text(
+        'Also back up to Google Drive',
+        style: AppTextStyles.rowTitle.copyWith(color: p.label),
+      ),
+      subtitle: Text(
+        'Asks Google once. Backups stay in a private app folder.',
+        style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+      ),
     );
   }
 }
