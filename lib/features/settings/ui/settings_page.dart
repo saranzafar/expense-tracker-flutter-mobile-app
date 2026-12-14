@@ -225,7 +225,10 @@ class _ProfileCard extends ConsumerWidget {
 const double _kProfileAvatar = 56;
 
 String _backupStatus(BackupPrefs prefs, {required bool connected}) {
-  if (!connected || !prefs.enabled) return 'Backup off';
+  if (!prefs.enabled) return 'Backup off';
+  // On, but Drive is not linked on this phone: Home shows the Reconnect card,
+  // so say the same thing here instead of "off".
+  if (!connected) return 'Backup paused';
   final last = prefs.lastBackupAt;
   return last == null ? 'Not backed up yet' : 'Backup ${_relative(last)}';
 }
