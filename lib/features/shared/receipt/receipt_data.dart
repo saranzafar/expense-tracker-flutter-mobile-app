@@ -102,6 +102,13 @@ class ReceiptData {
 
   String get paidLabel => kind == ReceiptKind.project ? 'Paid' : 'Paid back';
 
+  /// A loan closed by hand with money still unpaid (forgiven early); 0 when
+  /// repayments covered it. Lets the statement say so instead of implying a
+  /// full repayment.
+  int get closedShortMinor => settled && kind != ReceiptKind.project
+      ? _clamp(principalMinor - paidMinor)
+      : 0;
+
   String? get statusLabel =>
       settled ? (kind == ReceiptKind.project ? 'Completed' : 'Settled') : null;
 

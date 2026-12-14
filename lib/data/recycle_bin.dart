@@ -174,12 +174,22 @@ extension RecycleBin on AppDatabase {
               'The loan this repayment belonged to is gone.');
     }
     await into(loanPayments).insertOnConflictUpdate(pay);
-    final at = p['loanReturnedAt'] as int?;
-    await restoreLoanReturned(
-      pay.loanId,
-      returned: p['loanReturned'] as bool? ?? false,
-      returnedAt: at == null ? null : DateTime.fromMillisecondsSinceEpoch(at),
-    );
+    // Never clear a settled mark: the snapshot is from before the delete and
+    // the user may have settled the loan since. Only settle (same rule as
+    // addLoanPayment), using the snapshot's own stamp when it had one.
+    if (!loan.returned && await repaidTotal(pay.loanId) >= loan.amountMinor) {
+      final at = p['loanReturnedAt'] as int?;
+      if (p['loanReturned'] as bool? ?? false) {
+        await restoreLoanReturned(
+          pay.loanId,
+          returned: true,
+          returnedAt:
+              at == null ? null : DateTime.fromMillisecondsSinceEpoch(at),
+        );
+      } else {
+        await markLoanReturned(pay.loanId, returned: true);
+      }
+    }
     return null;
   }
 

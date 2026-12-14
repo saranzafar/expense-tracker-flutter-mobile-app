@@ -254,6 +254,46 @@ void main() {
       expect(loanNotificationId('x', 3), greaterThanOrEqualTo(kLoanIdBase));
     });
 
+    test('colliding loan hashes get distinct ids, deterministically', () async {
+      // Find two ids that hash to the same bucket.
+      final seen = <int, String>{};
+      String? a, b;
+      for (var i = 0; b == null; i++) {
+        final id = 'c$i';
+        final prev = seen[loanNotificationId(id, 0)];
+        if (prev != null) {
+          a = prev;
+          b = id;
+        } else {
+          seen[loanNotificationId(id, 0)] = id;
+        }
+      }
+      for (final id in [a!, b]) {
+        await db.upsertRecord(
+          RecordsCompanion.insert(
+            id: Value(id),
+            amountMinor: 1000,
+            type: RecordType.loanGiven,
+            occurredAt: DateTime(2026, 11, 1),
+            counterparty: Value(id),
+            expectedReturnAt: Value(DateTime(2026, 12, 20)),
+          ),
+        );
+      }
+      final ledger = await db.watchPeopleLedger().first;
+      List<PlannedNotification> plan(List<LoanLedgerEntry> l) => planLoanAlerts(
+        loans: l,
+        now: _now,
+        currency: currencyByCode('INR'),
+        hideAmounts: false,
+      );
+      final out = plan(ledger.loans);
+      expect(out.length, 18); // 9 alerts each, none dropped
+      expect(out.map((n) => n.id).toSet().length, 18);
+      final rev = plan(ledger.loans.reversed.toList());
+      expect(rev.map((n) => n.id).toSet(), out.map((n) => n.id).toSet());
+    });
+
     test('text: amount shown, then removed when amounts are hidden', () async {
       await loan(due: DateTime(2026, 12, 13));
       final ledger = await db.watchPeopleLedger().first;
@@ -301,6 +341,33 @@ void main() {
         ),
         isEmpty,
       );
+    });
+  });
+
+  group('hasRecordCreatedSince', () {
+    test('ignores group mirrors made by a sync pull', () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final start = DateTime.now().subtract(const Duration(days: 1));
+      await db.upsertRecord(
+        RecordsCompanion.insert(
+          id: const Value('m1'),
+          amountMinor: 500,
+          type: RecordType.expense,
+          occurredAt: DateTime.now(),
+          groupExpenseId: const Value('ge1'),
+        ),
+      );
+      expect(await db.hasRecordCreatedSince(start), isFalse);
+      await db.upsertRecord(
+        RecordsCompanion.insert(
+          id: const Value('r1'),
+          amountMinor: 500,
+          type: RecordType.expense,
+          occurredAt: DateTime.now(),
+        ),
+      );
+      expect(await db.hasRecordCreatedSince(start), isTrue);
     });
   });
 

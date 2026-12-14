@@ -161,8 +161,12 @@ int _fnv(String s) {
   return h;
 }
 
-int loanNotificationId(String loanId, int slot) =>
-    kLoanIdBase + (_fnv(loanId) % 100000) * 16 + slot;
+const _kLoanBuckets = 100000;
+
+/// The id of [slot] for [loanId]. [probe] shifts the loan to the next bucket
+/// when its hashed one is taken by another loan (see [planLoanAlerts]).
+int loanNotificationId(String loanId, int slot, {int probe = 0}) =>
+    kLoanIdBase + ((_fnv(loanId) + probe) % _kLoanBuckets) * 16 + slot;
 
 String _daysPhrase(int n) => n == 1 ? '1 day' : '$n days';
 
@@ -175,12 +179,27 @@ List<PlannedNotification> planLoanAlerts({
   required bool hideAmounts,
 }) {
   final out = <PlannedNotification>[];
-  final seen = <int>{};
+  // Two loans can hash to one bucket. Each loan claims the first free bucket
+  // at or after its own, walking loans in id order so the result depends only
+  // on the set of loans.
+  final probes = <String, int>{};
+  final taken = <int>{};
+  final ordered = [...loans]..sort((a, b) => a.loan.id.compareTo(b.loan.id));
+  for (final e in ordered) {
+    if (!e.isOpen || probes.containsKey(e.loan.id)) continue;
+    if (loanAlertPlan(e.loan, now).isEmpty) continue;
+    var probe = 0;
+    while (probe < _kLoanBuckets &&
+        !taken.add(loanNotificationId(e.loan.id, 0, probe: probe))) {
+      probe++;
+    }
+    probes[e.loan.id] = probe;
+  }
   for (final e in loans) {
-    if (!e.isOpen) continue;
+    final probe = probes[e.loan.id];
+    if (probe == null) continue;
     for (final a in loanAlertPlan(e.loan, now)) {
-      final id = loanNotificationId(e.loan.id, a.slot);
-      if (!seen.add(id)) continue; // a (very unlikely) hash collision
+      final id = loanNotificationId(e.loan.id, a.slot, probe: probe);
       out.add(
         PlannedNotification(
           id: id,

@@ -33,7 +33,13 @@ extension ReminderQueries on AppDatabase {
   Future<bool> hasRecordCreatedSince(DateTime start) async {
     final rows =
         await (select(records)
-              ..where((r) => r.createdAt.isBiggerOrEqualValue(start))
+              ..where(
+                (r) =>
+                    r.createdAt.isBiggerOrEqualValue(start) &
+                    // A group mirror arrives with a sync pull, it is not
+                    // something the user logged.
+                    r.groupExpenseId.isNull(),
+              )
               ..limit(1))
             .get();
     return rows.isNotEmpty;

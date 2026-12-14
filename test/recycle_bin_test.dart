@@ -176,6 +176,31 @@ void main() {
     expect(await db.repaidTotal('l1'), 10000);
   });
 
+  test('loan payment restore never re-opens a loan settled since', () async {
+    await loan(); // 10000 lent, 4000 repaid, still open
+    final pay = await db.select(db.loanPayments).getSingle();
+    final binId = await db.deleteLoanPayment(pay.id); // snapshot: returned=false
+    await db.markLoanReturned('l1', returned: true); // forgiven afterwards
+    final settled = await db.select(db.records).getSingle();
+    expect(settled.returned, isTrue);
+
+    await db.restoreFromBin(binId!);
+    expect(await db.select(db.records).getSingle(), settled);
+    expect(await db.repaidTotal('l1'), 4000);
+  });
+
+  test('loan payment restore settles when repayments now cover the loan',
+      () async {
+    await loan();
+    final pay = await db.select(db.loanPayments).getSingle();
+    final binId = await db.deleteLoanPayment(pay.id);
+    await db.addLoanPayment(
+        loanId: 'l1', amountMinor: 6000, paidAt: DateTime(2026, 1, 5));
+    expect((await db.select(db.records).getSingle()).returned, isFalse);
+    await db.restoreFromBin(binId!); // 6000 + 4000 covers 10000
+    expect((await db.select(db.records).getSingle()).returned, isTrue);
+  });
+
   test('loan payment whose loan is binned is blocked', () async {
     await loan();
     final pay = await db.select(db.loanPayments).getSingle();

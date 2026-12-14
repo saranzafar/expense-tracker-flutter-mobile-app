@@ -129,6 +129,23 @@ void main() {
       expect(d.paidMinor, 40000);
       expect(d.remainingMinor, 0);
       expect(d.settled, isTrue);
+      expect(d.closedShortMinor, 60000);
+      expect(receiptText(d), contains('Closed with'));
+      expect(receiptText(d), contains('not repaid'));
+    });
+
+    test('fully repaid loan has no "not repaid" line', () async {
+      final l = await loan();
+      await db.addLoanPayment(
+          loanId: l.id, amountMinor: 100000, paidAt: DateTime(2026, 11, 10));
+      final d = ReceiptData.loan(
+        loan: await reloadLoan(l.id),
+        payments: await pays(l.id),
+        currency: _pkr,
+        issuedAt: _issued,
+      );
+      expect(d.closedShortMinor, 0);
+      expect(receiptText(d), isNot(contains('not repaid')));
     });
 
     test('over-paid: remaining clamps at 0 and the extra is shown', () async {

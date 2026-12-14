@@ -95,15 +95,17 @@ ReportModel buildActivityReport({
 
   final byCategory = <String, int>{};
   final byPerson = <String, int>{};
+  final personName = <String, String>{};
   for (final r in rows) {
     if (r.type == RecordType.expense) {
       final name = categoryName(r.categoryId) ?? 'Uncategorised';
       byCategory[name] = (byCategory[name] ?? 0) + r.amountMinor;
     }
     if (r.type == RecordType.loanGiven || r.type == RecordType.loanTaken) {
-      final name = r.counterparty?.trim() ?? '';
-      if (name.isNotEmpty) {
-        byPerson[name] = (byPerson[name] ?? 0) + r.amountMinor;
+      final key = personKey(r.counterparty ?? '');
+      if (key.isNotEmpty) {
+        personName.putIfAbsent(key, () => r.counterparty!.trim());
+        byPerson[key] = (byPerson[key] ?? 0) + r.amountMinor;
       }
     }
   }
@@ -135,7 +137,9 @@ ReportModel buildActivityReport({
     categoriesTitle: 'Top categories (spent)',
     categories: topBars(byCategory, fmt),
     peopleTitle: 'Top people (loans)',
-    people: topBars(byPerson, fmt),
+    people: topBars({
+      for (final e in byPerson.entries) personName[e.key]!: e.value,
+    }, fmt),
     comparisons: [
       if (prev != null) ...[
         ReportComparison(

@@ -40,6 +40,9 @@ String receiptText(ReceiptData d) {
   if (d.extraMinor > 0) {
     b.add('Paid beyond the amount: ${money(d.extraMinor)}');
   }
+  if (d.closedShortMinor > 0) {
+    b.add('Closed with ${money(d.closedShortMinor)} not repaid');
+  }
   b.add('Remaining: ${money(d.remainingMinor)}');
   if (d.statusLabel != null) b.add('Status: ${d.statusLabel}');
   if (d.dueAt != null) b.add('Due: ${formatDate(d.dueAt!)}');

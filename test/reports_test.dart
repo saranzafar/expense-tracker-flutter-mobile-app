@@ -104,6 +104,25 @@ void main() {
       },
     );
 
+    test('Activity: top people merge names that differ in case or spacing',
+        () async {
+      await rec('p1', 1000, RecordType.loanGiven, who: 'Ali Khan');
+      await rec('p2', 500, RecordType.loanTaken, who: '  ali   khan ');
+      await rec('p3', 200, RecordType.loanGiven, who: 'Sara');
+      final all = await db.watchRecords().first;
+      final m = buildActivityReport(
+        rows: all,
+        categoryName: name,
+        fmt: fmt,
+        currencyCode: 'PKR',
+        filterSummary: const [],
+        periodLabel: 'December',
+        now: now,
+      );
+      expect(m.people.map((b) => b.label), ['Ali Khan', 'Sara']);
+      expect(m.people.first.value, 1500);
+    });
+
     test('Activity: previous period comparison', () async {
       await rec('now1', 500, RecordType.expense, at: DateTime(2026, 12, 2));
       await rec('prev1', 200, RecordType.expense, at: DateTime(2026, 11, 20));

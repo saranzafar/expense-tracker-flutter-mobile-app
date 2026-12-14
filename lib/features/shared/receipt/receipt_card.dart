@@ -152,6 +152,12 @@ class ReceiptCard extends StatelessWidget {
                       label: 'Paid beyond the amount',
                       value: money(d.extraMinor),
                     ),
+                  if (d.closedShortMinor > 0)
+                    _Row(
+                      p: p,
+                      label: 'Closed with unpaid',
+                      value: money(d.closedShortMinor),
+                    ),
                   const SizedBox(height: AppSpacing.xs),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
