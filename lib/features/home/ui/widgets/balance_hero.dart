@@ -11,6 +11,7 @@ import '../../../../core/motion.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets/rolling_money.dart' show kHiddenAmountMask;
 import '../../../../data/providers.dart';
+import '../../../../data/screen_common.dart';
 import '../../../../data/settings_repo.dart';
 import '../../../cat/data/cat_emotions.dart' show CatPerchKind;
 import '../../../cat/data/cat_world.dart' show CatPlacement;
@@ -190,7 +191,7 @@ class _UpdatedAt extends ConsumerStatefulWidget {
 }
 
 class _UpdatedAtState extends ConsumerState<_UpdatedAt> {
-  DateTime _at = DateTime.now();
+  late DateTime _at = ref.read(clockProvider)();
   Timer? _tick;
 
   @override
@@ -210,9 +211,9 @@ class _UpdatedAtState extends ConsumerState<_UpdatedAt> {
   @override
   Widget build(BuildContext context) {
     ref.listen(dashboardStatsProvider, (_, next) {
-      if (next.hasValue) setState(() => _at = DateTime.now());
+      if (next.hasValue) setState(() => _at = ref.read(clockProvider)());
     });
-    final ago = timeAgo(_at);
+    final ago = timeAgo(_at, now: ref.read(clockProvider)());
     return Text(
       'Updated $ago',
       maxLines: 1,

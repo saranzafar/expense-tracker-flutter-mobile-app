@@ -185,14 +185,24 @@ class _ComparisonRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
+            flex: 3,
             child: Text(
               '${c.label}: ${money(c.currentText)}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: AppTextStyles.rowTitle.copyWith(color: p.label),
             ),
           ),
-          Text(
-            'vs ${money(c.previousText)} before · $change',
-            style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            flex: 2,
+            child: Text(
+              'vs ${money(c.previousText)} before · $change',
+              textAlign: TextAlign.end,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+            ),
           ),
         ],
       ),

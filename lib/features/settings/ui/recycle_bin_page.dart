@@ -45,7 +45,11 @@ class _RecycleBinPageState extends ConsumerState<RecycleBinPage> {
     if (!mounted) return;
     if (!result.ok) {
       setState(() => _kept.remove(row.id));
-      island.showInfo(AppIcons.info, result.message ?? 'Could not restore');
+      await showAppMessage(
+        context,
+        title: 'Can\'t restore yet',
+        message: result.message ?? 'Could not restore',
+      );
       return;
     }
     AppHaptics.success();

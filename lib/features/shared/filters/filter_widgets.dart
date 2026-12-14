@@ -12,8 +12,8 @@ import '../../records/data/activity_data.dart';
 import '../pill_chip.dart';
 
 /// The one entry point to a tab's filters: "Filters" with the number of
-/// active ones. Ink fill while any filter narrows the list, so the state reads
-/// without opening the drawer. 48dp target.
+/// active ones. Mint (`primary`) fill while any filter narrows the list, so
+/// the state reads without opening the drawer. 48dp target.
 class FiltersChip extends StatelessWidget {
   const FiltersChip({super.key, required this.count, required this.onTap});
 

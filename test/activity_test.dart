@@ -425,6 +425,40 @@ void main() {
       await unmount(tester, overrides);
     });
 
+    testWidgets('Filters drawer: tapping Expenses lists only expenses', (
+      tester,
+    ) async {
+      final queries = <RecordsQuery>[];
+      final overrides = [
+        filteredRecordsProvider.overrideWith((ref, q) {
+          queries.add(q);
+          return Stream.value(const []);
+        }),
+        filteredTotalsProvider.overrideWith(
+          (ref, q) => Stream.value(RecordsTotals.zero),
+        ),
+        categoriesProvider.overrideWith((ref) => Stream.value(const [])),
+        recordMirrorsProvider.overrideWith((ref) => Stream.value(const {})),
+      ];
+      tester.view.physicalSize = const Size(390, 844) * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await pump(tester, overrides);
+      expect(find.text('All types'), findsOneWidget);
+
+      await tester.tap(find.text('Filters'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Expenses'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+
+      expect(queries.last.type, RecordsFilter.expenseOnly);
+      expect(find.text('Expenses'), findsOneWidget); // the Type chip
+      expect(find.text('All types'), findsNothing);
+      await unmount(tester, overrides);
+    });
+
     for (final dark in [false, true]) {
       testWidgets(
         'Filters drawer: loan types, amount range and due-date sort reach the query (${dark ? 'dark' : 'light'})',
