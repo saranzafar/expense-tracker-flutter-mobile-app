@@ -5,7 +5,7 @@
 (function (g) {
 const { pose, mix, ease, easeOut, clamp, lerp } = g.CatRig;
 const R0 = -0.4, P_YAW = -0.22;
-const stand = pose('stand'), sit = pose('sit', { eye: 0.9 }), lie = pose('lie'), sleep = pose('sleep'), groom = pose('groom', { tongue: 1 }),
+const stand = pose('stand'), sit = pose('sit', { eye: 0.9 }), lieSleep = pose('lie'), lie = pose('lie', { neck: 0.12, head: 0.2, fu: 1.4, fl: 1.45, fp: 1.3, hu: 1.5, hl: -1.5, hp: -0.4, tailBase: -0.15, tailCurl: 0.5, tailYaw: 2.8, squash: 0.88 }), sleep = pose('sleep'), groom = pose('groom', { tongue: 1 }),
   lick = pose('lick'), stretch = pose('stretch'), startled = pose('startled');
 const N = (n, f) => Array.from({ length: n }, (_, i) => f(i, n));
 const E = (o) => Object.assign({ yaw: R0 }, o);
@@ -29,7 +29,7 @@ const CLIPS = {
   }),
   sleep: () => ({
     hub: ['sit', 'sit'], introFps: 24, loopFps: 6, loopMode: 'pingpong',
-    intro: N(24, (i) => { const u = i / 23; const k1 = ease(u / 0.55), k2 = ease((u - 0.45) / 0.55); return { p: mix(mix(sit, lie, k1), sleep, k2), e: E({}), t: i / 24, q: 0 }; }),
+    intro: N(24, (i) => { const u = i / 23; const k1 = ease(u / 0.55), k2 = ease((u - 0.45) / 0.55); return { p: mix(mix(sit, lieSleep, k1), sleep, k2), e: E({}), t: i / 24, q: 0 }; }),
     loop: N(12, (i) => ({ p: sleep, e: E({ breathe: 2.2 }), t: i / 11 * PPT, q: 0 }))
   }),
   groom: () => ({
