@@ -145,9 +145,6 @@ class CatActor {
   /// Seconds of stillness before the next thought.
   double restSeconds = 4;
 
-  /// A reaction that should play next (an app event that arrived mid-action).
-  CatEmotion? queued;
-
   Offset get position => _pos;
   bool get facingRight => _faceRight;
   CatHub get hub => _hub;
@@ -470,9 +467,18 @@ class CatActor {
 
   // ───────────────────────────── driving ─────────────────────────────
 
+  /// Every clip the cat is drawing or may draw next (the current pose, the
+  /// runs left, and the exits it owes), so the layer never evicts one of them.
+  Set<String> get activeClips => {
+    pose.clip,
+    for (final r in _runs) ...[r.clip, for (final x in r.exit) x.clip],
+    for (final x in _pendingExit) x.clip,
+  };
+
   /// Put the cat somewhere valid without animating: first show, a changed
-  /// layout, or reduced motion. It sits.
-  void settle({CatPerchKind? near}) {
+  /// layout, or reduced motion. It sits. False when no clear spot exists (the
+  /// cat is left where it was and the layer keeps it hidden).
+  bool settle({CatPerchKind? near}) {
     _runs.clear();
     _pendingExit = const [];
     _hub = CatHub.sit;
@@ -483,6 +489,7 @@ class CatActor {
       perch = c.first.$3;
     }
     _still = _hubPose();
+    return c.isNotEmpty;
   }
 
   /// Is the cat's current frame still clear of every amount?
@@ -491,9 +498,7 @@ class CatActor {
 
   /// Choose and start the next thing. [hour] is the local hour.
   void think({required int hour}) {
-    final e = queued ?? brain.nextIdle(hour: hour);
-    queued = null;
-    perform(e);
+    perform(brain.nextIdle(hour: hour));
   }
 
   /// Start [e]. What is running is brought to a safe stop first: loops end at

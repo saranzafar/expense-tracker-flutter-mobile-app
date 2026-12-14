@@ -60,8 +60,9 @@ class _Repaint extends ChangeNotifier {
 class CatLayerState extends ConsumerState<CatLayer>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   /// Decoded atlases kept at once (about 6 to 12 MB each at 2048 px wide).
-  // One performance needs at most sit, walk, turn and its own clip.
-  static const _atlasCap = 4;
+  // One performance needs at most sit, walk, turn, its own clip and the pose
+  // being held (which can be another clip's exit).
+  static const _atlasCap = 5;
 
   /// After this long away the cat misses you.
   static const _absenceHours = 6.0;
@@ -72,6 +73,7 @@ class CatLayerState extends ConsumerState<CatLayer>
 
   Ticker? _ticker;
   Timer? _thinkTimer;
+  Timer? _revalidateTimer;
   CatManifest? _manifest;
   CatBrain? _brain;
   CatActor? _actor;
@@ -84,6 +86,9 @@ class CatLayerState extends ConsumerState<CatLayer>
   double _alphaTarget = 0;
   DateTime? _lastDecay;
   DateTime? _pausedAt;
+  bool _absenceConsumed = false;
+  // No clear spot on this layout: the cat stays hidden until one opens up.
+  bool _noSpot = false;
   CatEvent? _pendingEvent;
   double _pendingHours = 0;
 
@@ -103,12 +108,19 @@ class CatLayerState extends ConsumerState<CatLayer>
   @visibleForTesting
   double get debugAlpha => _alpha;
   @visibleForTesting
+  CatBrain? get debugBrain => _brain;
+  @visibleForTesting
+  bool get debugNoSpot => _noSpot;
+  @visibleForTesting
+  void debugRevalidate() => _revalidate();
+  @visibleForTesting
   int get debugAtlasCount => _atlas.length;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    PerchRegistry.shared.addListener(_scheduleRevalidate);
     ref.listenManual<AsyncValue<DashboardStats>>(
       dashboardStatsProvider,
       _onStats,
@@ -118,6 +130,7 @@ class CatLayerState extends ConsumerState<CatLayer>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    PerchRegistry.shared.removeListener(_scheduleRevalidate);
     _teardown();
     _ticker?.dispose();
     _ticker = null;
@@ -148,6 +161,9 @@ class CatLayerState extends ConsumerState<CatLayer>
       setState(() => _resumed = true);
     }
   }
+
+  @override
+  void didChangeMetrics() => _scheduleRevalidate();
 
   Future<void> _saveLastSeen(DateTime now) async {
     try {
@@ -190,8 +206,9 @@ class CatLayerState extends ConsumerState<CatLayer>
 
   void _ensureActor() {
     if (_actor != null) return;
-    final seed = ref.read(catSeedProvider);
-    final brain = _brain = CatBrain(seed: seed);
+    // The brain outlives the toggle: switching the cat off and on keeps its
+    // moods instead of rolling a new personality.
+    final brain = _brain ??= CatBrain(seed: ref.read(catSeedProvider));
     final box = _boxKey.currentContext?.findRenderObject() as RenderBox?;
     _actor = CatActor(
       manifest: _manifest!,
@@ -203,7 +220,9 @@ class CatLayerState extends ConsumerState<CatLayer>
         perches: const [],
       ),
     );
-    final hours = ref.read(catAbsenceHoursProvider);
+    // The launch absence is spent once; a toggle must not replay "missed you".
+    final hours = _absenceConsumed ? 0.0 : ref.read(catAbsenceHoursProvider);
+    _absenceConsumed = true;
     if (hours >= _absenceHours) {
       _pendingEvent = CatEvent.absence;
       _pendingHours = hours;
@@ -216,13 +235,19 @@ class CatLayerState extends ConsumerState<CatLayer>
     if (box == null || !box.hasSize || box.size.isEmpty) return;
     _ensureActor();
     final act = _actor!;
-    await _ensure({'sit', 'walk', act.pose.clip});
+    await _ensure({'sit', 'walk', ...act.activeClips});
     if (!mounted || !_visible || !_enabled) return;
     act.world = _measure();
     // First show, or the page moved under the cat: put it somewhere clear.
-    if (!_placed || !act.spotIsClear) {
-      act.settle(near: CatPerchKind.balance);
+    if (!_placed || _noSpot || !act.spotIsClear) {
+      final ok = act.settle(near: CatPerchKind.balance);
       _placed = true;
+      _noSpot = !ok;
+      if (!ok) {
+        // Nowhere clear to sit: better absent than on top of a figure.
+        _hide();
+        return;
+      }
     }
     _alphaTarget = 1;
     if (_reduced) {
@@ -234,13 +259,13 @@ class CatLayerState extends ConsumerState<CatLayer>
       return;
     }
     _startTicker();
-    final pending = _pendingEvent;
-    if (pending != null) {
-      _pendingEvent = null;
+    if (_pendingEvent != null) {
       _thinkTimer?.cancel();
       _thinkTimer = Timer(const Duration(microseconds: 900000), () {
-        final b = _brain;
-        if (b == null || !_visible) return;
+        final b = _brain, pending = _pendingEvent;
+        if (b == null || pending == null || !_visible || _noSpot) return;
+        // Cleared only once it plays: hidden in this window, it is kept.
+        _pendingEvent = null;
         _perform(b.onEvent(pending, hours: _pendingHours));
       });
     } else if (!act.animating && !(_thinkTimer?.isActive ?? false)) {
@@ -264,13 +289,15 @@ class CatLayerState extends ConsumerState<CatLayer>
   void _teardown() {
     _thinkTimer?.cancel();
     _thinkTimer = null;
+    _revalidateTimer?.cancel();
+    _revalidateTimer = null;
     // Stop, never dispose: SingleTickerProviderStateMixin allows one
     // createTicker per State, so toggling the cat off and on must reuse it.
     _ticker?.stop();
     _dropAtlases();
-    _actor = null;
-    _brain = null;
+    _actor = null; // the brain is kept (see _ensureActor)
     _placed = false;
+    _noSpot = false;
     _alpha = 0;
     _alphaTarget = 0;
     _token++;
@@ -325,11 +352,10 @@ class CatLayerState extends ConsumerState<CatLayer>
     final b = _brain;
     final act = _actor;
     if (!mounted || b == null || act == null || !_visible || _reduced) return;
+    if (_noSpot) return;
     final now = ref.read(clockProvider)();
     _decay(now);
-    final e = act.queued ?? b.nextIdle(hour: now.hour);
-    act.queued = null;
-    _perform(e);
+    _perform(b.nextIdle(hour: now.hour));
   }
 
   void _decay(DateTime now) {
@@ -342,10 +368,10 @@ class CatLayerState extends ConsumerState<CatLayer>
 
   Future<void> _perform(CatEmotion e) async {
     final act = _actor;
-    if (act == null || !_visible || _reduced) return;
+    if (act == null || !_visible || _reduced || _noSpot) return;
     final token = ++_token;
     _thinkTimer?.cancel();
-    await _ensure({'sit', 'walk', 'turn', e.clip});
+    await _ensure({'sit', 'walk', 'turn', e.clip, ...act.activeClips});
     if (!mounted || token != _token || !_visible || _reduced || _actor != act) {
       return;
     }
@@ -404,10 +430,7 @@ class CatLayerState extends ConsumerState<CatLayer>
     final box = _boxKey.currentContext?.findRenderObject() as RenderBox?;
     final size = box?.size ?? act.world.size;
     if (box == null || !box.attached) return act.world;
-    Rect local(Rect g) => Rect.fromPoints(
-      box.globalToLocal(g.topLeft),
-      box.globalToLocal(g.bottomRight),
-    );
+    Rect local(Rect g) => _localRect(box, g);
     final view = Offset.zero & size;
     final reg = ref.read(perchRegistryProvider);
     final pad = MediaQuery.paddingOf(context);
@@ -421,15 +444,81 @@ class CatLayerState extends ConsumerState<CatLayer>
         lane,
       ),
       laneY: lane,
-      keepOuts: [
-        for (final r in reg.keepOuts())
-          if (local(r).overlaps(view)) local(r),
-      ],
+      keepOuts: _keepOutsLocal(box),
       perches: [
         for (final p in reg.perches())
           if (local(p.$3).overlaps(view)) CatPerchSpot(p.$1, p.$2, local(p.$3)),
       ],
     );
+  }
+
+  static Rect _localRect(RenderBox box, Rect g) => Rect.fromPoints(
+    box.globalToLocal(g.topLeft),
+    box.globalToLocal(g.bottomRight),
+  );
+
+  /// Registered keep-outs on screen, in this layer's coordinates, read fresh.
+  List<Rect> _keepOutsLocal(RenderBox box) {
+    final view = Offset.zero & box.size;
+    return [
+      for (final r in ref.read(perchRegistryProvider).keepOuts())
+        if (_localRect(box, r).overlaps(view)) _localRect(box, r),
+    ];
+  }
+
+  /// True when [p] lies inside a keep-out: that point belongs to a figure or a
+  /// control, so the cat never takes the tap, wherever it thinks it is.
+  bool _inKeepOut(Offset p) {
+    final box = _boxKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return false;
+    for (final k in _keepOutsLocal(box)) {
+      if (k.contains(p)) return true;
+    }
+    return false;
+  }
+
+  // ───────────────────────────── revalidate ─────────────────────────────
+
+  /// Something moved under the cat (rotation, keyboard, a card appearing, a
+  /// list loading). Wait for the layout to stop changing, then check.
+  void _scheduleRevalidate() {
+    if (!_enabled || _actor == null) return;
+    _revalidateTimer?.cancel();
+    _revalidateTimer = Timer(
+      const Duration(microseconds: 300000), // layout debounce, not an animation
+      _revalidate,
+    );
+  }
+
+  /// Re-measure the world; if the cat's spot is no longer clear, move it (or
+  /// hide it when there is nowhere clear). Costs nothing while nothing moved:
+  /// no ticker, one geometry check.
+  void _revalidate() {
+    final act = _actor;
+    if (!mounted || act == null || !_visible || !_placed || _manifest == null) {
+      return;
+    }
+    if (act.animating) {
+      _scheduleRevalidate(); // let the move finish first
+      return;
+    }
+    act.world = _measure();
+    if (act.spotIsClear && !_noSpot) return;
+    final ok = act.settle(near: act.perch);
+    _noSpot = !ok;
+    if (!ok) {
+      _hide();
+      return;
+    }
+    _alphaTarget = 1;
+    if (_reduced) {
+      _alpha = 1;
+      _repaint.poke();
+      return;
+    }
+    _startTicker(); // fade back in if it was hidden
+    _repaint.poke();
+    if (!(_thinkTimer?.isActive ?? false)) _scheduleThink(act.restSeconds);
   }
 
   // ───────────────────────────── input ─────────────────────────────
@@ -448,7 +537,7 @@ class CatLayerState extends ConsumerState<CatLayer>
       expenseMinor: n.monthExpenseMinor,
     );
     if (ev == null) return;
-    if (_visible && !_reduced) {
+    if (_visible && !_reduced && !_noSpot) {
       _perform(brain.onEvent(ev));
     } else {
       // Saved from a drawer or another tab: the cat reacts when you are back.
@@ -459,7 +548,7 @@ class CatLayerState extends ConsumerState<CatLayer>
 
   void _onTapUp(TapUpDetails d) {
     final act = _actor, brain = _brain;
-    if (act == null || brain == null || !_visible || _reduced) return;
+    if (act == null || brain == null || !_visible || _reduced || _noSpot) return;
     final zone = act.zoneAt(d.localPosition) ?? CatZone.body;
     final now = ref.read(clockProvider)();
     _decay(now);
@@ -555,11 +644,18 @@ class _CatPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// A tap belongs to the cat only if it lands on the sprite's own bounds and
-  /// the cat is actually showing. Anything else falls through to the page.
+  /// A tap belongs to the cat only if it lands on the sprite's own bounds, the
+  /// cat is actually showing and it is not under a keep-out (a control or a
+  /// figure always gets its tap). Under reduced motion the cat is not
+  /// interactive. Anything else falls through to the page.
   @override
   bool? hitTest(Offset position) =>
-      _s.widget.active && _s._alpha > .6 && (_s._actor?.hits(position) ?? false);
+      _s.widget.active &&
+      !_s._reduced &&
+      !_s._noSpot &&
+      _s._alpha > .6 &&
+      (_s._actor?.hits(position) ?? false) &&
+      !_s._inKeepOut(position);
 
   @override
   bool shouldRepaint(_CatPainter old) => old._s != _s;
