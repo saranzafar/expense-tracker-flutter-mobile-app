@@ -193,6 +193,44 @@ void main() {
     expect(layerState(t).debugAlpha, 1);
   });
 
+  testWidgets('leaving Home fades it out and stops ticker and timer', (
+    t,
+  ) async {
+    final assets = await makeAssets(t);
+    await t.pumpWidget(harness(assets, active: true));
+    await settle(t);
+    final s = layerState(t);
+    expect(s.debugAlpha, 1);
+    // Let it start walking, then leave Home mid-performance.
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpWidget(harness(assets, active: false));
+    await settle(t);
+    expect(s.debugAlpha, 0);
+    expect(s.debugTickerActive, isFalse);
+    expect(s.debugTimerActive, isFalse);
+    expect(t.binding.transientCallbackCount, 0);
+    // Long after: still nothing running.
+    await t.pump(const Duration(seconds: 30));
+    expect(s.debugAlpha, 0);
+    expect(s.debugTickerActive, isFalse);
+  });
+
+  testWidgets('at rest the ticker is stopped: under 25% duty over 10 min', (
+    t,
+  ) async {
+    final assets = await makeAssets(t);
+    await t.pumpWidget(harness(assets, active: true));
+    await settle(t);
+    final s = layerState(t);
+    var on = 0, total = 0;
+    for (var i = 0; i < 6000; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+      total++;
+      if (s.debugTickerActive) on++;
+    }
+    expect(on / total, lessThan(.25), reason: 'ticker on ${on / total}');
+  });
+
   testWidgets(
     'reduced motion: it appears and sits, with no ticker and no timer',
     (t) async {

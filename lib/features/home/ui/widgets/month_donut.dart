@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/currency.dart';
 import '../../../../core/theme.dart';
 import '../../../../core/widgets/rolling_money.dart' show kHiddenAmountMask;
+import '../../../cat/ui/cat_perch.dart';
 import '../../../../data/features.dart';
 import '../../../../data/insights.dart';
 import '../../../../data/settings_repo.dart';
@@ -98,11 +99,14 @@ class MonthDonutSection extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            amount(m.totalMinor),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.title.copyWith(color: p.label),
+                          CatPerch.keepOut(
+                            child: Text(
+                              amount(m.totalMinor),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  AppTextStyles.title.copyWith(color: p.label),
+                            ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           for (final s in slices)
@@ -122,19 +126,29 @@ class MonthDonutSection extends ConsumerWidget {
                                   ),
                                   const SizedBox(width: AppSpacing.tight),
                                   Expanded(
-                                    child: Text(
-                                      s.$1,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.rowDetail
-                                          .copyWith(color: p.labelSecondary),
+                                    child: Align(
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: CatPerch.keepOut(
+                                        child: Text(
+                                          s.$1,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTextStyles.rowDetail
+                                              .copyWith(
+                                                color: p.labelSecondary,
+                                              ),
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                  Text(
-                                    amount(s.$2),
-                                    maxLines: 1,
-                                    style: AppTextStyles.rowDetail
-                                        .copyWith(color: p.label),
+                                  CatPerch.keepOut(
+                                    child: Text(
+                                      amount(s.$2),
+                                      maxLines: 1,
+                                      style: AppTextStyles.rowDetail
+                                          .copyWith(color: p.label),
+                                    ),
                                   ),
                                 ],
                               ),

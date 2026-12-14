@@ -90,11 +90,10 @@ class EmptyState extends StatelessWidget {
         if (actionLabel != null && onAction != null) ...[
           SizedBox(height: compact ? AppSpacing.lg : AppSpacing.xl),
           FilledButton(
-            // r3 primary button: ink fill, card-coloured text. The lime is
-            // reserved for the dock "+".
+            // Primary call to action: the theme's mint primary.
             style: FilledButton.styleFrom(
-              backgroundColor: p.label,
-              foregroundColor: p.card,
+              backgroundColor: p.primary,
+              foregroundColor: p.onPrimary,
               textStyle: AppTextStyles.button,
               minimumSize: const Size(0, AppSpacing.tapTarget),
               padding:

@@ -83,8 +83,8 @@ class ReminderPromptCard extends ConsumerWidget {
                 ),
                 FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: p.label,
-                    foregroundColor: p.card,
+                    backgroundColor: p.primary,
+                    foregroundColor: p.onPrimary,
                     textStyle: AppTextStyles.button,
                     minimumSize: const Size(0, AppSpacing.tapTarget),
                     padding: const EdgeInsets.symmetric(

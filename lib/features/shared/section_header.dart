@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../cat/ui/cat_perch.dart';
 
 /// The label above a section, with an optional trailing action (e.g. a
 /// "See all" button). One place so every section header matches.
@@ -27,15 +28,24 @@ class SectionHeader extends StatelessWidget {
           child: Semantics(
             container: true,
             header: true,
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.sectionHeader.copyWith(color: p.labelSecondary),
+            // Align shrinks the keep-out to the text, not the whole row.
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: CatPerch.keepOut(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.sectionHeader.copyWith(
+                    color: p.labelSecondary,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
-        if (trailing != null) Semantics(container: true, child: trailing),
+        if (trailing != null)
+          Semantics(container: true, child: CatPerch.keepOut(child: trailing!)),
       ],
     );
   }

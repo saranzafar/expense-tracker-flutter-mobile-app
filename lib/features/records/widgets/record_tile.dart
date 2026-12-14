@@ -14,6 +14,7 @@ import '../../../data/settings_repo.dart';
 import '../../search/ui/widgets/highlight.dart';
 import '../../shared/app_list_row.dart';
 import '../../shared/category_glyph.dart';
+import '../../cat/ui/cat_perch.dart';
 import '../../shared/money.dart';
 import '../data/activity_data.dart';
 import '../ui/record_form_page.dart';
@@ -198,11 +199,13 @@ class RecordTile extends ConsumerWidget {
           AppMoneyText(minor: r.amountMinor, tone: tone, currency: currency),
           if (ofWhole != null && !hidden) ...[
             const SizedBox(height: AppSpacing.xxs),
-            Text(
-              ofWhole,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+            CatPerch.keepOut(
+              child: Text(
+                ofWhole,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.caption.copyWith(color: p.labelSecondary),
+              ),
             ),
           ],
         ],

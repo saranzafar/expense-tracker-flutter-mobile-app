@@ -394,7 +394,7 @@ class CatActor {
     }
     final fps = c.loopFps * e.rate;
     final hold = c.loopMode == CatLoopMode.loop
-        ? e.hold
+        ? math.min(e.hold, 5.0) // a short burst; the rest is a held frame
         : math.min(e.hold, 3.0);
     final cycles = math.max(1, (hold * fps / seq.length).ceil());
     return _Run(
@@ -547,7 +547,8 @@ class CatActor {
       }
     }
     if (e.clip != 'walk' || !p.runs.any((r) => r.isWalk)) _express(p, e);
-    restSeconds = 3 + _rng.next() * 9;
+    // Long still rests (20 to 90 s): the ticker is stopped for all of it.
+    restSeconds = 20 + _rng.next() * 70;
     _runs.addAll(p.runs);
     if (_runs.isEmpty) _finish();
   }

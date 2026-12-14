@@ -93,15 +93,20 @@ class BalanceHero extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      CircleIconButton(
-                        icon: hidden ? AppIcons.hidden : AppIcons.visible,
-                        tooltip: hidden ? 'Show amounts' : 'Hide amounts',
-                        onPressed: () {
-                          AppHaptics.selection();
-                          ref.read(balanceHiddenProvider.notifier).set(!hidden);
-                        },
+                      // Controls: the cat never sits on a tappable thing.
+                      CatPerch.keepOut(
+                        child: CircleIconButton(
+                          icon: hidden ? AppIcons.hidden : AppIcons.visible,
+                          tooltip: hidden ? 'Show amounts' : 'Hide amounts',
+                          onPressed: () {
+                            AppHaptics.selection();
+                            ref
+                                .read(balanceHiddenProvider.notifier)
+                                .set(!hidden);
+                          },
+                        ),
                       ),
-                      _Chip(text: currency.code),
+                      CatPerch.keepOut(child: _Chip(text: currency.code)),
                       const SizedBox(width: AppSpacing.sm),
                     ],
                   ),

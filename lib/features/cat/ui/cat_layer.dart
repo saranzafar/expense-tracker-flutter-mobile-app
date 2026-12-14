@@ -252,8 +252,8 @@ class CatLayerState extends ConsumerState<CatLayer>
     _alphaTarget = 0;
     _thinkTimer?.cancel();
     _token++; // abandon any performance still loading
-    if (_alpha > 0 && !_reduced) {
-      _startTicker(); // just to fade out
+    if (_alpha > 0 && !_reduced && widget.active) {
+      _startTicker(); // just to fade out (scroll, keyboard); leaving Home is instant
     } else {
       _alpha = 0;
       _ticker?.stop();
@@ -529,7 +529,10 @@ class _CatPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final act = _s._actor, man = _s._manifest;
-    if (act == null || man == null || _s._alpha <= 0) return;
+    // Hard guarantee: nothing is painted unless Home is the showing tab.
+    if (!_s.widget.active || act == null || man == null || _s._alpha <= 0) {
+      return;
+    }
     final pose = act.pose;
     final img = _s._atlas[pose.clip];
     if (img == null) return;
@@ -556,7 +559,7 @@ class _CatPainter extends CustomPainter {
   /// the cat is actually showing. Anything else falls through to the page.
   @override
   bool? hitTest(Offset position) =>
-      _s._alpha > .6 && (_s._actor?.hits(position) ?? false);
+      _s.widget.active && _s._alpha > .6 && (_s._actor?.hits(position) ?? false);
 
   @override
   bool shouldRepaint(_CatPainter old) => old._s != _s;
