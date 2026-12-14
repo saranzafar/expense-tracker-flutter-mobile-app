@@ -137,11 +137,14 @@ class _AppListRowState extends State<AppListRow> {
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            w.amount!,
-            maxLines: 1,
-            style: AppTextStyles.amount.copyWith(
-              color: w.amountColor ?? p.label,
+          // Every amount keeps the cat off it; Home's recent rows come here.
+          CatPerch.keepOut(
+            child: Text(
+              w.amount!,
+              maxLines: 1,
+              style: AppTextStyles.amount.copyWith(
+                color: w.amountColor ?? p.label,
+              ),
             ),
           ),
           if (w.amountDetail != null) ...[
