@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,11 +85,18 @@ Future<Uint8List?> captureReceiptPng(
     await WidgetsBinding.instance.endOfFrame;
     var boundary = key.currentContext?.findRenderObject();
     // Debug builds can still be waiting to paint on the first frame.
+    // debugNeedsPaint is debug-only: in a release build it throws
+    // (LateInitializationError), which made every share fail. Release waits
+    // one extra frame instead.
     for (var i = 0; i < 3; i++) {
-      if (boundary is RenderRepaintBoundary && !boundary.debugNeedsPaint) break;
+      if (boundary is RenderRepaintBoundary &&
+          !(kDebugMode && boundary.debugNeedsPaint)) {
+        break;
+      }
       await WidgetsBinding.instance.endOfFrame;
       boundary = key.currentContext?.findRenderObject();
     }
+    if (!kDebugMode) await WidgetsBinding.instance.endOfFrame;
     if (boundary is! RenderRepaintBoundary) return null;
     return await receiptPngFromBoundary(boundary, pixelRatio: pixelRatio);
   } finally {
@@ -137,7 +145,8 @@ Future<bool> shareReceiptImage(
       ),
     );
     return true;
-  } catch (_) {
+  } catch (e) {
+    debugPrint('[receipt] image share failed: ${e.runtimeType}');
     island.showInfo(AppIcons.errorOutline, "Couldn't make the image");
     return false;
   }
