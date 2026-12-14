@@ -105,7 +105,11 @@ class ReceiptData {
   /// A loan closed by hand with money still unpaid (forgiven early); 0 when
   /// repayments covered it. Lets the statement say so instead of implying a
   /// full repayment.
-  int get closedShortMinor => settled && kind != ReceiptKind.project
+  /// Only when instalments were logged and the loan was then closed early.
+  /// A loan marked returned with no instalments was returned in one go (the
+  /// one-tap "Mark returned"), so nothing is reported as unpaid.
+  int get closedShortMinor =>
+      settled && kind != ReceiptKind.project && paidMinor > 0
       ? _clamp(principalMinor - paidMinor)
       : 0;
 

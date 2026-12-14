@@ -551,7 +551,9 @@ class CatActor {
         break;
       }
     }
-    if (e.clip != 'walk' || !p.runs.any((r) => r.isWalk)) _express(p, e);
+    // A walk with nowhere to go is not walked on the spot: a walk loop held
+    // as a pose is the frozen mid-stride frame. The cat just stays.
+    if (e.clip != 'walk') _express(p, e);
     // A long rest is held on one frame, so end seated: the standing hub is a
     // walk frame and reads as frozen mid-stride. A posed loop (lie, sleep)
     // keeps its pose and plays its exit later.

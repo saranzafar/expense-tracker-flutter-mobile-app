@@ -56,6 +56,9 @@ class LoanDetailPage extends ConsumerWidget {
     final repaid = payments.fold<int>(0, (sum, x) => sum + x.amountMinor);
     final outstanding = loanOutstanding(loan, repaid);
     final extra = repaid - loan.amountMinor;
+    // Marked returned with no instalments logged: returned in one go.
+    final shownRepaid =
+        loan.returned && repaid == 0 ? loan.amountMinor : repaid;
     final due = loanDue(loan, now);
     final name = loanPersonName(loan);
     final hasPerson = loanHasPerson(loan);
@@ -113,7 +116,7 @@ class LoanDetailPage extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           ProgressRail(
-            value: loan.amountMinor <= 0 ? 0 : repaid / loan.amountMinor,
+            value: loan.amountMinor <= 0 ? 0 : shownRepaid / loan.amountMinor,
             semanticsLabel: lent ? 'Returned so far' : 'Repaid so far',
           ),
           const SizedBox(height: AppSpacing.md),
@@ -125,7 +128,7 @@ class LoanDetailPage extends ConsumerWidget {
               ),
               _Figure(
                 label: lent ? 'Returned' : 'Repaid',
-                value: maskedMoney(repaid, currency, hidden),
+                value: maskedMoney(shownRepaid, currency, hidden),
               ),
               _Figure(
                 label: extra > 0 ? 'Extra' : 'Left',

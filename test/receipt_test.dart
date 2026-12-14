@@ -134,6 +134,21 @@ void main() {
       expect(receiptText(d), contains('not repaid'));
     });
 
+    test('marked returned with no instalments: nothing reported unpaid',
+        () async {
+      final l = await loan();
+      await db.markLoanReturned(l.id, returned: true);
+      final d = ReceiptData.loan(
+        loan: await reloadLoan(l.id),
+        payments: await pays(l.id),
+        currency: _pkr,
+        issuedAt: _issued,
+      );
+      expect(d.settled, isTrue);
+      expect(d.closedShortMinor, 0);
+      expect(receiptText(d), isNot(contains('not repaid')));
+    });
+
     test('fully repaid loan has no "not repaid" line', () async {
       final l = await loan();
       await db.addLoanPayment(
