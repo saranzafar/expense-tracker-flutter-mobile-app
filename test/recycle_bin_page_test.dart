@@ -53,6 +53,48 @@ void main() {
         }
       });
 
+  testWidgets('a blocked restore explains itself in a dialog', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await db.upsertProject(ProjectsCompanion.insert(
+        id: const Value('p1'),
+        name: 'Site',
+        totalAmountMinor: 100000,
+        startDate: DateTime(2026, 12, 1),
+      ));
+      await db.addProjectPayment(
+        projectId: 'p1',
+        projectName: 'Site',
+        note: 'Deposit',
+        amountMinor: 1000,
+        paidAt: DateTime(2026, 12, 2),
+      );
+      final income = await db.select(db.records).getSingle();
+      await db.deleteRecord(income.id);
+      await db.deleteProject('p1');
+    });
+    await tester.pumpWidget(host(ThemeMode.light, 1));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump(const Duration(milliseconds: 600));
+    final target = find.byWidgetPredicate(
+        (w) => w is TapTarget && w.label == 'Restore Project: Site — Deposit');
+    expect(target, findsOneWidget);
+    await tester.tap(target);
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Can\'t restore yet'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 10));
+  });
+
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets('lists, restores and empties in $mode at 1.3x', (tester) async {
       tester.view.physicalSize = const Size(1080, 2340);

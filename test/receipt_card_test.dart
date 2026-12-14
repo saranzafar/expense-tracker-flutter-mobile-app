@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xpense_traker/core/currency.dart';
 import 'package:xpense_traker/core/theme.dart';
+import 'package:xpense_traker/core/formatters.dart';
 import 'package:xpense_traker/features/shared/receipt/receipt_card.dart';
 import 'package:xpense_traker/features/shared/receipt/receipt_data.dart';
 import 'package:xpense_traker/features/shared/receipt/receipt_share.dart';
@@ -81,6 +82,25 @@ void main() {
     final ctx = tester.element(find.text(formatMoney(123456789, currencyByCode('PKR'))));
     expect(Directionality.of(ctx), TextDirection.ltr);
     expect(money.maxLines, 1);
+  });
+
+  testWidgets('detail values share the amounts\' right edge', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_host(ReceiptCard(data: _data('Ali'))));
+    final card = tester.getRect(find.byType(ReceiptCard));
+    // An instalment amount is a full-width Expanded value: its right edge is
+    // the content edge the details must share.
+    final edge = tester
+        .getRect(find.text(formatMoney(12345678, currencyByCode('PKR'))).first)
+        .right;
+    expect(edge, lessThan(card.right));
+    for (final d in [DateTime(2025, 12, 1), DateTime(2026, 12, 31)]) {
+      final f = find.text(formatDate(d));
+      expect(f, findsOneWidget);
+      expect(tester.getRect(f).right, closeTo(edge, 0.5), reason: '$d');
+    }
+    expect(tester.getRect(find.text(_urduLong)).right, closeTo(edge, 0.5));
   });
 
   testWidgets('the card has no "successful" wording', (tester) async {

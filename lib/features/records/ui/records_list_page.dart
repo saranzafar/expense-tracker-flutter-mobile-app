@@ -273,7 +273,21 @@ class _RecordsListPageState extends ConsumerState<RecordsListPage>
               onChanged: (s) {
                 // At least one type stays on: an empty set would mean "no
                 // filter" to the query, the opposite of what was tapped.
-                if (s.isNotEmpty) set(d.copyWith(types: RecordsFilter(s)));
+                if (s.isEmpty) return;
+                // The default shows Expenses and Income both lit. Tapping one
+                // of them means "just this", not "drop this": a plain toggle
+                // would turn the tapped type off and keep the other.
+                if (d.types == RecordsFilter.all && s.length == 1) {
+                  set(
+                    d.copyWith(
+                      types: RecordsFilter({
+                        ...RecordsFilter.all.types.difference(s),
+                      }),
+                    ),
+                  );
+                  return;
+                }
+                set(d.copyWith(types: RecordsFilter(s)));
               },
             ),
           ),

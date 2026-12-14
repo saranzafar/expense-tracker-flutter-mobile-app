@@ -83,6 +83,9 @@ Future<ReportModel> loadActivityReport(
   final currency = ref.read(currencyProvider);
   String fmt(int m) => formatMoney(m, currency);
   final name = _categoryNamer(ref);
+  // Every ref read happens before the first await: the sheet can close (and
+  // the ref die) while the queries run.
+  final matchingIds = _categoryIdsMatching(ref, query);
 
   Future<List<RecordRow>> rowsIn(DateTime? from, DateTime? to) => db
       .watchRecords(
@@ -91,7 +94,7 @@ Future<ReportModel> loadActivityReport(
         to: to,
         categoryIds: filters.categoryIds,
         query: query,
-        categoryIdsIn: _categoryIdsMatching(ref, query),
+        categoryIdsIn: matchingIds,
         minAmountMinor: filters.minAmountMinor,
         maxAmountMinor: filters.maxAmountMinor,
         sort: filters.sort,
@@ -137,6 +140,10 @@ Future<ReportModel> loadLoansReport(
   final currency = ref.read(currencyProvider);
   String fmt(int m) => formatMoney(m, currency);
   final r = filter.range.resolveOrNull(now);
+  // Read before the first await (the sheet may close mid-load).
+  final matchingIds = _categoryIdsMatching(ref, query);
+  final people = ref.read(loanPeopleProvider);
+  final categoryName = _categoryNamer(ref);
 
   Future<List<RecordRow>> rows(bool returned) => db
       .watchRecords(
@@ -145,7 +152,7 @@ Future<ReportModel> loadLoansReport(
         from: r?.start,
         to: r?.end,
         query: query,
-        categoryIdsIn: _categoryIdsMatching(ref, query),
+        categoryIdsIn: matchingIds,
         minAmountMinor: filter.minAmountMinor,
         maxAmountMinor: filter.maxAmountMinor,
       )
@@ -161,14 +168,14 @@ Future<ReportModel> loadLoansReport(
   );
   String? personName;
   if (filter.person != null) {
-    for (final p in ref.read(loanPeopleProvider)) {
+    for (final p in people) {
       if (p.key == filter.person) personName = p.name;
     }
   }
   return buildLoansReport(
     split: split,
     repaid: repaid,
-    categoryName: _categoryNamer(ref),
+    categoryName: categoryName,
     fmt: fmt,
     currencyCode: currency.code,
     periodLabel: isAllTime(filter.range)
@@ -194,6 +201,7 @@ Future<ReportModel> loadProjectsReport(
   final db = ref.read(databaseProvider);
   final currency = ref.read(currencyProvider);
   String fmt(int m) => formatMoney(m, currency);
+  final name = _categoryNamer(ref);
   final received = await db.watchReceivedByProject().first;
   final needle = query?.toLowerCase();
   final projects = [
@@ -207,7 +215,6 @@ Future<ReportModel> loadProjectsReport(
           '${p.name} ${p.description ?? ''}'.toLowerCase().contains(needle))
         p,
   ];
-  final name = _categoryNamer(ref);
   return buildProjectsReport(
     projects: projects,
     received: received,
@@ -260,10 +267,10 @@ Future<ReportModel> loadGroupFeedReport(
   required DateTime now,
 }) async {
   final db = ref.read(databaseProvider);
+  final appCurrencyCode = ref.read(currencyProvider).code;
+  final ledgerFuture = ref.read(groupLedgerProvider(groupId).future);
   final group = await db.watchGroup(groupId).first;
-  final currency = currencyByCode(
-    group?.currency ?? ref.read(currencyProvider).code,
-  );
+  final currency = currencyByCode(group?.currency ?? appCurrencyCode);
   final members = {
     for (final m in await db.watchGroupMembers(groupId).first) m.id: m,
   };
@@ -272,7 +279,7 @@ Future<ReportModel> loadGroupFeedReport(
       id == me ? 'You' : (members[id]?.displayName ?? 'Someone');
   String fmt(int m) => formatMoney(m, currency);
   final ledger = applyGroupFeedFilter(
-    await ref.read(groupLedgerProvider(groupId).future),
+    await ledgerFuture,
     filter,
     now,
   );

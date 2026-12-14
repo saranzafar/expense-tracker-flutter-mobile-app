@@ -330,6 +330,10 @@ class _Row extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
+        // Both columns are loose Flexibles: a loose label under-fills its
+        // slot, so an Expanded value would end short of the right edge.
+        // spaceBetween pins the value's box to it instead.
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
             flex: 2,
@@ -341,7 +345,7 @@ class _Row extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.md),
-          Expanded(
+          Flexible(
             flex: 3,
             child: Text(
               value,
