@@ -246,6 +246,7 @@ class CatLayerState extends ConsumerState<CatLayer>
       if (!ok) {
         // Nowhere clear to sit: better absent than on top of a figure.
         _hide();
+        _retryNoSpot();
         return;
       }
     }
@@ -490,6 +491,14 @@ class CatLayerState extends ConsumerState<CatLayer>
     );
   }
 
+  /// settle() samples spots at random, so one miss is not proof that nothing
+  /// is clear. Try again later, without a ticker; a layout change sooner
+  /// replaces this timer.
+  void _retryNoSpot() {
+    _revalidateTimer?.cancel();
+    _revalidateTimer = Timer(const Duration(seconds: 30), _revalidate);
+  }
+
   /// Re-measure the world; if the cat's spot is no longer clear, move it (or
   /// hide it when there is nowhere clear). Costs nothing while nothing moved:
   /// no ticker, one geometry check.
@@ -508,6 +517,7 @@ class CatLayerState extends ConsumerState<CatLayer>
     _noSpot = !ok;
     if (!ok) {
       _hide();
+      _retryNoSpot();
       return;
     }
     _alphaTarget = 1;
