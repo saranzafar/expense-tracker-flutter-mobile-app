@@ -68,3 +68,7 @@ Each item was checked against the code on 2026-12-05.
 - **Manual device checks** listed in the old plans (airplane-mode outbox replay,
   two-device QR join, upgrade from v1.0.5 with real data) cannot be verified from
   the repo. Treat them as unconfirmed.
+
+## Secure storage is excluded from Auto Backup
+
+A real phone (Android 11) logged "Could not decrypt key" from flutter_secure_storage on every launch. Cause (strong hypothesis): the app allows backup, so Auto Backup restored `FlutterSecureStorage.xml` after a reinstall, but the Keystore key that encrypted it was not restored. The backup rules now exclude `FlutterSecureStorage`, `FlutterSecureKeyStorage` and the configuration files, and `AccountsRepo` clears an unreadable `accounts.v1` instead of failing, so the remembered list rebuilds from the live session. The user loses at most the other remembered accounts, who must sign in again.

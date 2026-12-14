@@ -313,7 +313,7 @@ multiple accounts" means switching between the user's own remembered
 sign-ins on one Supabase client. `AccountsRepo` keeps each account's id,
 email, name, sign-in method and **refresh token** in `flutter_secure_storage`
 (Android Keystore) under `accounts.v1`, never in SharedPreferences or the
-Drive backup. Switching is `auth.setSession(refreshToken)`. Supabase rotates
+Drive backup. Switching is `auth.setSession(refreshToken)`. Secure-storage files are excluded from Auto Backup and device transfer (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`; locked by `backup_rules_test`): Keystore keys never travel, so a restored copy could never be decrypted. If `accounts.v1` still cannot be read or parsed, the repo treats it as empty, deletes the key, and the live session re-adds itself on the next auth event. Supabase rotates
 refresh tokens, so `onAuthEvent` must see every auth event (it is fed from
 `authSessionProvider`): a stale token replayed later is rejected and can
 revoke the session family. A rejected token marks the account

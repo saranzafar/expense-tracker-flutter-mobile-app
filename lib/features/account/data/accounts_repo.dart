@@ -214,12 +214,30 @@ class AccountsRepo {
     return _state;
   }
 
+  /// The stored value could not be read or parsed. The next write must go
+  /// through even if the in-memory state looks unchanged.
+  bool _storeBroken = false;
+
+  /// Drops an unreadable value so the next write starts clean. Never throws.
+  Future<void> _discardStore() async {
+    _storeBroken = true;
+    try {
+      await _storage.delete(storageKey);
+    } catch (e) {
+      debugPrint('[accounts] could not clear the store: ${e.runtimeType}');
+    }
+  }
+
   Future<void> _ensureLoaded() => _loading ??= () async {
     try {
       final raw = await _storage.read(storageKey);
       if (raw == null) return;
       final j = jsonDecode(raw);
-      if (j is! Map) return;
+      if (j is! Map) {
+        debugPrint('[accounts] the store was not a map; starting empty');
+        await _discardStore();
+        return;
+      }
       final list = [
         for (final a in (j['accounts'] as List? ?? const []))
           ?RememberedAccount.fromJson(a),
@@ -242,6 +260,7 @@ class AccountsRepo {
       // Type only: a FormatException quotes the source around the bad
       // offset, and the source holds refresh tokens.
       debugPrint('[accounts] could not read the store: ${e.runtimeType}');
+      await _discardStore();
     }
   }();
 
@@ -256,19 +275,26 @@ class AccountsRepo {
   }
 
   Future<void> _set(AccountsState s) async {
-    if (s == _state) return;
+    if (s == _state && !_storeBroken) return;
+    final changed = s != _state;
     _state = s;
-    if (!_changes.isClosed) _changes.add(s);
+    if (changed && !_changes.isClosed) _changes.add(s);
+    final payload = jsonEncode({
+      'active': s.activeUserId,
+      'accounts': [for (final a in s.accounts) a.toJson()],
+    });
     try {
-      await _storage.write(
-        storageKey,
-        jsonEncode({
-          'active': s.activeUserId,
-          'accounts': [for (final a in s.accounts) a.toJson()],
-        }),
-      );
+      await _storage.write(storageKey, payload);
+      _storeBroken = false;
     } catch (e) {
       debugPrint('[accounts] could not write the store: ${e.runtimeType}');
+      // A store that cannot be decrypted can fail writes too: clear it once
+      // and retry, so the live account is remembered again.
+      await _discardStore();
+      try {
+        await _storage.write(storageKey, payload);
+        _storeBroken = false;
+      } catch (_) {}
     }
   }
 

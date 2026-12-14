@@ -14,8 +14,15 @@ import 'package:xpense_traker/features/account/data/accounts_repo.dart';
 class FakeSecureStorage implements SecureKeyValue {
   final data = <String, String>{};
   int writes = 0;
+
+  /// Reads throw while true, like a Keystore key that no longer matches.
+  bool throwOnRead = false;
+  int deletes = 0;
   @override
-  Future<String?> read(String key) async => data[key];
+  Future<String?> read(String key) async {
+    if (throwOnRead) throw StateError('Could not decrypt key');
+    return data[key];
+  }
   @override
   Future<void> write(String key, String value) async {
     writes++;
@@ -23,7 +30,10 @@ class FakeSecureStorage implements SecureKeyValue {
   }
 
   @override
-  Future<void> delete(String key) async => data.remove(key);
+  Future<void> delete(String key) async {
+    deletes++;
+    data.remove(key);
+  }
 }
 
 User _user(String id, String email, {String provider = 'email', String? name}) =>
@@ -178,6 +188,37 @@ void main() {
     test('an unreadable store starts empty instead of throwing', () async {
       storage.data[AccountsRepo.storageKey] = '{not json';
       expect((await repo.load()).accounts, isEmpty);
+    });
+  });
+
+  group('undecryptable store', () {
+    test('a read that throws is empty, clears the key, and saves again',
+        () async {
+      storage.data[AccountsRepo.storageKey] = 'ciphertext-from-another-keystore';
+      storage.throwOnRead = true;
+      expect((await repo.load()).accounts, isEmpty);
+      expect(storage.deletes, 1);
+      expect(storage.data.containsKey(AccountsRepo.storageKey), isFalse);
+
+      storage.throwOnRead = false;
+      await signIn('ada'); // the live session re-adds itself
+      expect(repo.state.byId('ada'), isNotNull);
+      final raw = jsonDecode(storage.data[AccountsRepo.storageKey]!) as Map;
+      expect(raw['active'], 'ada');
+    });
+
+    test('garbage that is not a map is cleared too', () async {
+      storage.data[AccountsRepo.storageKey] = '[1,2]';
+      expect((await repo.load()).accounts, isEmpty);
+      expect(storage.data.containsKey(AccountsRepo.storageKey), isFalse);
+    });
+
+    test('the current account is rewritten even when nothing else changed',
+        () async {
+      storage.throwOnRead = true;
+      await signIn('bob');
+      expect(repo.state.activeUserId, 'bob');
+      expect(storage.data[AccountsRepo.storageKey], isNotNull);
     });
   });
 

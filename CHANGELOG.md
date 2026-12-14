@@ -34,6 +34,7 @@ where the signed APKs are attached.
 - Main call-to-action buttons (reminder card, reconnect Drive, empty states, Groups) are mint
 
 ### Fixed
+- Remembered accounts could be lost after reinstalling or restoring a phone
 - The Google account chooser appearing on every launch
 - A corrupt or truncated backup can no longer wipe local data, and a Drive upload can no longer overwrite the only good backup
 - Deleting a loan no longer leaves its repayments behind. Deleting a category can now be undone
