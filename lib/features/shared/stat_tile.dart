@@ -64,11 +64,19 @@ class StatTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.rowDetail.copyWith(color: p.labelSecondary),
+                // Labels and notes are keep-outs too: the cat sits beside
+                // text, never on it.
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: CatPerch.keepOut(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.rowDetail
+                          .copyWith(color: p.labelSecondary),
+                    ),
+                  ),
                 ),
               ),
               if (badge != null) ...[
@@ -90,11 +98,14 @@ class StatTile extends StatelessWidget {
           ),
           if (note != null) ...[
             const SizedBox(height: AppSpacing.xxs),
-            Text(
-              note!,
-              maxLines: noteLines,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.caption.copyWith(color: noteColor ?? p.labelSecondary),
+            CatPerch.keepOut(
+              child: Text(
+                note!,
+                maxLines: noteLines,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.caption
+                    .copyWith(color: noteColor ?? p.labelSecondary),
+              ),
             ),
           ],
         ],

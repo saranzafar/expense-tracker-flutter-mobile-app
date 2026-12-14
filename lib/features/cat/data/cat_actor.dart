@@ -547,6 +547,12 @@ class CatActor {
       }
     }
     if (e.clip != 'walk' || !p.runs.any((r) => r.isWalk)) _express(p, e);
+    // A long rest is held on one frame, so end seated: the standing hub is a
+    // walk frame and reads as frozen mid-stride. A posed loop (lie, sleep)
+    // keeps its pose and plays its exit later.
+    if (p.hub == CatHub.stand && (p.runs.isEmpty || p.runs.last.exit.isEmpty)) {
+      _toHub(p, CatHub.sit);
+    }
     // Long still rests (20 to 90 s): the ticker is stopped for all of it.
     restSeconds = 20 + _rng.next() * 70;
     _runs.addAll(p.runs);
