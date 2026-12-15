@@ -32,6 +32,7 @@ import '../features/money/ui/money_page.dart';
 import '../features/groups/ui/settle_up_sheet.dart';
 import '../features/records/ui/add_record_sheet.dart';
 import '../features/records/ui/records_list_page.dart';
+import '../features/diagnostics/data/diagnostics_providers.dart';
 import '../features/search/data/search_providers.dart';
 import '../features/shared/island/island.dart';
 
@@ -273,6 +274,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
       ref.read(backupRepoProvider).autoBackupIfDue();
       _sync(force: true);
       _purgeBin();
+      ref.read(diagnosticsServiceProvider)?.sync();
     });
   }
 
@@ -397,6 +399,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
       // The window is rolling, so every open pushes it forward a day.
       ref.read(reminderCoordinatorProvider).reschedule();
       _purgeBin();
+      ref.read(diagnosticsServiceProvider)?.sync();
     }
     // Back up recent changes when the app goes to the background, with a
     // shorter throttle than the launch trigger so edits made during a session
@@ -411,6 +414,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   Future<void> _onCameOnline() async {
     _sync(force: true);
+    ref.read(diagnosticsServiceProvider)?.flush();
     final result = await ref.read(backupRepoProvider).autoBackupIfDue();
     if (!mounted || result == null) return;
     if (result.outcome == BackupOutcome.success) {

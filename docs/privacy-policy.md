@@ -13,6 +13,8 @@ leaves your device, when, and how to get it deleted.
   other members can see it.
 - Items you delete are kept in an on-device recycle bin for 30 days.
 - Reminders and widgets are made on your phone. Nothing about them is sent anywhere.
+- The app sends **error reports** (errors and warnings, with the app version
+  and phone model) so bugs can be fixed. You can turn this off in Settings.
 - There is no analytics, advertising or tracking in the app.
 - You can delete your account inside the app: **Settings → Delete account**.
 
@@ -113,6 +115,22 @@ the account, and we will delete it.
 
 Drive backups and local data are yours to delete: remove the backup from your
 Google account, and clear app data or uninstall to wipe the phone copy.
+
+## Error reports (optional)
+
+When the app hits an error or a warning, it writes a short entry to a file on
+your phone and sends it to our server when you are online. An entry holds the
+time, the app version and build, the Android version, the phone make and model,
+a random install id (not linked to your account, email or name), the message and
+a stack trace. Before it is stored, emails, long tokens and every run of four or
+more digits (amounts, phone numbers) in the message are replaced with
+placeholders. Records, names and amounts are never attached.
+
+An entry is deleted from your phone as soon as it is sent, and in any case after
+7 days. On the server, reports are kept for 90 days and then deleted. They are
+sent over HTTPS, are not used for advertising or analytics, and cannot be read
+back by the app. Turn them off in **Settings → About → Send error reports**: nothing is
+sent afterwards and the file on your phone is deleted.
 
 ## Retention
 
