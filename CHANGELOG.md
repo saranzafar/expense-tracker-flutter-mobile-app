@@ -23,6 +23,7 @@ where the signed APKs are attached.
 - **Statements to share.** Share a statement from a loan, a project or any single instalment as an image or text. It shows the direction, name, total, each instalment, paid, remaining and due date, with a short reference. Swipe an instalment right, or long-press it, to share the statement as of that instalment
 - **Reminders.** A daily nudge at a time you choose (default 20:00), skipped on a day you already logged something. Loan alerts arrive 3 days before a loan is due, on the day, then daily while overdue (at most 7), and stop when the loan is settled or deleted. Notification buttons open the add form as Expense or Income. Set it up in Settings > Reminders. Android asks for notification permission only when you turn a reminder on
 - **Home-screen widgets.** Quick add (Expense and Income buttons) and Balance (shows dots unless you turn the balance on, and never while Hide amounts is on)
+- **Automatic error reports** (can be turned off in Settings > About > Send error reports). Errors and warnings are sent when you are online, with the app version and phone model but no amounts, names or emails. They are deleted from the phone once sent, or after 7 days
 - **A cat on Home.** It walks to your balance, sits beside the digits, grooms, naps and reacts to what you log. Tap it and it often says no. Turn it off in Settings > Companion
 
 ### Changed
@@ -134,6 +135,7 @@ just happened.
 - The "Settings moved here" banner on Home
 
 ### Fixed
+- **Restoring after going back to 1.0.x and up again failed** with SqliteException(1)
 - **Activity no longer says "No records yet" when you have records.** It used
   to filter to the current month without saying so. The active range is now
   always shown, and an empty month says "Nothing in December" with a "Show all

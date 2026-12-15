@@ -16,9 +16,21 @@ import 'features/backup/data/backup_prefs.dart';
 import 'features/reports/data/report_fonts.dart';
 import 'features/notifications/data/reminder_prefs.dart';
 import 'features/cat/data/cat_prefs.dart';
+import 'features/diagnostics/data/app_logger.dart';
+import 'features/diagnostics/data/diagnostics_prefs.dart';
+import 'features/diagnostics/data/log_store.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // First, so an error while the database opens or Supabase starts is caught.
+  final reportsEnabled = await DiagnosticsPrefsRepo().readEnabled();
+  final logger = AppLogger(store: LogStore.standard(), enabled: reportsEnabled);
+  installDiagnosticsHooks(logger);
+  if (reportsEnabled) {
+    logger.store!.purgeExpired();
+  } else {
+    logger.store!.clear();
+  }
   // Draw behind the status and navigation bars; the palette supplies the
   // icon brightness for each theme (see AppPalette.overlayStyle).
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -69,6 +81,10 @@ void main() async {
   runApp(
     ProviderScope(
       overrides: [
+        appLoggerProvider.overrideWithValue(logger),
+        errorReportsProvider.overrideWith(
+          () => _PrefilledErrorReports(reportsEnabled),
+        ),
         supabaseEnabledProvider.overrideWithValue(supabaseReady),
         opUserIdProvider.overrideWithValue(
           () => supabaseReady
@@ -97,6 +113,13 @@ void main() async {
       child: const XpenseApp(),
     ),
   );
+}
+
+class _PrefilledErrorReports extends ErrorReportsNotifier {
+  _PrefilledErrorReports(this.initial);
+  final bool initial;
+  @override
+  bool build() => initial;
 }
 
 class _PrefilledCatEnabled extends CatEnabledNotifier {
