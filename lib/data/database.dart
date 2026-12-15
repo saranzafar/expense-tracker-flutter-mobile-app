@@ -411,7 +411,7 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(records);
           }
           if (from < 3) {
-            await m.addColumn(records, records.categoryId);
+            await _addColumnIfMissing(m, records, records.categoryId);
             await m.createTable(categories);
           }
           if (from < 4) {
@@ -419,7 +419,7 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(projectPayments);
           }
           if (from < 5) {
-            await m.addColumn(records, records.projectPaymentId);
+            await _addColumnIfMissing(m, records, records.projectPaymentId);
             // Backfill: every existing project payment becomes an income
             // record so older projects also count toward the balance.
             final pays = await select(projectPayments).get();
@@ -443,7 +443,7 @@ class AppDatabase extends _$AppDatabase {
             // Explicit project completion. No backfill: completion is a user
             // decision, so every pre-existing project starts as "Ongoing"
             // even if it is already fully paid.
-            await m.addColumn(projects, projects.completedAt);
+            await _addColumnIfMissing(m, projects, projects.completedAt);
           }
           if (from < 7) {
             // Loan instalments. No backfill and no data rewrite: a loan that
@@ -463,7 +463,7 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(settlements);
             await m.createTable(pendingOps);
             await m.createTable(syncState);
-            await m.addColumn(records, records.groupExpenseId);
+            await _addColumnIfMissing(m, records, records.groupExpenseId);
           }
           if (from < 9) {
             // Recycle bin. Additive and empty: nothing is backfilled and no
@@ -472,6 +472,28 @@ class AppDatabase extends _$AppDatabase {
           }
         },
       );
+
+  /// `ALTER TABLE ADD COLUMN` that is a no-op when the column is already
+  /// there.
+  ///
+  /// A file can claim an older user_version than its tables: 1.0.x restores a
+  /// Drive backup by swapping in the whole file 2.1 uploaded (a full v9
+  /// database), then stamps it with its own version 7. Installing 2.1 over
+  /// that re-ran the v8 step and failed on "duplicate column name:
+  /// group_expense_id", so the database never opened. `createTable` is
+  /// already IF NOT EXISTS; this makes the column steps match.
+  Future<void> _addColumnIfMissing(
+    Migrator m,
+    TableInfo table,
+    GeneratedColumn column,
+  ) async {
+    final cols = await customSelect(
+      'SELECT name FROM pragma_table_info(?)',
+      variables: [Variable.withString(table.actualTableName)],
+    ).get();
+    if (cols.any((r) => r.read<String>('name') == column.name)) return;
+    await m.addColumn(table, column);
+  }
 
   // --- Backup helpers ---
   /// Run a checkpointed snapshot of the DB into [destPath] via VACUUM INTO.

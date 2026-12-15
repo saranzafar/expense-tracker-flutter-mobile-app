@@ -30,6 +30,7 @@ import '../../shared/island/island.dart';
 import '../../shared/large_title_scaffold.dart';
 import '../../shared/monogram_avatar.dart';
 import '../../notifications/ui/reminders_section.dart';
+import '../../diagnostics/data/diagnostics_prefs.dart';
 import '../../../data/recycle_bin.dart';
 import 'categories_page.dart';
 import 'features_section.dart';
@@ -541,9 +542,27 @@ class _AboutSection extends ConsumerWidget {
     final version = ref
         .watch(appVersionProvider)
         .maybeWhen(data: (v) => 'v$v', orElse: () => '…');
+    final reports = ref.watch(errorReportsProvider);
     return GroupedSection(
       header: 'About',
+      footer:
+          'Errors and warnings, with the app version and phone model. No amounts, names or emails. Deleted from this phone once sent, or after 7 days.',
       children: [
+        AppListRow(
+          leading: const CategoryGlyph(icon: AppIcons.infoOutline),
+          title: 'Send error reports',
+          trailing: Switch(
+            value: reports,
+            onChanged: (v) {
+              AppHaptics.selection();
+              ref.read(errorReportsProvider.notifier).set(v);
+            },
+          ),
+          onTap: () {
+            AppHaptics.selection();
+            ref.read(errorReportsProvider.notifier).set(!reports);
+          },
+        ),
         AppListRow(
           leading: const CategoryGlyph(icon: AppIcons.infoOutline),
           title: 'About Xpense',

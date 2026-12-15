@@ -16,7 +16,7 @@ Play Console → App content → Data safety. Tick exactly what is below.
 - [ ] Do you follow the Play Families Policy? **No**
 - [ ] Independent security review? **No**
 
-### Section 2: Data types (tick only these four, leave everything else unticked)
+### Section 2: Data types (tick only these, leave everything else unticked)
 
 For each one: Collected **Yes**, Shared **No**, Processed ephemerally **No**, Collection is **optional** (users can choose), Purposes as listed.
 
@@ -25,7 +25,10 @@ For each one: Collected **Yes**, Shared **No**, Processed ephemerally **No**, Co
 - [ ] Personal info → **User IDs**: collected, not shared, optional, purposes: App functionality, Account management
 - [ ] Financial info → **Other financial info** (group expenses and settlements): collected, not shared, optional, purpose: App functionality
 
-Leave unticked: Location, Contacts, Photos and videos, Files and docs, Audio, Health and fitness, Messages, Web browsing, App activity, App info and performance (crash logs, diagnostics), Device or other IDs, Calendar, Financial info → Purchase history / Credit score / User payment info.
+- [ ] App info and performance → **Crash logs** and **Diagnostics**: collected, not shared, optional (Settings → Send error reports, default on), purpose: Analytics is NOT ticked, tick **App functionality** only. Not linked to identity (random install id, no account or email).
+- [ ] Device or other IDs: **not** ticked. The install id is a random per-install value used only to group reports, not an advertising or device id.
+
+Leave unticked: Location, Contacts, Photos and videos, Files and docs, Audio, Health and fitness, Messages, Web browsing, App activity, Device or other IDs, Calendar, Financial info → Purchase history / Credit score / User payment info.
 
 ### Section 3: Things that look like data collection but are not
 
@@ -37,7 +40,8 @@ Leave unticked: Location, Contacts, Photos and videos, Files and docs, Audio, He
 - [ ] **Backup file export, report PDFs, statements, Share:** user-initiated, sent only where the user picks. System file picker, so no storage permission. Not collected.
 - [ ] **Recycle bin (30 days):** on device (and in the user's own backup). Not collected.
 - [ ] **Remembered accounts** (id, email, name, method, refresh token): kept on device in Android Keystore-backed secure storage, excluded from Drive backup. Not a new data type.
-- [ ] **No analytics, ads, tracking or crash reporting SDKs.** Nothing is used for advertising or personalisation.
+- [ ] **Error reports (2.1):** our own insert-only Supabase table, no third-party crash SDK. Declared above as Crash logs and Diagnostics.
+- [ ] **No analytics, ads, tracking or third-party crash reporting SDKs.** Nothing is used for advertising or personalisation.
 
 ### Section 4: Account deletion (Play requirement)
 
@@ -71,7 +75,7 @@ The merged 2.1 release APK (checked with `aapt dump permissions`) also carries n
 
 ## Data types collected
 
-Only data from **Groups / sign-in** is collected by the developer. Personal
+Only data from **Groups / sign-in** and **error reports** is collected by the developer. Personal
 records never leave the device, and Drive backup goes to the user's own Drive
 (not to the developer), so it is not "collected" here.
 
@@ -82,8 +86,15 @@ records never leave the device, and Drive backup goes to the user's own Drive
 | Personal info | User IDs (account id) | Yes | No | Yes | App functionality, Account management |
 | Financial info | Other financial info (group expenses and settlements) | Yes | No | Yes (only when using Groups) | App functionality |
 
+**Error reports (2.1)** are collected: errors and warnings with app version,
+build, Android version, phone make and model and a random install id. The
+message has emails, tokens and 4+ digit runs scrubbed. Entries live on the
+phone for at most 7 days (deleted once sent), on the server for 90 days. Not
+linked to identity, encrypted in transit, not shared, and the user can turn
+them off in Settings. Declared as Crash logs and Diagnostics.
+
 Everything else (location, contacts, photos, files, health, messages, web
-history, app activity, device IDs, crash logs, diagnostics): **not collected**.
+history, app activity, device IDs): **not collected**.
 
 **Remembered accounts are not "collected".** To let the user switch between
 their own sign-ins, the app keeps each account's id, email, display name,

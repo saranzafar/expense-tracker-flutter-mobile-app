@@ -439,6 +439,17 @@ Every filterable tab has one value class holding its whole filter (`ActivityFilt
 - **R8**: `res/raw/keep.xml` keeps `ic_stat_xpense`. The plugin looks the icon up by name, so without it release builds silently show no notifications. Core library desugaring is on (plugin requirement).
 - Prefs (`ReminderPrefs`) follow the three-place rule and ride in the backup settings block under `reminders`. Locked by `reminders_test` and `reminders_ui_test`.
 
+## Error reports
+
+`lib/features/diagnostics/`. Errors and warnings go to a local file and, when the phone is online, to Supabase. Hand-written, no Crashlytics or Sentry.
+
+- **Capture.** `installDiagnosticsHooks` (first thing in `main()`, before Supabase and the database) wraps `FlutterError.onError`, `PlatformDispatcher.onError` (returns true) and the global `debugPrint`. A `[tag] ...` line counts only when its text says failed, error, exception, unexpected, could not, refused or rejected; it is stored as a warning with source = tag. `AppLogger.record` never throws and ignores anything logged while it is already running, so it cannot recurse. A disabled logger is the default in tests.
+- **Scrubbing** (`log_scrubber.dart`) runs before storage: emails to `<email>`, JWTs and 32+ char letter-and-digit runs to `<token>`, any 4+ digit run in the message to `<n>`. Stacks only lose emails and JWTs (line numbers are the point; release builds are obfuscated, symbols are archived per release). Message is cut at 2000, stack at 8000.
+- **Store** (`LogStore`): JSONL at `<app support>/logs/app-log.jsonl`, 300 entries, oldest dropped, identical level + source + message bumps `count` and keeps the first time. Entries older than `kLogRetention` (7 days) are dropped on start, on append and before upload, whether or not they were sent. Operations run on one future chain and swallow every error. Sent entries are deleted at once; one bumped during the upload keeps only the extra count.
+- **Upload** (`DiagnosticsService`, seam `DiagnosticsUploader`): batches of 50 into `public.app_logs`, which is insert-only for anon and authenticated (no select, so no `.select()`). Triggers: launch, resume, back online, and 10 s after a new entry when online. A failure keeps the entries and backs off 30 s doubling to 1 h, silently; launch, resume and back-online ignore the backoff. It does nothing when Supabase is not configured, so entries just age out. The server purges after 90 days with `public.purge_app_logs()`.
+- **Install id**: random 16 bytes as hex in SharedPreferences `diag_install_id`, not tied to the account, not in the Drive backup.
+- **Switch**: Settings > About > "Send error reports", default on, `errorReportsProvider` (three-place rule). Off deletes the file and capture stops. Not in the backup settings. Locked by `test/diagnostics_test.dart`. Keep `docs/privacy-policy.md` and `docs/play-data-safety.md` in step with what is captured.
+
 ## The cat
 
 `lib/features/cat/`. A pre-rendered 3D black cat on Home. Pure Dart brain and actor, one overlay widget.
